@@ -69,6 +69,7 @@ public partial class RaceScene
         _file = n;
         PlayerFiles.Activate(_records.Dir, n, touch);
         _campaign = new Campaign(FileDir);
+        StartFuelPresentation();      // RaceScene.FuelCeremony.cs
         _speeds = new SpeedRecords(FileDir);
         LoadCameraDiscoveries();
         _tutorial = new TutorialFile(FileDir);

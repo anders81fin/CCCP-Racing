@@ -22,6 +22,8 @@ public partial class RaceScene
         foreach (var x in VrShot("titlesettings-top")) yield return x;
 
         // ---- SINGLE PLAYER > SOCIALIST RALLY with its goal line
+        foreach (FuelGrade g in Enum.GetValues<FuelGrade>()) _campaign.MarkFuelInfoSeen(g);      // (a fuel's first INFO goes straight on to the run, no track card: VwRallyDirect)
+        SetCheatUnlock(true);      // (a fresh profile has no cards to choose from in the rally: RaceScene.ViewerWindowedRallyStart.cs VwRallyDirect; the code opens them for the card tests)
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
         VwCheck(_menuParent == MenuItem.Single && _menu == MenuItem.Race, "SINGLE PLAYER opens on SOCIALIST RALLY");
@@ -35,9 +37,7 @@ public partial class RaceScene
         int fuelSel = _cardSel;
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(_carTourOpen && _card == TitleCard.RallyFuel && _ctThenChoose, "a fuel chosen for the first time on the profile plays its INFO before the track card");
-        foreach (var x in VrTap(Key.Escape)) yield return x;      // ESC SKIP
-        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(!_carTourOpen && _card == TitleCard.Track, "a fuel whose INFO has been seen goes on to the track card (the first INFO: VwRallyDirect)");
         VwCheck(_card == TitleCard.Track && _rallyFuelPicked && !_carTourOpen, "then the track card");
         foreach (var x in VrTap(Key.Right)) yield return x;
         int trackSel = _cardSel;

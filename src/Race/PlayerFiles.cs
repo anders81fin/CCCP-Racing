@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Godot;
 
@@ -84,7 +85,6 @@ public static class PlayerFiles
         var camp = new ConfigFile();
         if (camp.Load(dir + "campaign.cfg") == Error.Ok)
         {
-            used = true;
             if (camp.HasSection("medals"))
                 foreach (string track in camp.GetSectionKeys("medals"))
                     medals[track] = (NormPlan.Medal)(int)camp.GetValue("medals", track, 0);
@@ -102,6 +102,7 @@ public static class PlayerFiles
                     if (cfg.GetValue("cameras", key).VariantType == Variant.Type.Bool && cfg.GetValue("cameras", key).AsBool()) cameras++;
             used |= name.Length > 0 || cfg.HasSection("tutorial") || cfg.HasSection("cameras");
         }
+        used |= medals.Values.Any(m => m > NormPlan.Medal.None);      // (a campaign file with nothing in it - made by loading an erased file - is not a driver: the row stays empty until a profile is founded on it)
         return new Summary(used, name, medals, played, cameras);
     }
 

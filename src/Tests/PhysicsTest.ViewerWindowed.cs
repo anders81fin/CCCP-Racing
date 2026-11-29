@@ -340,6 +340,10 @@ public partial class PhysicsTest
                 VwJudge("rally-start-fresh", c);
                 var (d, _) = VwChild("rally-start-resume", false, new[] { "--viewer-windowed=rally-start-resume", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
                 VwJudge("rally-start-resume", d);
+                var (e, _) = VwChild("rally-direct", false, new[] { "--viewer-windowed=rally-direct", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                VwJudge("rally-direct", e);
+                var (f, _) = VwChild("rally-newfuel", false, new[] { "--viewer-windowed=rally-newfuel", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                VwJudge("rally-newfuel", f);
             }
             if (On("sessionbest"))
             {

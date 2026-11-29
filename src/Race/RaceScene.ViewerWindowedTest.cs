@@ -171,6 +171,8 @@ public partial class RaceScene
             "stakhanov-fuel-reload" => live.VwStakhanovFuelReload(),
             "stakhanov-legacy" => live.VwStakhanovLegacy(),
             "rally-start" => live.VwRallyStart(false),
+            "rally-direct" => live.VwRallyDirect(),
+            "rally-newfuel" => live.VwRallyDirect(true),
             "rally-start-resume" => live.VwRallyStart(true),
             "norm-card" => live.VwNormCard(),
             "watch-lap" => live.VwWatchLap(),

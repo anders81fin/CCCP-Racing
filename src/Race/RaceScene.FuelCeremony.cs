@@ -33,29 +33,25 @@ public partial class RaceScene
     FuelGrade? FuelCeremonyCandidate()
     {
         if (_campaign == null || !_campaign.FuelPresentationStarted) return null;
-        foreach (var g in new[] { FuelGrade.Petrol, FuelGrade.Rocket, FuelGrade.Sputnik })
-            if (FuelOpenByMedals(g) && !_campaign.FuelPresented(g)) return g;
-        return null;
+        return null;      // (no car ceremony after a run any more)
+    }
+
+    /// <summary>
+    /// A profile that has never been asked treats the fuels already open as old news and marks the question as asked (the section exists from now on). Done the moment a profile comes into use, not when the title is next clear:
+    /// a profile made or switched to in the menus and raced at once would otherwise have its first newly opened fuel swallowed as old news (no padlock, no ceremony).
+    /// </summary>
+    void StartFuelPresentation()
+    {
+        if (_campaign == null || _campaign.FuelPresentationStarted) return;
+        foreach (var g in new[] { FuelGrade.Petrol, FuelGrade.Rocket, FuelGrade.Sputnik }) if (FuelOpenByMedals(g)) _campaign.PresentFuel(g, save: false);
+        _campaign.PresentFuel(FuelGrade.Diesel, save: false);      // (not written yet: an empty file stays empty until it has a driver; the next save carries it)
     }
 
     void BeginFuelCeremony()
     {
         if (_fuelCeremony != null || ViewerMode || _previewMovie || InstructionTrack != null || _campaign == null || !CeremonyClear) return;
-        var candidates = new[] { FuelGrade.Petrol, FuelGrade.Rocket, FuelGrade.Sputnik };
-        if (!_campaign.FuelPresentationStarted)
-        {
-            foreach (var g in candidates) if (FuelOpenByMedals(g)) _campaign.PresentFuel(g);
-            _campaign.PresentFuel(FuelGrade.Diesel);      // (marks the question as asked: the section exists from now on)
-            return;
-        }
-        foreach (var g in candidates)
-            if (FuelOpenByMedals(g) && !_campaign.FuelPresented(g))
-            {
-                _fuelCeremony = g;
-                _hud.BeginFuelCeremony(g);
-                _overlayExitFrame = Engine.GetProcessFrames();
-                return;
-            }
+        if (!_campaign.FuelPresentationStarted) { StartFuelPresentation(); return; }
+        // (the new fuel's car is no longer shown after the run - the owner's order of 2026-11-29: its INFO plays when the fuel is first chosen; the padlock on CHOOSE FUEL, RaceScene.FuelUnlock.cs, marks it presented)
     }
 
     void FuelCeremonyFrame(float dt)

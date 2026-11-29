@@ -72,7 +72,7 @@ public partial class RaceScene
 
     void EndFuelUnlock(bool seen)
     {
-        if (_fuelUnlock is { } g && seen) _campaign.ShowFuelUnlock(g);
+        if (_fuelUnlock is { } g && seen) { _campaign.ShowFuelUnlock(g); _campaign.PresentFuel(g); }
         _fuelUnlock = null; _hud.EndFuelUnlock();
         _overlayExitFrame = Engine.GetProcessFrames();
     }

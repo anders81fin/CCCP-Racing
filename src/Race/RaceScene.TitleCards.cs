@@ -49,9 +49,30 @@ public partial class RaceScene
     {
         _trackFor = MenuItem.Race;
         _rallyTrackHighlight = highlightTrack;
-        _rallyFuelFirst = true; _rallyFuelPicked = false;
+        _rallyFuelFirst = true; _rallyFuelPicked = false; _rallyFuelNew = false;
         _chosenRunTrack = null;
         OpenCard(TitleCard.RallyFuel);
+    }
+
+    /// <summary>Only the first track is open for the rally (the others are locked by the medals; the cheat opens all): CHOOSE TRACK has nothing to choose.</summary>
+    bool OnlyFirstRallyTrackOpen() => Enumerable.Range(1, Tracks.Length - 1).All(i => Locked(i, MenuItem.Race));
+
+    /// <summary>Only DIESEL is open.</summary>
+    bool OnlyDieselOpen() => Enumerable.Range(1, FuelGrades.Count - 1).All(g => FuelLocked((FuelGrade)g));
+
+    /// <summary>
+    /// SINGLE PLAYER > SOCIALIST RALLY on a profile that has nothing to choose (DIESEL and the first track only): no CHOOSE FUEL or CHOOSE TRACK; the DIESEL INFO plays the first time, and the run follows it.
+    /// True when it took the Enter.
+    /// </summary>
+    bool TryRallyDirectStart()
+    {
+        if (_campaign == null || !OnlyDieselOpen()) return false;
+        _rallyFuel = FuelGrade.Diesel;
+        if (!OnlyFirstRallyTrackOpen()) return false;
+        OpenRallyStart();
+        _cardSel = (int)FuelGrade.Diesel;
+        ChooseTitleCard();
+        return true;
     }
 
     /// <summary>The rally begins on the fuel chosen: a new rally starts at DAY, and a saved one on the track is replaced.</summary>
@@ -161,6 +182,8 @@ public partial class RaceScene
         _rallyTrackHighlight = _lapsTrackHighlight = -1;
     }
 
+    bool _rallyFuelNew;      // the INFO that plays by itself belongs to a fuel chosen for the first time on this profile
+
     void ChooseTitleCard()
     {
         var c = _card;
@@ -174,6 +197,7 @@ public partial class RaceScene
             {
                 // The first time this fuel is chosen on this profile its INFO plays before CHOOSE TRACK; Esc skips it and the track card follows either way.
                 _campaign.MarkFuelInfoSeen(_rallyFuel);
+                _rallyFuelNew = true;      // (a fuel chosen for the first time starts on the Kolkhoz: no CHOOSE TRACK after its INFO)
                 _card = c;
                 _ctThenChoose = true;
                 OpenCarTour();
@@ -184,6 +208,8 @@ public partial class RaceScene
             {
                 // The car first, the track next.
                 _rallyFuelFirst = false; _rallyFuelPicked = true;
+                bool fresh = _rallyFuelNew; _rallyFuelNew = false;
+                if (fresh || OnlyFirstRallyTrackOpen()) { TrackChosen(0); return; }      // (a fuel chosen for the first time, or only the Kolkhoz open: nothing to choose, the run starts on the Kolkhoz after the INFO)
                 OpenTrackCard(MenuItem.Race);
                 if (_rallyTrackHighlight >= 0 && _lapsRewardIndex < 0) _cardSel = _rallyTrackHighlight;
                 _rallyTrackHighlight = -1;

@@ -65,10 +65,10 @@ public class Campaign
         if (_path != null) _cfg.Save(_path);
     }
     public bool FuelPresentationStarted => _cfg.HasSection("fuel_presented");
-    public void PresentFuel(FuelGrade g)
+    public void PresentFuel(FuelGrade g, bool save = true)
     {
         _cfg.SetValue("fuel_presented", FuelGrades.Ids[(int)g], true);
-        if (_path != null) _cfg.Save(_path);
+        if (save && _path != null) _cfg.Save(_path);
     }
 
     /// <summary>The standing of the SPUTNIK test pilots' programme (SputnikProgram.cs): the Sputnik medals, a gold counting as a silver.</summary>

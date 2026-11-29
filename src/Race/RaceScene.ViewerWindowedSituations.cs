@@ -299,28 +299,13 @@ public partial class RaceScene
         VwCheck(_fuelCeremony == null && _campaign.FuelPresentationStarted, "a profile that has never been asked treats what is open as old news");
         // silver on the first three tracks on diesel opens PETROL
         foreach (var id in Tracks.Take(3).Select(t => t.id)) _campaign.Award(id, NormPlan.Medal.Silver, FuelGrade.Diesel);
-        VwCheck(FuelOpenByMedals(FuelGrade.Petrol) && !_campaign.FuelPresented(FuelGrade.Petrol), "PETROL is open by the silvers and has not had its ceremony");
+        VwCheck(FuelOpenByMedals(FuelGrade.Petrol) && !_campaign.FuelPresented(FuelGrade.Petrol) && FuelUnlockPending() == FuelGrade.Petrol, "PETROL is open by the silvers: its padlock is pending");
         BeginFuelCeremony();
         for (int i = 0; i < 20; i++) yield return null;
-        VwCheck(FuelCeremonyActive && _fuelCeremony == FuelGrade.Petrol && _hud.FuelCeremonyOn, "the ceremony of PETROL is up over the title");
-        foreach (float at in new[] { 1.5f, 3.2f, 6.0f, 9.5f, 12.5f })
-        {
-            for (int i = 0; i < 900 && _hud.FuelCeremonyAge < at; i++) yield return null;
-            VwGrab(GetTree().Root, $"sit-fuel-{at:0.0}"); yield return null;
-        }
-        // a key before it can close does nothing; after, it closes, is marked, and does not come back
-        foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 10; i++) yield return null;
-        VwCheck(!_hud.FuelCeremonyOn && _campaign.FuelPresented(FuelGrade.Petrol) && _fuelCeremony == null, "a key closes the ceremony once it is ready, and PETROL is marked as presented");
-        BeginFuelCeremony();
-        VwCheck(_fuelCeremony == null, "it does not come back");
-        // JET FUEL: silver on all four tracks on petrol
-        foreach (var id in Tracks.Select(t => t.id)) _campaign.Award(id, NormPlan.Medal.Silver, FuelGrade.Petrol);
-        BeginFuelCeremony();
-        for (int i = 0; i < 20; i++) yield return null;
-        VwCheck(_fuelCeremony == FuelGrade.Rocket, "the next fuel to open (JET FUEL) has its own ceremony");
-        for (int i = 0; i < 900 && _hud.FuelCeremonyAge < 4.6f; i++) yield return null;
-        VwGrab(GetTree().Root, "sit-fuel-jet");
+        VwCheck(!FuelCeremonyActive && _fuelCeremony == null && FuelCeremonyCandidate() == null, "no car ceremony after the run any more (the owner's order of 2026-11-29)");
+        // a profile made in the menus and raced at once: the question is asked when it comes into use, so its first new fuel is not old news
+        var fresh = new Campaign(null); _campaign = fresh; StartFuelPresentation();
+        VwCheck(_campaign.FuelPresentationStarted, "a profile in use has been asked at once");
     }
 
     // ------------------------------------------------------------------ the SPUTNIK test pilots' programme
@@ -756,10 +741,7 @@ public partial class RaceScene
         foreach (var t in Tracks) { _campaign.PresentLaps(t.id, false); _campaign.PresentLaps(t.id, true); }
         VwCheck(!FuelLocked(FuelGrade.Petrol) && !_campaign.FuelPresented(FuelGrade.Petrol) && !_campaign.FuelUnlockShown(FuelGrade.Petrol), "PETROL is open by the medals and has not been unlocked on the card yet");
         ReturnRallyToTrackSelect();
-        foreach (var x in VrUntil(() => _fuelCeremony == FuelGrade.Petrol, 60 * 10, "the new fuel's car is shown first")) yield return x;
-        VwCheck(_card == TitleCard.None && _fuelUnlock == null, "the car's ceremony comes before the cards");
-        foreach (var x in VrUntil(() => _hud.FuelCeremonyCanClose, 60 * 20, "the ceremony can be closed")) yield return x;
-        foreach (var x in VrTap(Key.Enter)) yield return x;
+        VwCheck(_fuelCeremony == null, "no car ceremony after the run");
         foreach (var x in VrUntil(() => _card == TitleCard.RallyFuel, 60 * 10, "then the fuel card comes up")) yield return x;
         VwCheck(_state == State.Title && _card == TitleCard.RallyFuel && _fuelUnlock == FuelGrade.Petrol && _cardSel == (int)FuelGrade.Petrol, $"back from the run: CHOOSE FUEL on PETROL with the padlock ({_card}, sel {_cardSel}, {_fuelUnlock})");
         foreach (var x in VrTap(Key.Right)) yield return x;

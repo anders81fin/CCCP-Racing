@@ -53,6 +53,10 @@ public partial class PhysicsTest
               && FileAccess.FileExists(root + "leaderboard_ilyich.cfg") && FileAccess.FileExists(root + "campaign.cfg"),
             "files: erasing file 1 empties it alone, never the boards or the other files");
 
+        // An erased file that was in use is loaded empty: a campaign file with only the fuel question in it is no driver, the row stays empty
+        var empty = new Campaign(PlayerFiles.Dir(root, 1)); empty.PresentFuel(FuelGrade.Diesel);
+        Check(!PlayerFiles.Read(root, 1).Used, "files: an erased file that was loaded again stays an empty row until a profile is founded on it");
+
         // Tidy up the test's own directory (never the real records next to it).
         for (int n = 1; n <= PlayerFiles.Count; n++) { PlayerFiles.Erase(root, n); DirAccess.RemoveAbsolute(abs + $"profiles/{n}"); }
         DirAccess.RemoveAbsolute(abs + "profiles");

@@ -10,6 +10,35 @@ namespace CCCPRacing.Race;
 // countdown then the race follow, the saved rally's progress is restored and its save consumed; the table stays in the Party Meeting by hand.
 public partial class RaceScene
 {
+    /// <summary>A profile with only DIESEL and the first track: SOCIALIST RALLY has no CHOOSE FUEL or CHOOSE TRACK; the DIESEL INFO plays at once and the run follows it (the owner's order, 2026-11-29).</summary>
+    IEnumerable VwRallyDirect(bool cards = false)
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        if (cards) SetCheatUnlock(true);      // (every fuel and track open: CHOOSE FUEL comes, but a fuel chosen for the first time still goes straight to the Kolkhoz after its INFO)
+        else VwCheck(OnlyDieselOpen() && OnlyFirstRallyTrackOpen(), "the fresh profile has DIESEL and the first track only");
+        for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_menuParent == MenuItem.Single && _menu == MenuItem.Race, "the SOCIALIST RALLY is selected");
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        if (cards)
+        {
+            VwCheck(_card == TitleCard.RallyFuel && _rallyFuelFirst, "CHOOSE FUEL comes while there is a choice");
+            foreach (var x in VrTap(Key.Enter)) yield return x;
+            for (int i = 0; i < 6; i++) yield return null;
+        }
+        VwCheck(_carTourOpen && _ctThenChoose, $"{(cards ? "the fuel's first INFO plays" : "no CHOOSE FUEL: the DIESEL INFO plays at once")} (card {_card}, tour {_carTourOpen})");
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_card != TitleCard.Track && _card != TitleCard.RallyFuel && !_carTourOpen && _chosenRunTrack == Tracks[0].id, $"and no CHOOSE TRACK after it: the Kolkhoz is chosen ({_card}, '{_chosenRunTrack}')");
+        bool started = false;
+        for (int i = 0; i < 60 * 60 && !started; i++) { yield return null; started = _state == State.Countdown || _state == State.Racing || TrackLoadingScreen.Active != null; }
+        VwCheck(started, "the run starts straight after the INFO");
+    }
+
     IEnumerable VwRallyStart(bool resume)
     {
         foreach (var x in VwWaitReady()) yield return x;
@@ -22,6 +51,8 @@ public partial class RaceScene
             var point = new RallyResume.Checkpoint(3, 2, 9, 1, 123.5f, 9, 6);
             VwCheck(RallyResume.Save(dir, track, ResumeSignature, point, FuelGrade.Petrol) == Error.Ok && RallyResume.Exists(dir, track), "a saved rally (step 3, 2 laps left) is on the temporary profile");
         }
+        foreach (FuelGrade g in Enum.GetValues<FuelGrade>()) _campaign.MarkFuelInfoSeen(g);      // (the first INFO goes straight on to the run: VwRallyDirect; here the track card is tested)
+        SetCheatUnlock(true);      // (a profile with only DIESEL and the first track has no cards to choose from, see VwRallyDirect; the code opens them so that the cards are tested)
         for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         VwCheck(_menu == MenuItem.Single, "the cursor is on SINGLE PLAYER");
         foreach (var x in VrTap(Key.Enter)) yield return x;
@@ -33,7 +64,7 @@ public partial class RaceScene
         foreach (var x in VrTap(Key.Enter)) yield return x;      // the fuel
         for (int i = 0; i < 6; i++) yield return null;
         VwLog("cam-lens", ("where", "tour-open-or-skipped"), ("tour", _carTourOpen), ("fov", _cam.Fov), ("near", _cam.Near), ("far", _cam.Far));
-        if (!resume) VwCheck(_carTourOpen && _card == TitleCard.RallyFuel && _ctThenChoose, "the first time this fuel is chosen on the profile its INFO plays before the track card");
+        VwCheck(!_carTourOpen && _card == TitleCard.Track, "a fuel whose INFO has been seen goes on to the track card");
         if (_carTourOpen) { foreach (var x in VrTap(Key.Escape)) yield return x; for (int i = 0; i < 6; i++) yield return null; }      // (Esc skips it: on to the track card)
         VwLog("cam-lens", ("where", "track-card"), ("fov", _cam.Fov), ("near", _cam.Near), ("far", _cam.Far));
         VwCheck(_card == TitleCard.Track && !_carTourOpen, "then the track card");

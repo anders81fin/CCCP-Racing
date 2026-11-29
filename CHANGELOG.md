@@ -3,6 +3,12 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.926
+
+- FUEL UNLOCK: a newly opened fuel is no longer shown on its own car after the run. CHOOSE FUEL comes up on the new fuel and the padlock breaks open, as before. The info of the fuel plays when you choose it
+- SOCIALIST RALLY: on a player file that has only DIESEL and the first track open there is no CHOOSE FUEL or CHOOSE TRACK. The DIESEL info plays and the race starts on the KOLKHOZ. A fuel that you choose for the first time also goes from its info straight to the KOLKHOZ. After that CHOOSE TRACK is there as before
+- PERSONNEL FILES: a file that you erase stays an empty row until you found a profile on it, and then the game asks for the name. Before, it came back as a nameless TOVARISH. A new file no longer misses its first new fuel
+
 ## 0.925
 
 - LEADERBOARDS: on the CHOOSE TRACK card of the SOCIALIST RALLY and STAKHANOV LAPS you can now move along the results with the arrows or the d-pad and open a saved recording at that time with Enter or A, as in the PARTY OFFICE. The rally shows the ten best of the fuel you chose on that track. The rally boards now keep ten places, as the Stakhanov laps did
