@@ -35,6 +35,30 @@ public partial class RaceScene
         _previewFocus = _previewFull = true;
     }
 
+    /// <summary>The run that starts once the first-start tour is over or skipped (survives the reload that builds the track).</summary>
+    static MenuItem? _tourRunMode;
+
+    /// <summary>The first start on a track on this profile in the SOCIALIST RALLY (not the Stakhanov laps) plays the track's T TOUR before the run: Esc, B, Enter or A skip it, and its end starts the run.</summary>
+    bool FirstTourDue(MenuItem mode)
+    {
+        if (mode != MenuItem.Race || _labMode || _previewMovie || _tourRunMode != null) return false;
+        string target = _chosenRunTrack ?? _trackId;
+        return HasTour(target) && Array.FindIndex(Tracks, t => t.id == target) >= 0 && !_campaign.TourSeen(target)
+            && !(mode == MenuItem.Race && RallyResume.Exists(FileDir, target));
+    }
+
+    void BeginFirstTour(MenuItem mode)
+    {
+        string target = _chosenRunTrack ?? _trackId;
+        _campaign.MarkTourSeen(target);      // (seen once, whatever happens to it)
+        _tourRunMode = mode;
+        _trackFor = mode;
+        _card = TitleCard.Track;
+        _cardSel = Array.FindIndex(Tracks, t => t.id == target);
+        _cardFrame = Engine.GetProcessFrames();
+        OpenTour();
+    }
+
     /// <summary>The tour's keys: Esc back to the card, Enter races on this track.</summary>
     bool TourInput()
     {
@@ -45,6 +69,7 @@ public partial class RaceScene
         if (Input.IsActionJustPressed("pause")) CloseTour();
         else if (Input.IsActionJustPressed("start") && !Input.IsKeyPressed(Key.Alt))
         {
+            if (_tourRunMode != null) { CloseTour(); return true; }      // (the first-start tour: the run starts)
             CloseTour();
             StopTrackPreview();
             _card = TitleCard.None;
@@ -58,6 +83,14 @@ public partial class RaceScene
     {
         _tourOpen = _previewFocus = _previewFull = false;
         _overlayExitFrame = Engine.GetProcessFrames();
+        if (_tourRunMode is MenuItem mode)      // the first-start tour is over or skipped: the run it was before
+        {
+            _tourRunMode = null;
+            _hud.TourBeforeRun = false;
+            StopTrackPreview();
+            _card = TitleCard.None;
+            StartRun(mode);
+        }
     }
     public bool TrackPreviewFullscreen => TrackPreviewActive && _previewFull;
     public Node PreviewHudLayer => _hud.GetParent();
@@ -124,6 +157,7 @@ public partial class RaceScene
         _sc.Total += dt;
         EnvironmentMusic(dt, false);
         _hud.TrackPreview = true;
+        _hud.TourBeforeRun = _tourRunMode != null;
         _hud.PreviewFullscreen = _previewFull;
         _hud.PreviewFocused = _previewFocus;
         _hud.PreviewCardAlpha = DroneCardAlpha;

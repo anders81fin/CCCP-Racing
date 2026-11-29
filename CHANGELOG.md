@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.928
+
+- SOCIALIST RALLY: the first time a track is started on a player file, its T TOUR plays before the race. ESC (a pad: B) skips it at once and starts the race. A track where the file already has a medal, or a saved rally, does not play it. A fuel that you choose for the first time plays its info first, then the tour of the track
+- TOUR: the top line says only ESC SKIP while the tour plays before a race
+
 ## 0.927
 
 - SOCIALIST RALLY: when a run ends in the GULAG or in death, the game asks TRY AGAIN? YES loads the same track at once and starts a new rally on the same fuel. NO goes back to CHOOSE TRACK on the track you just drove. Esc or B is NO

@@ -96,6 +96,15 @@ public class Campaign
         if (_path != null) _cfg.Save(_path);
     }
 
+    /// <summary>The track's T TOUR was shown on this profile (or the profile has a medal on it already): the first start on a track plays it before the run.</summary>
+    public bool TourSeen(string track) => (bool)_cfg.GetValue("tour_seen", track, false) || Best(track) > NormPlan.Medal.None;
+
+    public void MarkTourSeen(string track)
+    {
+        _cfg.SetValue("tour_seen", track, true);
+        if (_path != null) _cfg.Save(_path);
+    }
+
     public bool LapsPresented(string track, bool rally = false) =>
         (bool)_cfg.GetValue(rally ? "rally_presented" : "laps_presented", track, false);
 

@@ -15,6 +15,8 @@ public partial class Hud
     public float PreviewCardAlpha;
     /// <summary>The card waits for a key (the game's tour): it says so, and Enter no longer races.</summary>
     public bool PreviewCardWaiting;
+    /// <summary>The tour plays before a first run on the track: ESC or B skips it into the run.</summary>
+    public bool TourBeforeRun;
     /// <summary>The card's big lines (scale 3) and explanation lines (set by the tour: DroneFilm).</summary>
     public string[] PreviewCardBig = Array.Empty<string>(), PreviewCardSmall = Array.Empty<string>();
 
@@ -62,7 +64,7 @@ public partial class Hud
         if (CarTour) DrawCarTourExtras(r);
         if (PreviewCardAlpha > 0) DrawPreviewCard(r);
         if (PreviewFullscreen && !PreviewMovie)
-            PixelFont.DrawCentered(this, PreviewCardWaiting ? P("ESC BACK", "B BACK")
+            PixelFont.DrawCentered(this, TourBeforeRun ? P("ESC SKIP", "B SKIP") : PreviewCardWaiting ? P("ESC BACK", "B BACK")
                 : CarTour ? (CarTourLocked ? P("ESC SKIP   THIS FUEL IS LOCKED", "B SKIP   THIS FUEL IS LOCKED") : P("ESC SKIP", "B SKIP"))
                 : P("ESC BACK   ENTER RACE HERE", "B BACK   A RACE HERE"), s.X / 2, 7, Grey);
     }

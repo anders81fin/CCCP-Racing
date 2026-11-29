@@ -348,6 +348,7 @@ public partial class RaceScene
     void StartRun(MenuItem mode)
     {
         if (TrackLoadingScreen.Active != null || _replayViewer is { State: not ReplayViewerState.Closed }) return;      // (a run cannot start under an open replay viewer)
+        if (FirstTourDue(mode)) { BeginFirstTour(mode); return; }      // (a track's first start on this profile: its T TOUR first, RaceScene.TrackPreview.cs)
         var screen = TrackLoadingScreen.Show(GetTree(), _padMode);
         screen.AdoptMusic(_radio);      // the title music goes on over the card
         ProcessMode = ProcessModeEnum.Disabled;

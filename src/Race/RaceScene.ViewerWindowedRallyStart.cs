@@ -33,7 +33,15 @@ public partial class RaceScene
         VwCheck(_carTourOpen && _ctThenChoose, $"{(cards ? "the fuel's first INFO plays" : "no CHOOSE FUEL: the DIESEL INFO plays at once")} (card {_card}, tour {_carTourOpen})");
         foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(_card != TitleCard.Track && _card != TitleCard.RallyFuel && !_carTourOpen && _chosenRunTrack == Tracks[0].id, $"and no CHOOSE TRACK after it: the Kolkhoz is chosen ({_card}, '{_chosenRunTrack}')");
+        VwCheck(_card != TitleCard.RallyFuel && !_carTourOpen && _chosenRunTrack == Tracks[0].id, $"and no CHOOSE TRACK after it: the Kolkhoz is chosen ({_card}, '{_chosenRunTrack}')");
+        // the Kolkhoz is started on this profile for the first time: its T TOUR plays before the run, Esc skips it into the run
+        for (int i = 0; i < 60 * 20 && !(_tourOpen && _tourRunMode == MenuItem.Race); i++) yield return null;
+        VwCheck(_tourOpen && _tourRunMode == MenuItem.Race && _hud.TourBeforeRun && _campaign.TourSeen(Tracks[0].id), $"the track's first start plays its tour (tour {_tourOpen}, run after {_tourRunMode})");
+        for (int i = 0; i < 90; i++) yield return null;
+        VwCheck(_hud.TrackPreview && _hud.PreviewFullscreen && _hud.TourBeforeRun && _tourOpen, $"the tour is on screen full screen with its ESC SKIP line only (preview {_hud.TrackPreview}, full {_hud.PreviewFullscreen}, loading '{_hud.PreviewLoading}')");
+        foreach (var x in VrShot("tour-before-run")) yield return x;
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        VwCheck(!_tourOpen && _tourRunMode == null, "Esc skips the tour");
         bool started = false;
         for (int i = 0; i < 60 * 60 && !started; i++) { yield return null; started = _state == State.Countdown || _state == State.Racing || TrackLoadingScreen.Active != null; }
         VwCheck(started, "the run starts straight after the INFO");
@@ -51,6 +59,7 @@ public partial class RaceScene
             var point = new RallyResume.Checkpoint(3, 2, 9, 1, 123.5f, 9, 6);
             VwCheck(RallyResume.Save(dir, track, ResumeSignature, point, FuelGrade.Petrol) == Error.Ok && RallyResume.Exists(dir, track), "a saved rally (step 3, 2 laps left) is on the temporary profile");
         }
+        foreach (var t in Tracks) _campaign.MarkTourSeen(t.id);      // (a track's first start plays its tour: VwRallyDirect)
         foreach (FuelGrade g in Enum.GetValues<FuelGrade>()) _campaign.MarkFuelInfoSeen(g);      // (the first INFO goes straight on to the run: VwRallyDirect; here the track card is tested)
         SetCheatUnlock(true);      // (a profile with only DIESEL and the first track has no cards to choose from, see VwRallyDirect; the code opens them so that the cards are tested)
         for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
