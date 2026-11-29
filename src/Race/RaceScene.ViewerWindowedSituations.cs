@@ -287,6 +287,17 @@ public partial class RaceScene
         VwCheck(_gulag && _hud.GulagDeath && !_truckCalled && took > 2f && took < 4.5f, $"no truck was called ({_truckCalled}); the screen came {took:0.0} s after the hit and says that death does not cancel the sentence");
         for (int i = 0; i < 30; i++) yield return null;
         VwGrab(GetViewport(), "sit-death-gulag");
+        // TRY AGAIN? (the Socialist Rally): the question stands instead of any key; NO goes to CHOOSE TRACK on the track just driven
+        VwCheck(_lastPlayed != MenuItem.Race || (_gulagAsk && _hud.GulagAsk && _hud.GulagYes), "the rally's GULAG screen asks TRY AGAIN?, YES first");
+        if (_gulagAsk)
+        {
+            foreach (var x in VrTap(Key.Right)) yield return x;
+            VwCheck(_gulag && !_gulagYes, "Right moves the choice to NO without leaving the screen");
+            foreach (var x in VrShot("sit-death-tryagain-no")) yield return x;
+            foreach (var x in VrTap(Key.Enter)) yield return x;
+            for (int i = 0; i < 60; i++) yield return null;
+            VwCheck(!_gulag && _state == State.Title && _card == TitleCard.Track && Tracks[_cardSel].id == "ilyich", $"NO: the track card stands on the track just driven (state {_state}, card {_card}, selection {_cardSel})");
+        }
     }
 
     // ------------------------------------------------------------------ a new fuel

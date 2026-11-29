@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.927
+
+- SOCIALIST RALLY: when a run ends in the GULAG or in death, the game asks TRY AGAIN? YES loads the same track at once and starts a new rally on the same fuel. NO goes back to CHOOSE TRACK on the track you just drove. Esc or B is NO
+- CHOOSE TRACK: after a rally with a silver medal or better the card stands on the next track, if it is open. A fuel that has just been opened goes first: its info and then the KOLKHOZ, as before
+
 ## 0.926
 
 - FUEL UNLOCK: a newly opened fuel is no longer shown on its own car after the run. CHOOSE FUEL comes up on the new fuel and the padlock breaks open, as before. The info of the fuel plays when you choose it

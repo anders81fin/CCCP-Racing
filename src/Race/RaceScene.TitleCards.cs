@@ -358,8 +358,9 @@ public partial class RaceScene
     {
         await screen.PresentLoadingHeading();
         string target = _chosenRunTrack ?? _trackId;
-        if (target != _trackId)
+        if (target != _trackId || _forceReload)
         {
+            _forceReload = false;
             _trackId = target;
             _loadingRunMode = mode;
             var error = GetTree().ReloadCurrentScene();

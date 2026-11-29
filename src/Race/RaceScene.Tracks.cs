@@ -88,7 +88,8 @@ public partial class RaceScene
     void ReturnRallyToTrackSelect()
     {
         string selected = _trackId;
-        if (_rallyNextOpenedThisRun && NextTrack(_trackId) is { } next)
+        // The next track is preselected after a silver or better (or when this run opened it) - but a fuel just opened goes first: its own rule (INFO, then straight to the Kolkhoz) is not shifted by a medal.
+        if ((_rallyNextOpenedThisRun || _runMedal >= NormPlan.Medal.Silver) && FuelUnlockPending() == null && NextTrack(_trackId) is { } next)
         {
             int nextIndex = Array.FindIndex(Tracks, t => t.id == next);
             if (nextIndex >= 0 && !Locked(nextIndex, MenuItem.Race)) selected = next;

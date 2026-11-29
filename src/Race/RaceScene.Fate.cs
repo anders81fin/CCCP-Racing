@@ -28,6 +28,8 @@ public partial class RaceScene
     EngineEffects _engineFx;
     GulagTruck _truck;
     bool _failed, _gulag, _truckCalled;
+    bool _gulagAsk, _gulagYes = true;      // the Socialist Rally's GULAG screen asks TRY AGAIN? (YES: the track loads again at once, NO: back to CHOOSE TRACK)
+    static bool _forceReload;      // the same track again: the scene is rebuilt all the same
     string _failReason;
     bool _deathEnd;      // the run ended by the car being destroyed (a hit, a fire): no truck, a couple of seconds of burning, then the GULAG screen
     const float DeathBurnTime = 2.6f;
@@ -86,7 +88,7 @@ public partial class RaceScene
         _engineFx?.Reset();
         _drunks?.ResetMechanic();
         _truck?.Reset();
-        _failed = _gulag = _truckCalled = false;
+        _failed = _gulag = _truckCalled = _gulagAsk = false;
         _failClock = 0;
         if (!_planRestart) _runClock = 0;
         _wreck = _wreckOut = false;
@@ -440,6 +442,8 @@ public partial class RaceScene
         _hud.GulagRunTime = _runClock;
         _hud.GulagLastLap = _timer.LapsDone > 0 && !_timer.LastLapVoid ? _timer.LastLap : -1;
         _hud.EndWrecks = _wrecks;
+        _gulagAsk = _lastPlayed == MenuItem.Race && !InLanRace; _gulagYes = true;
+        _hud.GulagAsk = _gulagAsk; _hud.GulagYes = true;
         _snd.Volume = 0f;
         _carRadio.Suspend(true);
         if (OS.HasEnvironment("ENGINEDBG")) GD.Print($"GULAG screen at {_clock:F2} s: {_failReason}");
@@ -452,6 +456,18 @@ public partial class RaceScene
         if (Engine.GetProcessFrames() <= _overlayFrame) return true;
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F2 }) { WatchLastLap(WatchFrom.Card); return true; }      // WATCH LAP before leaving
         if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } && (_hud.EndWatchHint != null)) { WatchLastLap(WatchFrom.Card); return true; }      // the pad's START, as F2 (any other button leaves)
+        if (_gulagAsk)
+        {
+            int answer = GulagAnswer(e);      // 1 YES, 2 NO, 0 the choice moved or nothing
+            _hud.GulagYes = _gulagYes;
+            if (answer == 0) return true;
+            _gulag = _gulagAsk = false;
+            _hud.GulagAsk = false;
+            _overlayExitFrame = Engine.GetProcessFrames();
+            if (answer == 1) { _chosenRunTrack = _trackId; _rallyFuelPicked = true; _forceReload = true; StartRallyRun(); }
+            else ReturnRallyToTrackSelect();
+            return true;
+        }
         bool press = e is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true }
             or InputEventJoypadButton { Pressed: true };
         if (!press) return true;
@@ -461,6 +477,29 @@ public partial class RaceScene
         else if (_lastPlayed == MenuItem.Training) ReturnLapsToFuelSelect();
         else { EnterTitle(); OpenMenu(MenuItem.Single, _lastPlayed); }
         return true;
+    }
+
+    /// <summary>TRY AGAIN? keys: Left/Right (A/D) choose, Enter, Space or the pad's A answer, Y and N answer straight, Esc and B are NO. Returns 1 YES, 2 NO, 0 nothing yet.</summary>
+    int GulagAnswer(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false } k)
+            switch (k.PhysicalKeycode)
+            {
+                case Key.Left or Key.A: _gulagYes = true; return 0;
+                case Key.Right or Key.D: _gulagYes = false; return 0;
+                case Key.Enter or Key.KpEnter or Key.Space: return _gulagYes ? 1 : 2;
+                case Key.Y: return 1;
+                case Key.N or Key.Escape: return 2;
+            }
+        else if (e is InputEventJoypadButton { Pressed: true } b)
+            switch (b.ButtonIndex)
+            {
+                case JoyButton.DpadLeft: _gulagYes = true; return 0;
+                case JoyButton.DpadRight: _gulagYes = false; return 0;
+                case JoyButton.A: return _gulagYes ? 1 : 2;
+                case JoyButton.B: return 2;
+            }
+        return 0;
     }
 
     /// <summary>Esc during the failure sequence skips straight to the GULAG screen once the truck is on its way.</summary>

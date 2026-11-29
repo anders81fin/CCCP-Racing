@@ -12,6 +12,8 @@ public partial class Hud
     public string GulagReason = "";
     /// <summary>The car was destroyed: the screen says death does not cancel the sentence (no truck came).</summary>
     public bool GulagDeath;
+    /// <summary>The Socialist Rally asks TRY AGAIN? here (YES or NO), instead of any key.</summary>
+    public bool GulagAsk, GulagYes = true;
     /// <summary>A bronze rally medal can unlock the next track for STAKHANOV LAPS.</summary>
     public string GulagAfter = "";
     public int GulagLaps;
@@ -104,6 +106,15 @@ public partial class Hud
         Row("LAST LAP", GulagLastLap > 0 ? Race.LapTimer.Format(GulagLastLap) : "-", r.Position.Y + 26);
         if (EndWrecks > 0) Row("WRECKS", EndWrecks.ToString(), r.Position.Y + 36);
 
+        if (GulagAsk)
+        {
+            float oy = Math.Min(r.End.Y + 8, s.Y - 40);      // one row: the question and the two answers (the death screen is the tallest one)
+            PixelFont.DrawCentered(this, "TRY AGAIN?", cx - 62, oy, Gold);
+            PixelFont.DrawCentered(this, GulagYes ? "> YES <" : "YES", cx + 22, oy, GulagYes ? Gold : Grey);
+            PixelFont.DrawCentered(this, !GulagYes ? "> NO <" : "NO", cx + 72, oy, !GulagYes ? Gold : Grey);
+            if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(oy + 12, s.Y - 24), Paper);
+            return;
+        }
         if ((int)(_clock * 2) % 2 == 0)
             PixelFont.DrawCentered(this, AnyKey, cx, Math.Min(r.End.Y + 12, s.Y - 34), Gold);
         if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(r.End.Y + 24, s.Y - 22), Paper);      // WATCH LAP before leaving
