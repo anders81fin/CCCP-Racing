@@ -81,15 +81,39 @@ public sealed class LanWorld
     }
     static void V(BinaryWriter w,Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
     static Vector3 V(BinaryReader r)=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+    public static readonly double[] PhaseMs=new double[8]; // diagnostic: leaves walk, leaf loop, sounds, lights, beacons, pack
+    static long _ph;
+    static void Ph(int i){long n=System.Diagnostics.Stopwatch.GetTimestamp();if(i>=0) PhaseMs[i]+=(n-_ph)*1000.0/System.Diagnostics.Stopwatch.Frequency;_ph=n;}
+    List<MeshInstance3D> _cLeaves;readonly List<AudioStreamPlayer3D> _cSounds=new();readonly List<Light3D> _cLights=new();readonly List<RotatingBeacon> _cBeacons=new();
+    int _cacheAge;
+    readonly HashSet<ulong> _walked=new();
+    void WalkAll(IEnumerable<Node3D> roots)
+    {
+        _cLeaves=new();_cSounds.Clear();_cLights.Clear();_cBeacons.Clear();_walked.Clear();
+        foreach(var root in roots) if(root!=null && GodotObject.IsInstanceValid(root)) Walk(root,true,true,true);
+    }
+    // The same rules the four separate walks had: meshes skip the impact effects, beacons and the concrete stream; lights skip beacons; sounds go everywhere; a beacon is taken whole.
+    void Walk(Node node,bool leafOk,bool lightOk,bool beaconOk)
+    {
+        if(node is RotatingBeacon beacon) {if(beaconOk && _walked.Add(beacon.GetInstanceId()|(1UL<<63))) _cBeacons.Add(beacon);leafOk=false;lightOk=false;beaconOk=false;}
+        else if(node is GroundImpactEffects || node.Name=="WetConcreteStream") leafOk=false;
+        if(leafOk && node is MeshInstance3D m && m.Mesh!=null && _walked.Add(m.GetInstanceId())) _cLeaves.Add(m);
+        if(node is DieselSound or RotorSound or JetSound or HindGunSound) {var a=(AudioStreamPlayer3D)node;if(_walked.Add(a.GetInstanceId())) _cSounds.Add(a);}
+        if(lightOk && node is SpotLight3D or OmniLight3D && _walked.Add(node.GetInstanceId())) _cLights.Add((Light3D)node);
+        int n=node.GetChildCount();
+        for(int i=0;i<n;i++) Walk(node.GetChild(i),leafOk,lightOk,beaconOk);
+    }
     public void Capture(IEnumerable<Node3D> roots, IReadOnlyList<Obstacle> obstacles, IEnumerable<int> slots, Action<byte[],bool> send, IReadOnlyList<TyreEffects.SootSource> soot=null)
     {
-        var leaves=new List<MeshInstance3D>(); var unique=new HashSet<ulong>();
-        foreach(var root in roots) if(root!=null && GodotObject.IsInstanceValid(root))
-            foreach(var leaf in Leaves(root)) if(unique.Add(leaf.GetInstanceId())) leaves.Add(leaf);
-        using var stream=new MemoryStream(); using var w=new BinaryWriter(stream);
+        Ph(-1);
+        // One walk of the actors' trees finds every mesh, sound, light and beacon; the lists are reused for a few captures (a node added since shows up within 0.2 s).
+        if(_cacheAge--<=0 || _cLeaves==null) {WalkAll(roots);_cacheAge=3;}
+        var leaves=_cLeaves;
+        Ph(0);using var stream=new MemoryStream(); using var w=new BinaryWriter(stream);
         w.Write(leaves.Count);
         foreach(var leaf in leaves)
         {
+            if(!GodotObject.IsInstanceValid(leaf) || leaf.Mesh==null) continue;
             if(!_nodeIds.TryGetValue(leaf.GetInstanceId(),out int id)) _nodeIds[leaf.GetInstanceId()]=id=_nextNode++;
             Mesh mesh=leaf.Mesh;
             // Material overrides are part of the prototype identity.
@@ -128,11 +152,11 @@ public sealed class LanWorld
             w.Write(id); w.Write(mid); w.Write(leaf.IsVisibleInTree());
             var t=leaf.GlobalTransform; V(w,t.Basis.X);V(w,t.Basis.Y);V(w,t.Basis.Z);V(w,t.Origin);
         }
-        var indices=new List<int>(slots); w.Write(indices.Count);
+        Ph(1);var indices=new List<int>(slots); w.Write(indices.Count);
         foreach(int i in indices) { var o=obstacles[i]; w.Write(i); w.Write(o.Center.X);w.Write(o.Center.Y);w.Write(o.Radius);w.Write(o.Velocity.X);w.Write(o.Velocity.Y); }
-        var sounds=new List<AudioStreamPlayer3D>();var heard=new HashSet<ulong>();
-        foreach(var root in roots) if(root!=null) foreach(var a in Sounds(root)) if(!a.StreamPaused && a.IsVisibleInTree() && heard.Add(a.GetInstanceId())) sounds.Add(a);
-        w.Write(sounds.Count);
+        var sounds=new List<AudioStreamPlayer3D>();
+        foreach(var a in _cSounds) if(GodotObject.IsInstanceValid(a) && !a.StreamPaused && a.IsVisibleInTree()) sounds.Add(a);
+        Ph(2);w.Write(sounds.Count);
         foreach(var a in sounds) {
             if(!_nodeIds.TryGetValue(a.GetInstanceId(),out int id)) _nodeIds[a.GetInstanceId()]=id=_nextNode++;
             w.Write(id);V(w,a.GlobalPosition);
@@ -141,8 +165,8 @@ public sealed class LanWorld
                 w.Write(a is RotorSound rotor?rotor.Level:a is JetSound jet?jet.Level:a is HindGunSound gun&&gun.Firing?1f:0);
                 w.Write(a is JetSound j?j.Afterburner:0); }
         }
-        var lights=new List<Light3D>();var lit=new HashSet<ulong>();
-        foreach(var root in roots) if(root!=null) foreach(var light in Lights(root)) if(lit.Add(light.GetInstanceId())) lights.Add(light);
+        Ph(3);var lights=new List<Light3D>();
+        foreach(var l in _cLights) if(GodotObject.IsInstanceValid(l)) lights.Add(l);
         w.Write(lights.Count);
         foreach(var light in lights) {
             if(!_nodeIds.TryGetValue(light.GetInstanceId(),out int id)) _nodeIds[light.GetInstanceId()]=id=_nextNode++;
@@ -152,11 +176,11 @@ public sealed class LanWorld
             if(light is SpotLight3D spot) {w.Write(spot.SpotRange);w.Write(spot.SpotAttenuation);w.Write(spot.SpotAngle);w.Write(spot.SpotAngleAttenuation);}
             else {var omni=(OmniLight3D)light;w.Write(omni.OmniRange);w.Write(omni.OmniAttenuation);}
         }
+        Ph(4);
         if(!LegacyLayout)
         {
-            var beacons=new List<RotatingBeacon>();var swept=new HashSet<ulong>();
-            foreach(var root in roots) if(root!=null && GodotObject.IsInstanceValid(root))
-                foreach(var b in Beacons(root)) if(swept.Add(b.GetInstanceId())) beacons.Add(b);
+            var beacons=new List<RotatingBeacon>();
+            foreach(var b in _cBeacons) if(GodotObject.IsInstanceValid(b)) beacons.Add(b);
             w.Write(BeaconTrailer);w.Write(beacons.Count);
             foreach(var b in beacons) {
                 if(!_nodeIds.TryGetValue(b.GetInstanceId(),out int id)) _nodeIds[b.GetInstanceId()]=id=_nextNode++;
@@ -167,7 +191,7 @@ public sealed class LanWorld
             w.Write(SootTrailer);w.Write(soot?.Count ?? 0);
             if(soot!=null) foreach(var s in soot) {V(w,s.Pipe);V(w,s.Back);V(w,s.Vel);w.Write(s.Throttle);w.Write(s.Power);w.Write(s.Kerosene);}
         }
-        send(Pack(stream.ToArray()),false);
+        Ph(5);send(Pack(stream.ToArray()),false);Ph(6);
     }
     /// <summary>The render state the original layout lacked: an alpha texture on an opaque-looking colour (the jet crash's scorch) was
     /// drawn as a solid slab, and additive, billboard, fog and depth settings were lost.</summary>

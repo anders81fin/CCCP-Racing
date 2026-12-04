@@ -3,6 +3,10 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.929
+
+- LAN RACE: the host no longer stutters. Collecting the moving world for the other players took most of a frame, even when the host was alone, and the host ran at 10 frames a second. Now it takes a small part of one
+
 ## 0.928
 
 - SOCIALIST RALLY: the first time a track is started on a player file, its T TOUR plays before the race. ESC (a pad: B) skips it at once and starts the race. A track where the file already has a medal, or a saved rally, does not play it. A fuel that you choose for the first time plays its info first, then the tour of the track

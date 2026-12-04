@@ -72,7 +72,8 @@ public partial class LanSession : Node
 {
     /// <summary>Test only (set by the fixtures in src/Tests): the host's count seed; production draws it at random.</summary>
     internal int? TestSeed = null;
-    public const int Port = 24105, MaxPlayers = 6;
+    public static readonly int Port = int.TryParse(System.Environment.GetEnvironmentVariable("LAN_TEST_PORT"),out int testPort) ? testPort : 24105;
+    public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
     public const int Protocol = 17; // 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies

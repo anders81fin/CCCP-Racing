@@ -48,6 +48,14 @@ public partial class RaceScene
     bool _lanMechanicRepairing;
     bool LanMechanicIsLocal => _lanMechanicTarget?.Car==_car;
     readonly List<(byte[] bytes,bool mesh)> _lanWorldPending=new();
+    double _capSum,_capMax;int _capN;float _capLogAt;
+    /// <summary>Diagnostic: how long the host's 20 Hz world capture takes on the main thread (one log line every 5 s).</summary>
+    void LanCaptureProbe(long t0)
+    {
+        double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-t0)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        _capSum+=ms;_capN++;if(ms>_capMax) _capMax=ms;
+        if((_capLogAt+=.05f)>=5f) {GD.Print($"lan-capture: {_capN} captures in 5 s, mean {_capSum/_capN:F1} ms, max {_capMax:F1} ms, actors {_actors.Count}; per call ms: walk {LanWorld.PhaseMs[0]/_capN:F1}, leaf loop {LanWorld.PhaseMs[1]/_capN:F1}, sounds {(LanWorld.PhaseMs[2]+LanWorld.PhaseMs[3])/_capN:F1}, lights {LanWorld.PhaseMs[4]/_capN:F1}, beacons+soot {LanWorld.PhaseMs[5]/_capN:F1}, pack+send {LanWorld.PhaseMs[6]/_capN:F1}");System.Array.Clear(LanWorld.PhaseMs);_capSum=_capMax=0;_capN=0;_capLogAt=0;}
+    }
     readonly List<(ServiceMarker marker, Node parent)> _lanServiceMarkers=new();
     readonly List<CarSim> _lanCars=new();
     ServiceMarker _lanFuelMarker;
@@ -391,7 +399,7 @@ public partial class RaceScene
                 _net.SendSnapshot(id,snap);
                 if(id!=_net.MyId && _remote.TryGetValue(id,out var rc)) rc.Buffer.Add(snap);
             }
-            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>_net.SendWorld(bytes,mesh),_fx.TakeSootSources(LanNearDriver));}
+            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;long capT0=System.Diagnostics.Stopwatch.GetTimestamp();_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>_net.SendWorld(bytes,mesh),_fx.TakeSootSources(LanNearDriver));LanCaptureProbe(capT0);}
         }
         else
         {
