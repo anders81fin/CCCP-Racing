@@ -8,7 +8,8 @@ namespace CCCPRacing.Net;
 
 /// <summary>
 /// Another comrade's car in a LAN race: a CarSim puppet never stepped by physics, posed from the
-/// snapshot buffer, drawn in the slot's paint, with a quieter engine of its own. The host simulates a separate physical car; this puppet only draws its snapshots.
+/// snapshot buffer, drawn in the slot's paint, with a quieter engine of its own. The host keeps a physical copy (following
+/// a joined driver's own reports); this puppet only draws its snapshots.
 /// </summary>
 public class RemoteCar
 {
@@ -20,7 +21,6 @@ public class RemoteCar
     public readonly int Slot, FxSlot;
     public readonly SnapshotBuffer Buffer = new();
     public readonly CarSim Puppet;
-    public readonly CarSim ContactProxy; // scratch prediction only, never rendered or sent back to the host
     public readonly CarVisual Vis;
     public readonly EngineSound Sound;
     public readonly EngineHealth Health=new();
@@ -45,7 +45,6 @@ public class RemoteCar
         Slot = slot;
         FxSlot = fxSlot;
         Puppet = new CarSim(p, track);
-        ContactProxy = new CarSim(p, track);
         Vis = CarVisual.Create(p, LanRace.Paint[slot] ?? new Color(0.7f, 0.13f, 0.1f));
         Vis.Name = "Remote" + id;
         parent.AddChild(Vis);
@@ -65,7 +64,6 @@ public class RemoteCar
         var grade = LanRace.Grade(id);
         Fuel = grade;
         LanRace.ConfigureCar(Puppet, id);
-        LanRace.ConfigureCar(ContactProxy, id);
         Race.FuelGrades.ApplyVisual(Vis, grade);
         Sound.Grade = grade == Race.FuelGrade.Sputnik ? (int)Race.FuelGrade.Rocket : (int)grade;
         Sound.FiveCylinder = grade == Race.FuelGrade.Sputnik;

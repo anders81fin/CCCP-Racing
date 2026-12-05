@@ -76,6 +76,8 @@ public partial class Breakables : Node3D
 
     /// <summary>An actor's person or sign: hit, it falls over (true) and moves its obstacle out of the way itself.</summary>
     public void AddKnock(int obstacle, Func<Vector3, bool> hit) => _knocks[obstacle] = hit;
+    /// <summary>A person or sign that falls over (an actor's, decided where that actor lives: the LAN host).</summary>
+    public bool IsKnock(int obstacle) => _knocks.ContainsKey(obstacle);
     readonly List<(Vector2 a, Vector2 b, float h)> _logs = new();
     readonly Queue<Vector3> _vels = new();
     Vector2 _prevFront, _prevRear;

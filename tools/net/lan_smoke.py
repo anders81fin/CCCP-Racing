@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Local multi-process LAN check. Options through LAN_RUN_* environment variables.
 Defaults: four headless players, 75 seconds, 5% unreliable packet loss, 25 ms each way.
+LAN_RUN_MOTION_PROBE=1: joined cars keep their own motion through 0.5/8/15 m host views, rescue and wreck transfers
+(LANMOTIONTEST). LAN_RUN_CONTACT_PROBE=1 with LAN_RUN_PLAYERS=2: one host-resolved contact, applied once (LANCONTACTTEST).
 Uses isolated /tmp game data. Run only one copy (UDP 24105); requires dotnet build first.
 """
 import os,subprocess,time,re,json,datetime
@@ -44,6 +46,7 @@ try:
   if os.environ.get('LAN_RUN_QUIT_AT'):args+=['--lan-quit-at='+os.environ['LAN_RUN_QUIT_AT']]
   if os.environ.get('LAN_RUN_START_HOLD')=='1':args+=['--clutch-kick=0.3']
   if os.environ.get('LAN_RUN_CONTACT_PROBE')=='1':args+=['--lan-contact-probe']
+  if os.environ.get('LAN_RUN_MOTION_PROBE')=='1':args+=['--lan-motion-probe']
   if os.environ.get('LAN_RUN_LEAVE_PROBE')=='1':args+=['--lan-leave-probe']
   keep_probe=os.environ.get('LAN_RUN_KEEP_PROBE') if i==0 else os.environ.get('LAN_RUN_CLIENT_KEEP_PROBE',os.environ.get('LAN_RUN_KEEP_PROBE'))
   if keep_probe:args+=['--lan-keep-probe='+keep_probe]
@@ -112,8 +115,23 @@ for i in range(count+(1 if overflow else 0)):
  if not stats:errors.append(name+': no authority telemetry')
  if stats and not any(', '+str(count-1)+' puppets,' in row for row in stats):errors.append(name+': missing accepted player replicas')
  if os.environ.get('LAN_RUN_REQUIRE_CONTACTS')=='1':
-  pattern=r'authority: inputs \d+, contacts (\d+)' if i==0 else r'predicted (\d+)'
-  if not any(int(n)>0 for n in re.findall(pattern,content)):errors.append(name+': no '+('host' if i==0 else 'predicted')+' car contact')
+  pattern=r'authority: inputs \d+, contacts (\d+)' if i==0 else r'contact events (\d+)'
+  if not any(int(n)>0 for n in re.findall(pattern,content)):errors.append(name+': no '+('host car contact' if i==0 else 'contact event from the host'))
+ # Motion authority probes (RaceScene.LanMotionTest.cs): a missing verdict fails as surely as a FAIL.
+ if os.environ.get('LAN_RUN_MOTION_PROBE')=='1':
+  if 'LANMOTIONTEST: FAIL' in content or 'LANMOTIONTEST: PASS' not in content:errors.append(name+': motion probe '+('failed' if 'LANMOTIONTEST: FAIL' in content else 'gave no verdict'))
+  for row in re.findall(r'LANMOTIONTEST: \w+ .*',content):print(name+': '+row,flush=True)
+ if os.environ.get('LAN_RUN_CONTACT_PROBE')=='1' and i<=1:
+  if 'LANCONTACTTEST: FAIL' in content or 'LANCONTACTTEST: PASS' not in content:errors.append(name+': contact probe '+('failed' if 'LANCONTACTTEST: FAIL' in content else 'gave no verdict'))
+  for row in re.findall(r'LANCONTACTTEST: \w+ .*',content):print(name+': '+row,flush=True)
+ # A joined car is moved by the host only through explicit events: the ordinary snapshots must never pull it.
+ if i:
+  pulls=[float(v) for v in re.findall(r'own pull ([0-9.]+) m',content)]
+  if pulls and max(pulls)!=0:errors.append(name+': ordinary snapshots moved the own car ('+str(max(pulls))+' m)')
+  if any(int(n)>0 for n in re.findall(r'undone steps (\d+)',content)):errors.append(name+': own car physics went non-finite')
+ # A world state that does not read to the end (QA 2026-12-04: a mesh freed since the capture walk shifted every later field).
+ broken_world=[s for s in content.splitlines() if 'bad packet' in s and ('world' in s or 'end of the stream' in s)]
+ if broken_world:errors.append(name+': '+str(len(broken_world))+' unreadable world states ('+broken_world[0].strip()[-80:]+')')
  if i and not any(int(n)>0 for n in re.findall(r'world (\d+) meshes',content)):errors.append(name+': no world replicas')
  if os.environ.get('LAN_RUN_LEAVE_PROBE')=='1':
   for phase in ['lobby','ballot','reveal','grid','race','results']+(['session-results','session-final']+(['session-decision'] if i==0 else []) if os.environ.get('LAN_RUN_REQUIRE_SCORES')=='1' else [])+(['loading'] if os.environ.get('LAN_RUN_CLIENT_LOAD_DELAY') else []):

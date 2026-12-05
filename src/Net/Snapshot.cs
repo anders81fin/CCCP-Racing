@@ -157,21 +157,9 @@ public class SnapshotBuffer
 
     public void Clear() => _s.Clear();
 
-    /// <summary>Current/historical collision estimate, separate from delayed rendering. Never collide against an unknown future or stale frozen car.</summary>
+    /// <summary>How long past its newest snapshot a nearby car is still drawn on the local present (then it falls back to the delay).
+    /// (Contacts between cars are resolved by the host only, protocol 18: a joined machine no longer predicts them.)</summary>
     public const float ContactExtrapolate = .1f;
-    public bool ContactPose(float time, CarSim scratch)
-    {
-        if(_s.Count==0 || time<_s[0].Time || time-_s[^1].Time>ContactExtrapolate) return false;
-        Sample(time,out var a,out var b,out float u,out float extra);
-        scratch.Pos=a.Pos.Lerp(b.Pos,u)+b.Frame.Vel*extra;
-        scratch.Rot=new Basis(a.Rot.Slerp(b.Rot,u));
-        scratch.Vel=a.Frame.Vel.Lerp(b.Frame.Vel,u);
-        scratch.AngVel=Vector3.Zero;
-        return true;
-    }
-
-    public float PredictContact(float time, CarSim local, CarSim scratch)
-        => ContactPose(time,scratch) ? CarContacts.Predict(local,scratch) : 0;
 
     /// <summary>Keep distant cars smooth, but bring nearby contact partners to the local car's current timeline.</summary>
     public float PresentationTime(float now, Vector3 observer)

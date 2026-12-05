@@ -65,8 +65,9 @@ public class LanResult
 /// A LAN game over Godot's ENet multiplayer (the host is the server and a player too, UDP 24105,
 /// six comrades at most). Raw packets (SceneMultiplayer.SendBytes) with our own tiny protocol:
 /// lobby, clock sync, the secret ballot and the results are reliable and go through the host;
-/// the host sends authoritative car snapshots. Inputs, world poses and reliable mesh definitions
-/// use separate channels; clients cannot relay positions, finishes or scenery breaks.
+/// the host sends car snapshots. Inputs (with the joined driver's own car state since protocol 18,
+/// LanMotion.cs), world poses and reliable mesh definitions use separate channels; clients cannot
+/// relay finishes, damage or other drivers' positions, and a scenery break they claim is checked by the host.
 /// </summary>
 public partial class LanSession : Node
 {
@@ -76,12 +77,13 @@ public partial class LanSession : Node
     public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
-    public const int Protocol = 17; // 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    public const int Protocol = 18; // 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
     const float PingEvery = 0.25f, PingEveryRacing = 1f, LobbyEvery = 0.5f, HelloTimeout = 5f;
 
     public enum Phase : byte { Lobby, Ballot, Race, Results, Loading, SessionFinished }
     enum Msg : byte { Hello = 1, Reject, Lobby, Ping, Pong, Ballot, Vote, Reveal, Snap, Finish, Winner, Results, Left, Broke, Input, World, WorldMesh, Rescue, Effect, Countdown, TrackRequired, LoadTrack, Loaded, LoadFailed, SessionEnd,
-        BoardConsent, BoardOffer, BoardStatus, BoardWant, BoardChunk, BoardAck, BoardAbort }
+        BoardConsent, BoardOffer, BoardStatus, BoardWant, BoardChunk, BoardAck, BoardAbort,
+        CarEvents }      // (after the board messages: handled before their range check)
 
     /// <summary>This machine's clock, seconds (monotonic).</summary>
     public static double Now => Time.GetTicksUsec() / 1e6;
@@ -130,6 +132,10 @@ public partial class LanSession : Node
     public event Action WindowCloseRequested;
     public event Action<string> TrackRequired;
     public event Action<long, DriverCommand> InputIn;
+    /// <summary>Host: a joined driver's own car state (after its newest command in the same packet).</summary>
+    public event Action<long, LanMotionReport> MotionIn;
+    /// <summary>Joined driver: the host's events for the own car (issued serial, mechanic hold, events).</summary>
+    public event Action<uint, uint, bool, List<LanCarEvent>> CarEventsIn;      // stamp, issued, held, events
     public event Action<byte[]> WorldIn, MeshIn;
     public event Action<long> RescueIn;
     public event Action<Vector3,int> EffectIn;
@@ -429,6 +435,7 @@ public partial class LanSession : Node
             return;
         }
         if (!Players.TryGetValue(from, out var p)) return;
+        if (type == Msg.CarEvents) return;      // host to driver only
         if (type >= Msg.BoardConsent) { HostBoardPacket(from, type, r); return; }      // LanSession.Boards.cs
         switch (type)
         {
@@ -449,6 +456,7 @@ public partial class LanSession : Node
                 if (Reveal == null || r.ReadInt32()!=Reveal.Seed || State!=Phase.Race) break;
                 int count=r.ReadByte(); if(count>16) throw new InvalidDataException("input count");
                 for(int i=0;i<count;i++) InputIn?.Invoke(from, DriverCommand.Read(r));
+                if(r.BaseStream.Position<r.BaseStream.Length) MotionIn?.Invoke(from, LanMotionReport.Read(r));
                 break;
             case Msg.Loaded:
                 AcceptLoaded(from,r.ReadInt32(),r.ReadString(),r.ReadString());
@@ -462,6 +470,15 @@ public partial class LanSession : Node
     void ClientPacket(long from, Msg type, BinaryReader r)
     {
         if(from!=1) return;
+        if (type == Msg.CarEvents)
+        {
+            if(Reveal==null || r.ReadInt32()!=Reveal.Seed || State!=Phase.Race) return;
+            uint stamp=r.ReadUInt32(),issued=r.ReadUInt32();bool held=r.ReadBoolean();int count=r.ReadByte();
+            var events=new List<LanCarEvent>(count);
+            for(int i=0;i<count;i++) events.Add(LanCarEvent.Read(r));
+            CarEventsIn?.Invoke(stamp,issued,held,events);
+            return;
+        }
         if (type >= Msg.BoardConsent) { ClientBoardPacket(type, r); return; }      // LanSession.Boards.cs
         switch (type)
         {
@@ -813,12 +830,23 @@ public partial class LanSession : Node
         SnapsSent++; SnapBytes=s.State.Length+200;
     }
 
-    public void SendInputs(System.Collections.Generic.IReadOnlyList<DriverCommand> commands)
+    public void SendInputs(System.Collections.Generic.IReadOnlyList<DriverCommand> commands, LanMotionReport motion=null)
     {
         if(IsHost || Reveal==null || State!=Phase.Race) return;
         Send(1,Msg.Input,w=> { w.Write(Reveal.Seed); int n=Math.Min(commands.Count,12); w.Write((byte)n);
             for(int k=commands.Count-n;k<commands.Count;k++) commands[k].Write(w);
+            motion?.Write(w);
         },MultiplayerPeer.TransferModeEnum.UnreliableOrdered,2);
+    }
+
+    /// <summary>Host: a joined driver's unacknowledged car events (re-sent until acknowledged), the issued serial and the mechanic's hold.
+    /// Unreliable and repeated rather than reliable: a lost copy is replaced by the next one without a retransmission wait.</summary>
+    /// <summary>stamp: this driver's packet counter (rising), so an older packet arriving late cannot bring back an older hold.</summary>
+    public void SendCarEvents(long to, uint stamp, uint issued, bool held, System.Collections.Generic.IReadOnlyList<LanCarEvent> events)
+    {
+        if(!IsHost || Reveal==null || to==1 || !Players.ContainsKey(to)) return;
+        Send(to,Msg.CarEvents,w=>{ w.Write(Reveal.Seed); w.Write(stamp); w.Write(issued); w.Write(held); w.Write((byte)events.Count); foreach(var e in events) e.Write(w); },
+            MultiplayerPeer.TransferModeEnum.Unreliable,3);
     }
 
     public void SendWorld(byte[] bytes, bool mesh=false)

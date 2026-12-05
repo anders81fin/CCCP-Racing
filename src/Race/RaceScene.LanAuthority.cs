@@ -31,13 +31,34 @@ public partial class RaceScene
         public byte BrokenHeadlights;
         public bool Dented, WasHeld;
         public bool Finished;
+        // Protocol 18 motion authority (LanMotion.cs). Only for joined drivers' cars, never the host's own.
+        public long Id;
+        public readonly LanEventOutbox Events=new();
+        public LanMotionReport Report;          // the newest report not yet taken on
+        public uint StateSeq;                   // the command sequence of the report the copy last took on
+        public float ReportImpact;              // the hardest own-physics hit among the commands consumed this tick
+        public readonly List<LanBreakClaim> Claims=new();
+        public readonly Dictionary<int,double> ClaimedAt=new();      // a claim repeats in every report for a second: handled once
+        public bool Held;                       // the mechanic holds this car (sent to its driver)
+        public uint EventStamp;                 // CarEvents packets sent to this driver (the newest decides the hold)
+        public bool NewEvent;
+        public Vector3 MarkPos, MarkVel, MarkAng, DPos, DVel, DAng;
+        public float ContactHit;
+        public Vector3 HitLocal, HitDir;
+        public int Adopted, StaleReports, Transfers;
     }
     readonly Dictionary<long,LanDriver> _lanDrivers=new();
     readonly List<DriverCommand> _lanInputs=new();
     uint _lanSequence;
     Snapshot _lanCorrection;
-    int _lanContactCount, _lanInputCount, _lanPredictedContacts;
-    float _lanCorrectionError;
+    int _lanContactCount, _lanInputCount;
+    // Joined driver: the host's events for the own car, the scenery breaks claimed for the host, and what the log measures.
+    readonly LanEventInbox _lanInbox=new();
+    readonly List<(LanBreakClaim claim,double until)> _lanClaims=new();
+    bool _lanHeldWas;
+    int _lanContactEvents;
+    float _lanOwnPull, _lanHostGap, _lanTransferJump;
+    int _lanNonFinite;      // own physics steps undone because they ended non-finite (must stay 0; lan_smoke fails a client that logs one)
     LanWorld _lanWorld;
     float _lanWorldClock, _lanWreckLeft;
     float _lanSharedLightProgress;
@@ -153,7 +174,7 @@ public partial class RaceScene
     void LanAuthorityInit()
     {
         _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanDrivers.Clear();_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
-        _lanPredictedContacts=0;
+        _lanInbox.Reset();_lanClaims.Clear();_lanHeldWas=false;_lanContactEvents=0;_lanOwnPull=_lanHostGap=_lanTransferJump=0;_lanNonFinite=0;
         _lanWorld?.Free();_lanWorld=new LanWorld(this);
         _lanReadyCount=0;
         LanServiceMarkers(_lanReveal.Fuel && InWorld(Actors.Depot));
@@ -162,10 +183,11 @@ public partial class RaceScene
         {
             foreach(long id in _lanReveal.Grid.Where(_net.Players.ContainsKey))
             {
-                var car=id==_net.MyId?_car:new CarSim(_params,_track) {Obstacles=_track.Obstacles,Banks=_track.Banks,WorldMax=_car.WorldMax,BreakObstacle=LanBreak};
+                // A joined car's copy breaks nothing by itself: it follows the driver's reports, and the driver claims what its own car broke (LanBreakClaims).
+                var car=id==_net.MyId?_car:new CarSim(_params,_track) {Obstacles=_track.Obstacles,Banks=_track.Banks,WorldMax=_car.WorldMax,BreakObstacle=null};
                 if(id!=_net.MyId) { LanRace.GridPose(_track,_lanReveal.Grid.IndexOf(id),out var p,out float yaw); car.Reset(p,yaw); }
                 LanRace.ConfigureCar(car, _power);
-                var driver=new LanDriver {Car=car,Timer=new LapTimer(_track),LastInput=LanSession.Now};
+                var driver=new LanDriver {Id=id,Car=car,Timer=new LapTimer(_track),LastInput=LanSession.Now};
                 driver.Health.Reset(_lanReveal.Damage);
                 driver.Tank = id == _net.MyId ? _tank : new FuelTank(_params);
                 driver.Tank.Enabled = _lanReveal.Fuel;
@@ -178,7 +200,7 @@ public partial class RaceScene
         }
         else
         {
-            _car.BreakObstacle=null;
+            _car.BreakObstacle=LanClientBreak;
             foreach(var packet in _lanWorldPending) {if(packet.mesh) _lanWorld.MeshIn(packet.bytes); else _lanWorld.StateIn(packet.bytes,_track.Obstacles);}
             _lanWorldPending.Clear();
             // Replicas carry visible actor poses. Original AI and audio remain dormant.
@@ -219,6 +241,149 @@ public partial class RaceScene
         if(d.Pending.Count<64) d.Pending.TryAdd(c.Sequence,c);
         d.LastInput=LanSession.Now;_lanInputCount++;
     }
+
+    // ------------------------------------------------------------ motion authority (protocol 18, LanMotion.cs)
+
+    /// <summary>Host: a joined driver's own car state. Acknowledgements count at once; the state waits for the next physics tick.</summary>
+    void LanMotionIn(long id,LanMotionReport m)
+    {
+        if(!InLanRace || !_net.IsHost || id==_net.MyId || !_lanDrivers.TryGetValue(id,out var d) || m.StateSeq>_lanSequence+4096) return;
+        if(d.Events.Ack(m.EventAck)>0) d.NewEvent=true;      // room freed: waiting nudges went out
+        if(m.StateSeq>d.StateSeq && (d.Report==null || m.StateSeq>d.Report.StateSeq)) d.Report=m;
+        foreach(var c in m.Claims) if(d.Claims.Count<16 && !d.Claims.Exists(k=>k.Index==c.Index)) d.Claims.Add(c);
+    }
+
+    /// <summary>
+    /// Host: the copy takes on the driver's newest report: the place, heading, speed and integrator its own physics
+    /// produced. A report made before the driver applied the newest transfer is dropped (that car was replaced);
+    /// the nudges it had not yet applied go on top once, so the next contact test sees the outcome, not the old overlap.
+    /// </summary>
+    void LanAdoptReport(LanDriver d)
+    {
+        var m=d.Report;d.Report=null;
+        if(m==null || m.StateSeq<=d.StateSeq) return;
+        if(!d.Events.Accepts(m.EventAck)) {d.StaleReports++;return;}
+        var keep=d.Car.NetworkState();
+        try {d.Car.RestoreNetwork(m.State);}
+        catch(Exception e) when (e is System.IO.InvalidDataException or System.IO.EndOfStreamException or ArgumentException) {d.Car.RestoreNetwork(keep);return;}
+        if(!d.Car.Pos.IsFinite() || !d.Car.Vel.IsFinite() || !d.Car.AngVel.IsFinite() || !d.Car.Rot.IsFinite()) {d.Car.RestoreNetwork(keep);return;}
+        d.StateSeq=m.StateSeq;d.Adopted++;
+        int reapplied=d.Events.Reapply(d.Car,m.EventAck);
+        LanMotionProbeAdopted(d,m,reapplied);
+    }
+
+    void LanMark(LanDriver d) {d.MarkPos=d.Car.Pos;d.MarkVel=d.Car.Vel;d.MarkAng=d.Car.AngVel;}
+    /// <summary>Host: what happened to a joined car since its mark other than its own physics step (contacts, babushkas, fences, blasts).</summary>
+    void LanAccumulate(LanDriver d) {d.DPos+=d.Car.Pos-d.MarkPos;d.DVel+=d.Car.Vel-d.MarkVel;d.DAng+=d.Car.AngVel-d.MarkAng;LanMark(d);}
+
+    /// <summary>Host: this tick's host-only changes to a joined car become one numbered nudge for its driver.</summary>
+    void LanIssueNudge(LanDriver d)
+    {
+        if(d.Id==_net.MyId) return;
+        bool moved=d.DPos.LengthSquared()>1e-10f || d.DVel.LengthSquared()>1e-8f || d.DAng.LengthSquared()>1e-8f;
+        if(moved || d.ContactHit>0)
+        {
+            if(d.Events.Nudge(d.DPos,d.DVel,d.DAng,d.ContactHit,d.HitLocal,d.HitDir)>0) d.NewEvent=true;
+        }
+        d.DPos=d.DVel=d.DAng=Vector3.Zero;d.ContactHit=0;
+    }
+
+    /// <summary>Host: a push given to a joined car outside the physics step (a blast, the mechanic's whack) is its own nudge at once;
+    /// the mark moves with it so the tick's accumulation does not count it again (this may run outside the mark window).</summary>
+    void LanHostNudge(LanDriver d,Vector3 dVel,Vector3 dAngVel)
+    {
+        if(d.Id==_net.MyId || !InLanRace || !_net.IsHost) return;
+        if(d.Events.Nudge(Vector3.Zero,dVel,dAngVel,0,Vector3.Zero,Vector3.Zero)>0) d.NewEvent=true;
+        d.MarkVel+=dVel;d.MarkAng+=dAngVel;
+    }
+
+    /// <summary>Host: an explicit absolute move of a joined car (road rescue, replacement car, test placement), applied once by its driver.</summary>
+    void LanTransfer(LanDriver d,string why)
+    {
+        if(d.Id==_net.MyId) return;
+        var e=d.Events.Transfer(d.Car.NetworkState());
+        d.Report=null;d.DPos=d.DVel=d.DAng=Vector3.Zero;d.ContactHit=0;LanMark(d);
+        d.Transfers++;d.NewEvent=true;
+        LanLog($"transfer {e.Serial} to driver {d.Id} ({why}) at {d.Car.Pos.X:F1},{d.Car.Pos.Z:F1}");
+        LanMotionProbeTransfer(d,e,why);
+        LanSendCarEvents(d);
+    }
+
+    void LanSendCarEvents(LanDriver d)
+    {
+        if(d.Id==_net.MyId) return;
+        _net.SendCarEvents(d.Id,++d.EventStamp,d.Events.Issued,d.Held,d.Events.Sendable(1100));
+        d.NewEvent=false;
+    }
+
+    /// <summary>Joined driver: the host's events and the mechanic's hold; applied in the next physics tick.</summary>
+    void LanCarEventsIn(uint stamp,uint issued,bool held,List<LanCarEvent> events)
+    {
+        if(!InLanRace || _net.IsHost) return;
+        _lanInbox.Receive(stamp,issued,held,events);
+    }
+
+    /// <summary>Joined driver: each host event exactly once, in serial order. A nudge adds the host's contact outcome to the own car;
+    /// a transfer replaces the car (rescue, replacement). Nothing else from the host ever moves the own car.</summary>
+    void LanApplyCarEvents()
+    {
+        foreach(var e in _lanInbox.Take())
+        {
+            var before=_car.Pos;
+            if(e.Kind==LanCarEvent.Type.Transfer)
+            {
+                var keep=_car.NetworkState();
+                try {_car.RestoreNetwork(e.State);}
+                catch(Exception x) when (x is System.IO.InvalidDataException or System.IO.EndOfStreamException or ArgumentException) {_car.RestoreNetwork(keep);GD.PushWarning("lan: bad transfer state: "+x.Message);continue;}
+                if(!_car.Pos.IsFinite() || !_car.Vel.IsFinite() || !_car.AngVel.IsFinite() || !_car.Rot.IsFinite()) {_car.RestoreNetwork(keep);GD.PushWarning("lan: non-finite transfer state");continue;}
+                _lanClaims.Clear();
+                _lanTransferJump=Math.Max(_lanTransferJump,before.DistanceTo(_car.Pos));
+                LanLog($"transfer {e.Serial} applied: {before.DistanceTo(_car.Pos):F2} m");
+            }
+            else
+            {
+                _car.Pos+=e.DPos;_car.Vel+=e.DVel;_car.AngVel+=e.DAngVel;
+                if(e.Impact>0)
+                {
+                    if(e.Impact>1) _lanContactEvents++;
+                    if(e.Impact>_maxImpact) {_maxImpact=e.Impact;_impactMaterial=ImpactMaterial.Metal;_impactBroke=false;}
+                    _car.LastImpactLocal=e.HitLocal;_car.LastImpactDir=e.HitDir;
+                }
+            }
+            LanMotionProbeApplied(e,before);
+        }
+    }
+
+    /// <summary>
+    /// Joined driver's BreakObstacle: the own car's physics decides at once (it ploughs through a wall as in a single
+    /// race) and the claim goes to the host, who checks it against where the car is and breaks it for everyone.
+    /// People are the host's actors: they are claimed, never knocked down here.
+    /// </summary>
+    bool LanClientBreak(int i,float impact,Vector3 vel,Vector3 pos)
+    {
+        if(_breakSolo==null || i<0 || i>=_track.Obstacles.Count) return false;
+        bool broke=_scenery.IsKnock(i) || _breakSolo(i,impact,vel,pos);
+        if(broke && !_lanClaims.Exists(c=>c.claim.Index==i))
+            _lanClaims.Add((new LanBreakClaim {Index=i,Impact=impact,Vel=vel,Pos=pos},LanSession.Now+1.0));
+        return broke;
+    }
+
+    /// <summary>Host: breaks what a joined car claims, when its copy is really there and the hit was hard enough.</summary>
+    void LanBreakClaims(LanDriver d)
+    {
+        double now=LanSession.Now;
+        foreach(var c in d.Claims)
+        {
+            if(c.Index>=_track.Obstacles.Count) continue;
+            if(d.ClaimedAt.TryGetValue(c.Index,out double at) && now-at<2) continue;
+            var o=_track.Obstacles[c.Index];
+            if(new Vector2(d.Car.Pos.X,d.Car.Pos.Z).DistanceTo(o.Center)>o.Radius+CarSim.CollisionRadius+6f) continue;      // (the copy may still be on its way: the repeat tries again)
+            if(o.BreakAt>0 && c.Impact<o.BreakAt*.9f && !_scenery.IsKnock(c.Index)) continue;
+            d.ClaimedAt[c.Index]=now;
+            LanBreak(c.Index,c.Impact,c.Vel,c.Pos);
+        }
+        d.Claims.Clear();
+    }
     void LanSnapshotIn(long id,Snapshot s)
     {
         if(!InLanRace) return;
@@ -245,11 +410,13 @@ public partial class RaceScene
         d.Timer.ResetMovementHistory();
         // A rescue keeps gate progress; it cannot advance a lap or skip checkpoints.
         if(repair) {d.Health.Reset(_lanReveal.Damage);d.Tank.Refill();d.DryWait=0;d.Wreck=0;d.Dented=false;d.RepairSerial++;d.BrokenHeadlights=0;}
+        LanTransfer(d,repair?"replacement car":"road rescue");      // a joined driver's car moves here only by this explicit transfer
     }
 
     /// <summary>The host assigns the single field mechanic to the driver who honks nearest the post.</summary>
     void LanMechanicTick(float dt)
     {
+        foreach(var d in _lanDrivers.Values) d.Held=false;
         if(!_net.IsHost || _drunks==null || _state!=State.Racing || _net.State!=LanSession.Phase.Race) return;
         if(_lanMechanicTarget!=null && !_lanDrivers.Values.Contains(_lanMechanicTarget))
         {
@@ -276,6 +443,7 @@ public partial class RaceScene
             target.Car.Brake=1;
             target.Car.Neutral=true;
             target.WasHeld=true;
+            target.Held=true;      // a joined driver's own machine holds its car (LanCarEvents)
         }
         else if(target.WasHeld && target.Car==_car) {target.Car.Neutral=false;target.WasHeld=false;}
         if(_drunksAll.Repairing)
@@ -325,10 +493,15 @@ public partial class RaceScene
             own.Last=command;own.Ack=command.Sequence;
             foreach(var (id,d) in _lanDrivers)
             {
+                d.ReportImpact=0;
                 if(id!=_net.MyId) {
-                    while(d.Pending.Count>8) d.Pending.Remove(d.Pending.First().Key);
-                    if(d.Pending.Count>0) {var next=d.Pending.First();d.Last=next.Value;d.Ack=next.Key;d.Pending.Remove(next.Key);}
+                    // Every command that came since the last tick is consumed once: its own-physics hit is charged, the newest
+                    // drives the copy until the next report. The copy then takes on the driver's newest reported state.
+                    foreach(var (seq,c) in d.Pending) {d.ReportImpact=Math.Max(d.ReportImpact,c.Impact);d.Last=c;d.Ack=seq;}
+                    d.Pending.Clear();
                     if(LanSession.Now-d.LastInput>.35) d.Last=new DriverCommand {Sequence=d.Ack,Brake=1,Handbrake=1};
+                    LanAdoptReport(d);
+                    LanBreakClaims(d);
                     d.Last.Apply(d.Car);
                 }
                 if(d.Health.Dead || d.Finished || _net.State is LanSession.Phase.Results or LanSession.Phase.SessionFinished) {d.Car.ThrottleTarget=0;d.Car.Brake=.6f;}
@@ -337,7 +510,7 @@ public partial class RaceScene
                 d.Car.PowerScale=d.Tank.Empty ? 0 : FuelGrades.PhysicsPercent(LanRace.Grade(_power))/100f*d.Health.PowerFactor;
                 if (d.Tank.Empty) d.Car.ThrottleTarget = d.Car.Throttle = 0;
                 if(racing && !d.Timer.Running && !d.Finished) d.Timer.Start();
-                d.Impact=0;d.Material=ImpactMaterial.Unknown;d.ImpactBroke=false;
+                d.Impact=d.ReportImpact;d.Material=ImpactMaterial.Unknown;d.ImpactBroke=false;
             }
             _lanReadyCount=_lanDrivers.Values.Count(d=>d.Last.Clutch);
             if(LanGridWaiting && _lanReadyCount==_lanDrivers.Count && _lanReadyCount>0) _net.StartCountdown();
@@ -345,6 +518,8 @@ public partial class RaceScene
                 if(!d.Last.Clutch) {d.Car.Neutral=true;d.Car.ThrottleTarget=0;}
             _lanCars.Clear();
             if(racing) foreach(var d in _lanDrivers.Values) if(!d.Finished && !d.Health.Dead) _lanCars.Add(d.Car);
+            // From here on, whatever moves a joined car other than its own physics step is the host's event for it (LanAccumulate).
+            foreach(var d in _lanDrivers.Values) {LanMark(d);d.DPos=d.DVel=d.DAng=Vector3.Zero;d.ContactHit=0;}
             _wood.Tick(dt);_scenery.Tick(dt,_car,true);
             LanMechanicTick(dt);
             TickActors(dt,false,false);TankCrush();
@@ -352,8 +527,13 @@ public partial class RaceScene
             var drivers=_lanDrivers.Values.ToArray();
             int steps=CarContacts.Steps(dt,drivers.Max(d=>d.Car.Speed),Substeps);
             for(int s=0;s<steps;s++) {
-                foreach(var d in drivers) {d.Car.Step(dt/steps, _state==State.Countdown, LanGridWaiting);
-                    if(d.Car.LastImpact>d.Impact) {d.Impact=d.Car.LastImpact;d.Material=d.Car.LastImpactMaterial;d.ImpactBroke=d.Car.LastImpactBroke;} }
+                foreach(var d in drivers) {
+                    bool joined=d.Id!=_net.MyId;
+                    if(joined) LanAccumulate(d);
+                    d.Car.Step(dt/steps, _state==State.Countdown, LanGridWaiting);
+                    if(joined) LanMark(d);      // its own physics: the driver's machine runs that itself
+                    // A joined car's own hits (walls, trees) come in its commands; its copy's step only fills the gap between reports.
+                    else if(d.Car.LastImpact>d.Impact) {d.Impact=d.Car.LastImpact;d.Material=d.Car.LastImpactMaterial;d.ImpactBroke=d.Car.LastImpactBroke;} }
                 if(_babushkas!=null)
                 {
                     var ownCar=_car;
@@ -362,14 +542,19 @@ public partial class RaceScene
                 }
                 for(int a=0;a<drivers.Length;a++) for(int b=a+1;b<drivers.Length;b++) {
                     float hit=CarContacts.Resolve(drivers[a].Car,drivers[b].Car);
-                    if(hit>1) _lanContactCount++;
-                    if(hit>drivers[a].Impact) {drivers[a].Impact=hit;drivers[a].Material=ImpactMaterial.Metal;drivers[a].ImpactBroke=false;}
-                    if(hit>drivers[b].Impact) {drivers[b].Impact=hit;drivers[b].Material=ImpactMaterial.Metal;drivers[b].ImpactBroke=false;}
+                    if(hit>1) {_lanContactCount++;LanContactProbeHit(hit);}
+                    NoteContact(drivers[a],hit);NoteContact(drivers[b],hit);
+                }
+                static void NoteContact(LanDriver d,float hit)
+                {
+                    if(hit>d.Impact) {d.Impact=hit;d.Material=ImpactMaterial.Metal;d.ImpactBroke=false;}
+                    if(hit>d.ContactHit) {d.ContactHit=hit;d.HitLocal=d.Car.LastImpactLocal;d.HitDir=d.Car.LastImpactDir;}
                 }
             }
             _maxImpact=own.Impact;_impactMaterial=own.Material;_impactBroke=own.ImpactBroke;TickActors(dt,false,true);
             foreach(var d in drivers) {
                 _wood.Smash(d.Car);
+                if(d.Id!=_net.MyId) {LanAccumulate(d);LanIssueNudge(d);}      // one numbered event for this tick's contacts, babushkas, fences, blasts
                 if(racing) {
                     d.Health.Impact(d.Impact,dt);
                     if(_lanReveal.Damage && d.Impact>4f) d.Dented=true;
@@ -389,13 +574,18 @@ public partial class RaceScene
                         Math.Clamp(LanRace.Score(d.Timer.LapsDone,d.Timer.NextGate,d.Timer.Progress,
                             _track.Center.Length,LapTimer.GateStep)/gates,0,_lanReveal.Laps));
             }
-            if(++_lanTick%4==0) foreach(var (id,d) in _lanDrivers) {
+            // A joined driver gets a new event at once; the unacknowledged ones and the mechanic's hold repeat with every snapshot until acknowledged.
+            bool snapTick=++_lanTick%4==0;
+            foreach(var (id,d) in _lanDrivers) if(id!=_net.MyId && (d.NewEvent || snapTick)) LanSendCarEvents(d);
+            LanMotionProbeHost();
+            if(snapTick) foreach(var (id,d) in _lanDrivers) {
                 var snap=Snapshot.Of(d.Car,LanPoseClock,d.Impact,d.Timer.LapsDone,d.Timer.NextGate,d.Timer.Progress,d.Finished);
                 snap.GridReadyCount=_lanReadyCount;
                 snap.BrokenHeadlights=d.BrokenHeadlights;
                 snap.WorldLightProgress=_lanSharedLightProgress;
                 snap.FinishTime=d.Finished?d.Total:-1;snap.Ack=d.Ack;snap.RepairSerial=d.RepairSerial;snap.FuelPickupSerial=d.FuelPickupSerial;snap.MechanicRepairing=d==_lanMechanicTarget && _drunksAll is { Repairing:true };snap.State=d.Car.NetworkState();snap.Refuelling=LanRefuelling(d);snap.FuelLitres=d.Tank.Litres;snap.Health=d.Health.Health;snap.Destroyed=d.Health.Destroyed;snap.WreckLeft=d.Health.Dead?Math.Max(0,10-d.Wreck):0;
                 snap.LapTime=Math.Max(0,LanRaceClock-d.Total);snap.LastLap=d.LastLap;snap.BestLap=d.Best;
+                LanMotionProbeSnapshot(d,snap);
                 _net.SendSnapshot(id,snap);
                 if(id!=_net.MyId && _remote.TryGetValue(id,out var rc)) rc.Buffer.Add(snap);
             }
@@ -404,16 +594,15 @@ public partial class RaceScene
         else
         {
             _wood.Tick(dt);_scenery.Tick(dt,_car,false);
+            // The own car moves by this machine's physics only. The host's explicit events (contact outcomes, rescue and
+            // replacement transfers) are applied once each, in order; the ordinary snapshot below never touches the car.
+            LanApplyCarEvents();
             if(_lanCorrection is {} correction) {
                 _lanCorrection=null;
-                if(correction.State.Length>0) {
-                    var predicted=_car.Pos;
-                    _car.RestoreNetwork(correction.State);
-                    if(_net.State is LanSession.Phase.Results or LanSession.Phase.SessionFinished) _lanInputs.Clear();
-                    else _lanInputs.RemoveAll(c=>c.Sequence<=correction.Ack);
-                    foreach(var c in _lanInputs) {c.Apply(_car);LanPredictDrive(c,dt,false);}
-                    _lanCorrectionError=Math.Max(_lanCorrectionError,predicted.DistanceTo(_car.Pos));
-                }
+                Vector3 pos=_car.Pos,vel=_car.Vel;var rot=_car.Rot;
+                _lanHostGap=Math.Max(_lanHostGap,correction.Pos.DistanceTo(pos));      // how far the host's (delayed) view of the own car is: information only
+                if(_net.State is LanSession.Phase.Results or LanSession.Phase.SessionFinished) _lanInputs.Clear();
+                else _lanInputs.RemoveAll(c=>c.Sequence<=correction.Ack);
                 _health.NetworkStatus(correction.Health,correction.Destroyed);_lanWreckLeft=correction.WreckLeft;
                 if (correction.FuelLitres >= 0) _tank.Litres = correction.FuelLitres;
                 _lanSharedLightProgress=Math.Max(_lanSharedLightProgress,correction.WorldLightProgress);
@@ -437,15 +626,31 @@ public partial class RaceScene
                 _timer.CopyNetwork(correction.Laps,correction.NextGate,correction.Progress,correction.LapTime,correction.LastLap,correction.BestLap);
                 if(lap && _net.State==LanSession.Phase.Race) LanLap(correction.LastLap);
                 if(_net.State==LanSession.Phase.Race) _lanDone=correction.Finished;
+                float pull=Math.Max(_car.Pos.DistanceTo(pos),_car.Vel.DistanceTo(vel));
+                _lanOwnPull=Math.Max(_lanOwnPull,Math.Max(pull,_car.Rot.IsEqualApprox(rot)?0:1));
+                LanMotionProbeClient(correction,pos);
             }
             command.Apply(_car);
             if(LanGridWaiting && !command.Clutch) {_car.Neutral=true;_car.ThrottleTarget=0;}
+            // What the host's corrections used to impose on the own car, now applied here from the host's rulings:
+            // the engine's power (fuel grade, damage, empty tank), a wreck or the results rolling to a stop, the mechanic's hold.
+            _car.PowerScale=_tank.Empty?0:FuelGrades.PhysicsPercent(LanRace.Grade(_power))/100f*_health.PowerFactor;
             if (_tank.Empty) { _car.ThrottleTarget = _car.Throttle = 0; _car.PowerScale = 0; }
-            if(_net.State==LanSession.Phase.Race) _lanInputs.Add(command);
-            // A stalled connection must not grow replay work without bound.
+            if(_health.Dead || _net.State is LanSession.Phase.Results or LanSession.Phase.SessionFinished) {_car.ThrottleTarget=0;_car.Brake=.6f;}
+            if(_lanInbox.Held) {_car.SetControls(false,false,0f,true);_car.Brake=1;_car.Neutral=true;_lanHeldWas=true;}
+            else if(_lanHeldWas) {_car.Neutral=false;_lanHeldWas=false;}
+            // A stalled connection must not grow the resend list without bound.
             if(_lanInputs.Count>240) _lanInputs.RemoveRange(0,_lanInputs.Count-240);
-            LanPredictDrive(command,dt,true);
-            if(++_lanTick%4==0) _net.SendInputs(_lanInputs);
+            command.Impact=LanPredictDrive(command,dt,true);
+            if(_net.State==LanSession.Phase.Race) _lanInputs.Add(command);
+            if(++_lanTick%4==0)
+            {
+                double now=LanSession.Now;
+                _lanClaims.RemoveAll(c=>c.until<now);
+                var motion=new LanMotionReport {StateSeq=command.Sequence,EventAck=_lanInbox.Applied,State=_car.NetworkState()};
+                foreach(var (claim,_) in _lanClaims) if(motion.Claims.Count<LanMotionReport.MaxClaims) motion.Claims.Add(claim);
+                _net.SendInputs(_lanInputs,motion);
+            }
         }
         HitFeedback(dt,0,0);
         _carVis.Damage?.Hit(_maxImpact,_car.LastImpactLocal,_car.LastImpactDir,_car,_fx);
@@ -478,28 +683,33 @@ public partial class RaceScene
         LanReplaySample();
     }
 
-    /// <summary>Used for live client prediction and unacknowledged-input replay. Remote poses are read at each input's historical time.</summary>
-    void LanPredictDrive(DriverCommand command,float dt,bool feedback)
+    /// <summary>
+    /// The joined driver's own physics tick: the car against the track, its scenery and the shared moving obstacles. Contacts with
+    /// the other drivers' cars are not resolved here: the host resolves each once and sends the outcome as a nudge (LanApplyCarEvents),
+    /// so the same hit is never applied twice. Returns the hardest own-physics hit, reported to the host for the damage.
+    /// </summary>
+    float LanPredictDrive(DriverCommand command,float dt,bool feedback)
     {
-        float speed=_car.Speed;
-        foreach(var rc in _remote.Values) speed=Math.Max(speed,rc.Buffer.Latest?.Frame.Vel.Length() ?? 0);
-        int steps=CarContacts.Steps(dt,speed,Substeps);
-        float h=dt/steps;
+        int steps=CarContacts.Steps(dt,_car.Speed,Substeps);
+        float h=dt/steps,own=0;
+        // The last sound state of the own car: a step that ends non-finite (a broken input from outside the car) is undone, the car
+        // stays where it was this tick instead of every later step throwing and the car (and its reports) going to infinity.
+        byte[] safe=_car.NetworkState();
         for(int s=0;s<steps;s++)
         {
-            _car.Step(h,command.Countdown,command.WaitingForGrid);
+            bool threw=false;
+            try {_car.Step(h,command.Countdown,command.WaitingForGrid);}
+            catch(ArithmeticException) {threw=true;}      // Math.Sign(NaN) inside the step (QA 2026-12-04)
+            if(threw || !_car.Pos.IsFinite() || !_car.Vel.IsFinite() || !_car.AngVel.IsFinite() || !_car.Rot.IsFinite())
+            {
+                if(_lanNonFinite++==0) GD.PushWarning($"LAN own car physics went non-finite at {_car.Pos}; the step is undone");
+                _car.RestoreNetwork(safe);_car.Vel=Vector3.Zero;_car.AngVel=Vector3.Zero;own=0;break;
+            }
+            own=Math.Max(own,_car.LastImpact);
             if(feedback && _car.LastImpact>_maxImpact)
             {_maxImpact=_car.LastImpact;_impactMaterial=_car.LastImpactMaterial;_impactBroke=_car.LastImpactBroke;}
-            if(command.WaitingForGrid) continue;
-            float time=command.PoseTime-dt+(s+1)*h;
-            foreach(var rc in _remote.Values)
-            {
-                float hit=rc.Buffer.PredictContact(time,_car,rc.ContactProxy);
-                if(feedback && hit>1) _lanPredictedContacts++;
-                if(feedback && hit>_maxImpact)
-                {_maxImpact=hit;_impactMaterial=ImpactMaterial.Metal;_impactBroke=false;}
-            }
         }
+        return Math.Min(own,500);
     }
 
     bool LanRefuelling(LanDriver d) => _state == State.Racing && !d.Finished && !d.Health.Dead && d.Tank.Enabled && d.Tank.Fraction < .999f
@@ -535,7 +745,12 @@ public partial class RaceScene
             float damage=kind switch {0=>EngineHealth.ShellDamage(distance),1=>EngineHealth.JetDamage(distance),2=>EngineHealth.MissileDamage(distance),_=>EngineHealth.CannonDamage(distance)};
             if(damage>=1) d.Health.Destroy("LAN world hit");else d.Health.Damage(damage,"LAN world hit");
             if(_lanReveal.Damage && kind==3 && damage>0) d.Dented=true;
-            if(distance<12 && kind!=3) d.Car.Blast(p,kind==2?1.5f:1f);
+            if(distance<12 && kind!=3)
+            {
+                Vector3 v=d.Car.Vel,w=d.Car.AngVel;
+                d.Car.Blast(p,kind==2?1.5f:1f);
+                LanHostNudge(d,d.Car.Vel-v,d.Car.AngVel-w);
+            }
         }
         return true;
     }

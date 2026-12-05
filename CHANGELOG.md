@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.930
+
+- LAN RACE: a car that joins a game now moves only by its own computer. The host no longer pulls it to its own picture, so the car does not jump when the two computers disagree. Hits, a road rescue and the new car after a wreck come from the host as single events, each applied once even with lost packets
+- LAN RACE: fixed a fault from 0.929 where a mesh freed on the host could spoil the world picture sent to the others: wrong obstacles and a car that went wrong
+
 ## 0.929
 
 - LAN RACE: the host no longer stutters. Collecting the moving world for the other players took most of a frame, even when the host was alone, and the host ran at 10 frames a second. Now it takes a small part of one

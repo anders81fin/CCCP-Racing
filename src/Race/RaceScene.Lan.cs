@@ -74,6 +74,8 @@ public partial class RaceScene
         _net.PlayerLeft += OnLanLeft;
         _net.SnapIn += LanSnapshotIn;
         _net.InputIn += LanInputIn;
+        _net.MotionIn += LanMotionIn;
+        _net.CarEventsIn += LanCarEventsIn;
         _net.RescueIn += LanRescueIn;
         _net.WorldIn += OnLanWorldBytes;
         _net.MeshIn += OnLanMeshBytes;
@@ -104,6 +106,7 @@ public partial class RaceScene
             else if (a.StartsWith("--lan-quit-at=")) _lanQuitRace = F(a["--lan-quit-at=".Length..]);  // test: quit (leave) at this race time
             else if (a.StartsWith("--lan-ap-delay=")) _lanApDelay = F(a["--lan-ap-delay=".Length..]);  // test: --autodrive waits this long after GO
             else if (a=="--lan-contact-probe") _lanContactProbe=true;
+            else if (a=="--lan-motion-probe") _lanMotionProbe=true;      // test: RaceScene.LanMotionTest.cs
             else if (a=="--lan-leave-probe") _lanLeaveProbe=true;
             else if (a.StartsWith("--lan-board-")) LanBoardsArgs(a);           // test: SHARE BOARDS (RaceScene.LanBoards.cs)
             else if (a == "--lan-record-probe") _lanRecordProbe = true;           // test: the RECORD LAN RACES? question and menu row (RaceScene.LanRecordTest.cs)
@@ -670,8 +673,10 @@ public partial class RaceScene
                 d.Car.Reset(p,yaw);d.Car.Neutral=false;
                 d.Car.Vel=id==_net.MyId?Vector3.Zero:forward*20;
                 d.Timer.ResetMovementHistory();
+                LanTransfer(d,"contact probe placement");      // a joined car moves only by an explicit transfer
             }
             LanLog("contact probe: following car approaches host on the same lane");
+            LanContactProbeStarted();
         }
     }
 
@@ -785,9 +790,12 @@ public partial class RaceScene
             {
                 var near = _remote.Values.OrderBy(r => r.Puppet.Pos.DistanceTo(_car.Pos)).FirstOrDefault();
                 string engine = near == null ? "" : $", nearest comrade {near.Puppet.Pos.DistanceTo(_car.Pos):0} m, his engine at {near.Sound.Volume / Math.Max(_snd.Volume, 1e-3f) * 100:0} % of ours";
-                LanLog($"authority: inputs {_lanInputCount}, contacts {_lanContactCount}, predicted {_lanPredictedContacts}, replay {_lanInputs.Count}, correction {_lanCorrectionError:F3} m, world {_lanWorld?.ReplicaCount ?? 0} meshes, {_lanWorld?.ReplicaBeaconCount ?? 0} beacons, {_net.WorldFramesIn/5f:F1} updates/s; " + $"stats: {Engine.GetFramesPerSecond():0} fps, snapshots sent {_net.SnapsSent / 5f:0.0}/s ({_net.SnapBytes} B), in {_net.SnapsIn / 5f:0.0}/s, {_remote.Count} puppets, pos {_hud.LanPos}/{_hud.LanCount}{engine}; rules damage {_lanReveal.Damage}, fuel {_lanReveal.Fuel}, tank {_tank.Litres:F3} l, health {_health.Health:F3}, light {_dayNight.Clock:F3}, shared lead {_lanSharedLightProgress:F3}");
+                string motion=_net.IsHost
+                    ? $"events issued {_lanDrivers.Values.Sum(d=>(long)d.Events.Issued)}, unacknowledged {_lanDrivers.Values.Sum(d=>d.Events.Pending.Count)}, reports taken {_lanDrivers.Values.Sum(d=>d.Adopted)}, stale reports {_lanDrivers.Values.Sum(d=>d.StaleReports)}, transfers {_lanDrivers.Values.Sum(d=>d.Transfers)}, split changes {_lanDrivers.Values.Sum(d=>d.Events.Split)}, dropped non-finite {_lanDrivers.Values.Sum(d=>d.Events.Dropped)}, waiting {_lanDrivers.Values.Count(d=>d.Events.Deferred)}"
+                    : $"contact events {_lanContactEvents}, events applied {_lanInbox.Applied}/{_lanInbox.HostIssued}, transfers {_lanInbox.Transfers}, re-sent copies {_lanInbox.Duplicates}, own pull {_lanOwnPull:F3} m, transfer jump {_lanTransferJump:F3} m, host view gap {_lanHostGap:F3} m, undone steps {_lanNonFinite}";
+                LanLog($"authority: inputs {_lanInputCount}, contacts {_lanContactCount}, {motion}, input history {_lanInputs.Count}, world {_lanWorld?.ReplicaCount ?? 0} meshes, {_lanWorld?.ReplicaBeaconCount ?? 0} beacons, {_net.WorldFramesIn/5f:F1} updates/s; " + $"stats: {Engine.GetFramesPerSecond():0} fps, snapshots sent {_net.SnapsSent / 5f:0.0}/s ({_net.SnapBytes} B), in {_net.SnapsIn / 5f:0.0}/s, {_remote.Count} puppets, pos {_hud.LanPos}/{_hud.LanCount}{engine}; rules damage {_lanReveal.Damage}, fuel {_lanReveal.Fuel}, tank {_tank.Litres:F3} l, health {_health.Health:F3}, light {_dayNight.Clock:F3}, shared lead {_lanSharedLightProgress:F3}");
             }
-            _net.SnapsSent = _net.SnapsIn = _net.WorldFramesIn = 0;_lanCorrectionError=0;
+            _net.SnapsSent = _net.SnapsIn = _net.WorldFramesIn = 0;_lanHostGap=_lanTransferJump=0;      // (own pull is kept for the whole race: it must stay 0)
             _lanStatAt = now + 5;
         }
         for (int i = _lanShotQueue.Count - 1; i >= 0; i--)

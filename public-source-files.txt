@@ -246,6 +246,8 @@ src/Net/LanKeepFile.cs
 src/Net/LanKeepFile.cs.uid
 src/Net/LanKeepPrompt.cs
 src/Net/LanKeepPrompt.cs.uid
+src/Net/LanMotion.cs
+src/Net/LanMotion.cs.uid
 src/Net/LanLeavePrompt.cs
 src/Net/LanLeavePrompt.cs.uid
 src/Net/LanRace.cs
@@ -379,6 +381,8 @@ src/Race/RaceScene.LanKeep.cs
 src/Race/RaceScene.LanKeep.cs.uid
 src/Race/RaceScene.LanKeepTest.cs
 src/Race/RaceScene.LanKeepTest.cs.uid
+src/Race/RaceScene.LanMotionTest.cs
+src/Race/RaceScene.LanMotionTest.cs.uid
 src/Race/RaceScene.LanLeave.cs
 src/Race/RaceScene.LanLeave.cs.uid
 src/Race/RaceScene.LanLeaveTest.cs

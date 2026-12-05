@@ -106,24 +106,7 @@ public partial class PhysicsTest
         a=Make(new(100,.8f,100),new(10,0,0));b=Make(new(101.8f,.8f,100),new(-10,0,0));
         CarContacts.Resolve(a,b);
         Check(Depth(a,b)<.001f,"LAN contacts: side-by-side cars retain no soft penetration gap");
-        var buffer=new SnapshotBuffer();
-        var sample=new Snapshot {Time=1,Pos=new(100,.8f,104.4f)};sample.Frame.Vel=new(0,0,-10);buffer.Add(sample);
-        var original=sample.Pos;var velocity=sample.Frame.Vel;
-        var proxy=Make(Vector3.Zero,Vector3.Zero);a=Make(new(100,.8f,100),new(0,0,10));
-        hit=buffer.PredictContact(1,a,proxy);
-        Check(hit>15 && a.Vel.Z<0 && Depth(a,proxy)<.001f,
-            "LAN prediction: joined car reacts and separates immediately before a host correction");
-        Check(sample.Pos==original && sample.Frame.Vel==velocity && proxy.Pos==original,
-            "LAN prediction: scratch contact never edits remote snapshots or moves the visible remote car");
-        a=Make(new(100,.8f,100),new(0,0,10));var before=a.NetworkState();
-        Check(buffer.PredictContact(1.2f,a,proxy)==0 && before.SequenceEqual(a.NetworkState()),
-            "LAN prediction: stale remote data cannot create a phantom blocking car");
-        Check(buffer.PredictContact(.9f,a,proxy)==0,"LAN prediction: no collision against snapshots from the future");
-        buffer.Add(new Snapshot {Time=1.1f,Pos=new(120,.8f,100)});
-        a=Make(new(100,.8f,100),new(0,0,10));
-        Check(buffer.PredictContact(1,a,proxy)>15,"LAN prediction: input replay uses the historical contact, not the latest remote position");
-        a=Make(new(100,.8f,100),new(0,0,10));
-        Check(buffer.PredictContact(1.1f,a,proxy)==0,"LAN prediction: a later command does not replay an old contact");
+        // (Protocol 18: a joined machine no longer predicts car contacts; the host resolves each once and sends the outcome: LanMotionAuthorityTest.)
         var timing=new SnapshotBuffer();var moving=new Snapshot {Time=2,Pos=new(100,.8f,100)};moving.Frame.Vel=new(20,0,0);timing.Add(moving);
         Check(Math.Abs(timing.PresentationTime(2.04f,new(100,.8f,100))-2.04f)<1e-5,
             "LAN presentation: close contact partner uses the local present, not a fixed 50 ms delay");
@@ -131,13 +114,6 @@ public partial class PhysicsTest
             "LAN presentation: distant cars retain snapshot interpolation");
         Check(Math.Abs(timing.PresentationTime(2.2f,new(100,.8f,100))-2.15f)<1e-5,
             "LAN presentation: stale updates do not extrapolate contact partners indefinitely");
-        a=Make(new(100,.8f,100),new(0,0,40));b=Make(new(100,.8f,104.4f),new(0,0,-40));
-        var history=a.NetworkState();var remoteHistory=new SnapshotBuffer();remoteHistory.Add(Snapshot.Of(b,1,0,0,1,0,false));
-        remoteHistory.PredictContact(1,a,proxy);var predicted=a.NetworkState();
-        a.RestoreNetwork(history);remoteHistory.PredictContact(1,a,proxy);
-        Check(a.NetworkState().SequenceEqual(predicted),"LAN prediction: restoring and replaying a contact applies its impulse once, with identical integrator state");
-        a=Make(new(100,.8f,100),new(0,0,10));var overhead=new SnapshotBuffer();overhead.Add(new Snapshot {Time=1,Pos=new(100,4,100)});
-        Check(overhead.PredictContact(1,a,proxy)==0,"LAN prediction: airborne cars still clear a car below");
         Check(CarContacts.Steps(1f/120,100)>2 && CarContacts.Steps(1f/120,10000)==16,
             "LAN contacts: both prediction and host bound high-speed relative travel with extra substeps");
         a=Make(new(100,.8f,100),new(0,0,80));b=Make(new(100,.8f,108),new(0,0,-80));
@@ -145,10 +121,202 @@ public partial class PhysicsTest
         for(int i=0;i<steps;i++) {a.Step(.12f/steps);b.Step(.12f/steps);hit=Math.Max(hit,CarContacts.Resolve(a,b));}
         Check(hit>100 && a.Pos.Z<b.Pos.Z && Depth(a,b)<.001f,
             "LAN contacts: fast opposing cars hit before crossing through each other");
-        a=Make(new(100,.8f,100),new(0,0,10));var miss=new SnapshotBuffer();
-        miss.Add(new Snapshot {Time=1,Pos=new(101.86f,.8f,100)});before=a.NetworkState();
-        Check(miss.PredictContact(1,a,proxy)==0 && before.SequenceEqual(a.NetworkState()),
-            "LAN prediction: a genuine narrow pass is not turned into an early collision");
+        a=Make(new(100,.8f,100),new(0,0,10));b=Make(new(101.86f,.8f,100),Vector3.Zero);var before=a.NetworkState();
+        Check(CarContacts.Resolve(a,b)==0 && before.SequenceEqual(a.NetworkState()),
+            "LAN contacts: a genuine narrow pass is not turned into a collision");
+        LanMotionAuthorityTest();
+    }
+
+    /// <summary>
+    /// Protocol 18 motion authority (Net/LanMotion.cs): the wire, and every event applied exactly once under loss, duplication,
+    /// reordering and delay; a transfer that old reports cannot undo; a host-resolved contact with one shared outcome.
+    /// </summary>
+    void LanMotionAuthorityTest()
+    {
+        T Wire<T>(Action<BinaryWriter> write,Func<BinaryReader,T> read)
+        {
+            using var m=new MemoryStream();using(var w=new BinaryWriter(m,System.Text.Encoding.UTF8,true))write(w);
+            m.Position=0;var r=new BinaryReader(m);var value=read(r);
+            if(m.Position!=m.Length) throw new InvalidDataException("trailing bytes");
+            return value;
+        }
+        CarSim Make(Vector3 pos,Vector3 vel) {var c=NewCar(new FlatGround());c.Reset(pos,0);c.Vel=vel;return c;}
+
+        // The snapshot bytes are what LAN replays store: protocol 18 must keep the layout of 11-17.
+        var standing=Snapshot.Standing(new Vector3(1,2,3),.5f,4,900);
+        int length=Wire(w=>standing.Write(w),r=>{r.BaseStream.Position=r.BaseStream.Length;return (int)r.BaseStream.Length;});
+        Check(length==186,$"LAN motion: the snapshot layout (stored in LAN replays) is unchanged, {length} bytes without a car state");
+        bool HeaderOk(int protocol)
+        {
+            try {LanReplayFile.Validate(new LanReplayFile.Header("ilyich","0123456789abcdef","0.929",protocol,5,1,new[]{new LanReplayFile.Player(1,"HOST",0)},100));return true;}
+            catch(InvalidDataException) {return false;}
+        }
+        Check(LanSession.Protocol==18 && HeaderOk(18) && HeaderOk(17) && HeaderOk(11) && !HeaderOk(19),"LAN motion: live protocol 18; stored LAN replays of 11-18 still open");
+
+        var nudge=new LanCarEvent {Serial=7,Kind=LanCarEvent.Type.Nudge,DPos=new(.1f,0,-.2f),DVel=new(-3,0,1),DAngVel=new(0,.4f,0),Impact=12,HitLocal=new(.5f,.2f,-1.8f),HitDir=new(0,0,1)};
+        var n2=Wire(nudge.Write,LanCarEvent.Read);
+        Check(n2.Serial==7 && n2.Kind==LanCarEvent.Type.Nudge && n2.DPos==nudge.DPos && n2.DVel==nudge.DVel && n2.DAngVel==nudge.DAngVel && n2.Impact==12 && n2.HitLocal==nudge.HitLocal && n2.HitDir==nudge.HitDir && nudge.WireSize==69,
+            "LAN motion: a nudge survives the wire");
+        var car=Make(new(10,.8f,20),new(5,0,1));
+        var transfer=new LanCarEvent {Serial=8,Kind=LanCarEvent.Type.Transfer,State=car.NetworkState()};
+        var t2=Wire(transfer.Write,LanCarEvent.Read);
+        Check(t2.Kind==LanCarEvent.Type.Transfer && t2.State.SequenceEqual(car.NetworkState()) && transfer.WireSize==7+transfer.State.Length,"LAN motion: a transfer carries the complete car state");
+        bool rejected=false;
+        try {Wire(new LanCarEvent {Serial=9,Kind=LanCarEvent.Type.Nudge,DPos=new(40,0,0)}.Write,LanCarEvent.Read);} catch(InvalidDataException) {rejected=true;}
+        Check(rejected,"LAN motion: a nudge cannot carry a teleport-sized move");
+        rejected=false;
+        try {Wire(new LanCarEvent {Serial=0,Kind=LanCarEvent.Type.Nudge}.Write,LanCarEvent.Read);} catch(InvalidDataException) {rejected=true;}
+        Check(rejected,"LAN motion: serial 0 is never an event");
+        var report=new LanMotionReport {StateSeq=120,EventAck=7,State=car.NetworkState()};
+        report.Claims.Add(new LanBreakClaim {Index=42,Impact=18,Vel=new(10,0,0),Pos=new(1,2,3)});
+        var r2=Wire(report.Write,LanMotionReport.Read);
+        Check(r2.StateSeq==120 && r2.EventAck==7 && r2.State.SequenceEqual(report.State) && r2.Claims.Count==1 && r2.Claims[0].Index==42 && r2.Claims[0].Impact==18,
+            "LAN motion: the driver's own state, acknowledgement and break claim survive the wire");
+        var cmd=DriverCommand.Of(car,5,false);cmd.Impact=23.5f;
+        Check(Wire(cmd.Write,DriverCommand.Read).Impact==23.5f,"LAN motion: the own physics' hit of a tick reaches the host for the damage");
+        int packet=1+4+1+12*Wire(cmd.Write,r=>{DriverCommand.Read(r);return (int)r.BaseStream.Position;})
+            +Wire(report.Write,r=>{LanMotionReport.Read(r);return (int)r.BaseStream.Position;});
+        Check(packet<1200,$"LAN motion: twelve commands and the car state fit one unfragmented packet ({packet} B)");
+
+        // Joined driver: duplicates, reordering, loss and re-sends; each serial applied once, in order.
+        var inbox=new LanEventInbox();
+        LanCarEvent N(uint s,float dv) => new() {Serial=s,Kind=LanCarEvent.Type.Nudge,DVel=new(dv,0,0)};
+        inbox.Receive(1,3,false,new[]{N(2,2),N(3,3)});                       // 1 lost, 2 and 3 arrive
+        Check(inbox.Take().Count==0 && inbox.Applied==0,"LAN motion: a nudge waits for the lost one before it");
+        inbox.Receive(2,3,false,new[]{N(1,1),N(2,2),N(3,3)});                // the re-send fills the gap
+        var got=inbox.Take();
+        Check(got.Select(e=>e.Serial).SequenceEqual(new uint[]{1,2,3}) && inbox.Applied==3 && inbox.Duplicates==2,"LAN motion: a re-send fills the gap; each nudge comes out once, in order");
+        inbox.Receive(3,3,false,new[]{N(1,1),N(3,3)});
+        Check(inbox.Take().Count==0 && inbox.Duplicates==4,"LAN motion: late and repeated copies are ignored");
+        inbox.Receive(4,6,false,new[]{new LanCarEvent {Serial=6,Kind=LanCarEvent.Type.Transfer,State=car.NetworkState()},N(7,1)}); // 4 and 5 lost, then a transfer
+        got=inbox.Take();
+        Check(got.Count==2 && got[0].Kind==LanCarEvent.Type.Transfer && got[1].Serial==7 && inbox.Applied==7 && inbox.Transfers==1,
+            "LAN motion: a transfer goes ahead of lost nudges it replaces, the next nudge follows it");
+        inbox.Receive(5,7,false,new[]{N(4,9),N(5,9)});
+        Check(inbox.Take().Count==0,"LAN motion: nudges older than an applied transfer never apply afterwards");
+
+        // The mechanic's hold: the packets are unsequenced, so the newest stamp decides. A packet from during the repair that
+        // arrives after the release (reordered or delayed) must not hold the car again; its events still count once.
+        var hold=new LanEventInbox();
+        hold.Receive(10,0,true,System.Array.Empty<LanCarEvent>());
+        Check(hold.Held,"LAN motion: the mechanic's hold reaches the driver");
+        hold.Receive(12,0,false,System.Array.Empty<LanCarEvent>());
+        Check(!hold.Held,"LAN motion: the release reaches the driver");
+        hold.Receive(11,1,true,new[]{N(1,1)});
+        Check(!hold.Held && hold.LatePackets==1 && hold.Take().Count==1,"LAN motion: a late packet from the repair does not hold the car again (its nudge still applies once)");
+        hold.Receive(12,1,true,System.Array.Empty<LanCarEvent>());
+        Check(!hold.Held,"LAN motion: a repeated stamp does not change the hold either");
+        hold.Receive(13,1,true,System.Array.Empty<LanCarEvent>());
+        Check(hold.Held,"LAN motion: a newer hold does hold the car");
+        // Host: acknowledgements, stale reports after a transfer, unacknowledged nudges on top of a report.
+        var outbox=new LanEventOutbox();
+        var copy=Make(new(0,.8f,0),new(20,0,0));
+        int firstIssued=outbox.Nudge(Vector3.Zero,new(-8,0,0),Vector3.Zero,15,Vector3.Zero,Vector3.Forward);
+        int secondIssued=outbox.Nudge(new(0,0,.1f),new(-1,0,0),Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        var e1=outbox.Pending[0];
+        Check(firstIssued==1 && secondIssued==1 && e1.Serial==1 && outbox.Pending[1].Serial==2 && outbox.Pending.Count==2 && outbox.Accepts(0),"LAN motion: the host numbers its nudges; a report before them is still the driver's car");
+        var driver=Make(new(0,.8f,0),new(20,0,0));            // the driver has applied nothing yet
+        copy.RestoreNetwork(driver.NetworkState());int on=outbox.Reapply(copy,0);
+        Check(on==2 && Math.Abs(copy.Vel.X-11)<1e-4f && Math.Abs(copy.Pos.Z-.1f)<1e-5f,"LAN motion: a report made before the nudges gets them on top once (no second hit from the old overlap)");
+        outbox.Ack(1);
+        driver.Vel+=e1.DVel;copy.RestoreNetwork(driver.NetworkState());on=outbox.Reapply(copy,1);
+        Check(on==1 && Math.Abs(copy.Vel.X-11)<1e-4f && outbox.Pending.Count==1,"LAN motion: an acknowledged nudge is in the driver's own state and is not added again");
+        outbox.Ack(99);
+        Check(outbox.Acked==1,"LAN motion: an acknowledgement of events never issued is ignored");
+        var moved=Make(new(50,.8f,50),Vector3.Zero);
+        var te=outbox.Transfer(moved.NetworkState());
+        Check(te.Serial==3 && outbox.Pending.Count==1 && !outbox.Accepts(2) && outbox.Accepts(3),"LAN motion: after a transfer only reports that applied it may replace the host's copy");
+        outbox.Ack(3);
+        Check(outbox.Pending.Count==0,"LAN motion: an applied transfer is no longer re-sent");
+        // Overflow: a driver who acknowledges nothing. The changes past MaxPending wait, merged, and go out as nudges when the
+        // driver acknowledges; nothing ever becomes an absolute state (that would move the car to the host's view of it).
+        var spam=new LanEventOutbox();
+        for(int i=0;i<LanEventOutbox.MaxPending+20;i++) spam.Nudge(Vector3.Zero,Vector3.One,Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        Check(spam.Pending.Count==LanEventOutbox.MaxPending && spam.Pending.All(e=>e.Kind==LanCarEvent.Type.Nudge) && spam.Deferred && spam.TransferSerial==0 && spam.Accepts(0),
+            "LAN motion: a full event list never turns into a transfer; the newer changes wait");
+        var waitCopy=Make(new(0,.8f,0),Vector3.Zero);
+        spam.Reapply(waitCopy,0);
+        Check(Math.Abs(waitCopy.Vel.X-(LanEventOutbox.MaxPending+20))<1e-2f,"LAN motion: a waiting change still goes on top of a report (the host's outcome includes it)");
+        int freed=spam.Ack(10);
+        float sum=spam.Pending.Sum(e=>e.DVel.X);
+        Check(freed==1 && !spam.Deferred && spam.Pending.Count==LanEventOutbox.MaxPending-9 && Math.Abs(sum-(LanEventOutbox.MaxPending+20-10))<1e-2f,
+            $"LAN motion: an acknowledgement lets the waiting change out as one nudge; nothing is lost ({freed}, {sum})");
+        // A single change beyond any real contact (12 m or 450 m/s in a tick) or non-finite is a host fault: never sent, neither
+        // as a nudge nor as a transfer; the driver's own physics stands. The hit speed of a real one is capped.
+        var wild=new LanEventOutbox();
+        int far=wild.Nudge(new(12,0,0),Vector3.Zero,Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        int fast=wild.Nudge(Vector3.Zero,new(0,0,450),Vector3.Zero,40,Vector3.Zero,Vector3.Forward);
+        int bad=wild.Nudge(new(float.NaN,0,0),Vector3.Zero,Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        wild.Nudge(Vector3.Zero,new(1,0,0),Vector3.Zero,900,Vector3.Zero,Vector3.Zero);
+        var wf=wild.Pending[^1];
+        Check(far==0 && fast==0 && bad==0 && wild.Dropped==3 && wild.Pending.Count==1 && wild.TransferSerial==0 && wf.Impact==500 && Wire(wf.Write,LanCarEvent.Read).Serial==wf.Serial,
+            "LAN motion: an impossible or non-finite change is never sent (no nudge, no transfer); the hit speed is capped");
+        // A waiting backlog of real changes that adds up past one nudge's bounds: in-bounds pieces in order, their sum the backlog.
+        var backlog=new LanEventOutbox();
+        for(int i=0;i<LanEventOutbox.MaxPending;i++) backlog.Nudge(Vector3.Zero,new(.1f,0,0),Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        for(int i=0;i<30;i++) backlog.Nudge(new(.5f,0,0),new(10,0,0),Vector3.Zero,i==0?40:0,new(0,0,1),Vector3.Forward);
+        int pieces=backlog.Ack(3);
+        var parts=backlog.Pending.Skip(LanEventOutbox.MaxPending-3).ToList();
+        Vector3 sumPos=Vector3.Zero,sumVel=Vector3.Zero;foreach(var p in parts){sumPos+=p.DPos;sumVel+=p.DVel;}
+        Check(pieces==2 && parts.Count==2 && parts.All(p=>p.Kind==LanCarEvent.Type.Nudge && LanCarEvent.NudgeInBounds(p.DPos,p.DVel,p.DAngVel,p.Impact,p.HitLocal,p.HitDir))
+              && sumPos.DistanceTo(new(15,0,0))<1e-3f && sumVel.DistanceTo(new(300,0,0))<1e-2f && parts[0].Impact==40 && parts[1].Impact==0
+              && parts.All(p=>Wire(p.Write,LanCarEvent.Read).Serial==p.Serial) && backlog.TransferSerial==0 && backlog.Split==1 && !backlog.Deferred,
+            $"LAN motion: a waiting backlog past one nudge's bounds goes as in-bounds nudges that add up to it, never as a transfer ({pieces} pieces)");
+        var many=new LanEventOutbox();
+        for(int i=0;i<40;i++) many.Nudge(Vector3.Zero,Vector3.One,Vector3.Zero,0,Vector3.Zero,Vector3.Zero);
+        var first=many.Sendable(1100);
+        Check(first.Count==15 && first[0].Serial==1 && first.Sum(e=>e.WireSize)<=1100,"LAN motion: a long event list is sent oldest first within one packet");
+
+        // End to end, both machines: the driver's own car drives on its physics; ordinary state never moves it; the host's copy
+        // follows the driver's reports; one host-resolved contact is applied once by the driver despite 30 % loss and 60 ms delay.
+        var ground=new FlatGround();
+        var own=NewCar(ground);own.Reset(new(0,.6f,0),0);own.Vel=own.Forward*15;
+        var hostCopy=NewCar(ground);hostCopy.RestoreNetwork(own.NetworkState());
+        var hostCar=NewCar(ground);hostCar.Reset(own.Pos+own.Forward*30,0);hostCar.SetControls(false,true,0,false);
+        var rng=new Random(18);
+        var hostBox=new LanEventOutbox();var driverBox=new LanEventInbox();
+        var toHost=new System.Collections.Generic.List<(int at,byte[] bytes)>();var toDriver=new System.Collections.Generic.List<(int at,byte[] bytes)>();
+        const int delay=7;      // ticks of 1/120 s each way
+        uint seq=0,adoptedSeq=0;int hits=0,applied=0;float maxPull=0;
+        for(int tick=0;tick<600;tick++)
+        {
+            // driver
+            foreach(var (at,bytes) in toDriver.Where(p=>p.at<=tick).ToList())
+            {
+                toDriver.Remove((at,bytes));
+                var list=Wire(w=>w.Write(bytes),r=>{int n=r.ReadByte();var l=new System.Collections.Generic.List<LanCarEvent>();for(int i=0;i<n;i++)l.Add(LanCarEvent.Read(r));return l;});
+                var keep=own.Pos;
+                driverBox.Receive((uint)at,hostBox.Issued,false,list);
+                maxPull=Math.Max(maxPull,own.Pos.DistanceTo(keep));      // receiving never moves the car
+            }
+            foreach(var e in driverBox.Take()) {own.Pos+=e.DPos;own.Vel+=e.DVel;own.AngVel+=e.DAngVel;applied++;}
+            bool gas=tick<420;      // drive into the standing car, then brake and let the events drain
+            own.SetControls(gas,!gas,0,false);own.Step(Dt);seq++;
+            if(tick%4==0 && rng.NextDouble()>.3) {
+                var rep=new LanMotionReport {StateSeq=seq,EventAck=driverBox.Applied,State=own.NetworkState()};
+                toHost.Add((tick+delay,Wire(w=>rep.Write(w),r=>{r.BaseStream.Position=0;return r.ReadBytes((int)r.BaseStream.Length);})));
+            }
+            // host
+            LanMotionReport newest=null;
+            foreach(var (at,bytes) in toHost.Where(p=>p.at<=tick).ToList()) {toHost.Remove((at,bytes));var m=Wire(w=>w.Write(bytes),LanMotionReport.Read);hostBox.Ack(m.EventAck);if(m.StateSeq>adoptedSeq && (newest==null||m.StateSeq>newest.StateSeq)) newest=m;}
+            if(newest!=null && hostBox.Accepts(newest.EventAck)) {hostCopy.RestoreNetwork(newest.State);hostBox.Reapply(hostCopy,newest.EventAck);adoptedSeq=newest.StateSeq;}
+            hostCopy.SetControls(gas,!gas,0,false);hostCopy.Step(Dt);hostCar.Step(Dt);
+            Vector3 p0=hostCopy.Pos,v0=hostCopy.Vel,w0=hostCopy.AngVel;
+            float hit=CarContacts.Resolve(hostCopy,hostCar);
+            if(hit>3) hits++;
+            if(hostCopy.Pos!=p0 || hostCopy.Vel!=v0 || hostCopy.AngVel!=w0)
+                hostBox.Nudge(hostCopy.Pos-p0,hostCopy.Vel-v0,hostCopy.AngVel-w0,hit,hostCopy.LastImpactLocal,hostCopy.LastImpactDir);
+            if(hostBox.Pending.Count>0 && rng.NextDouble()>.3)
+            {
+                var send=hostBox.Sendable(1100);
+                toDriver.Add((tick+delay,Wire(w=>{w.Write((byte)send.Count);foreach(var e in send)e.Write(w);},r=>{r.BaseStream.Position=0;return r.ReadBytes((int)r.BaseStream.Length);})));
+            }
+        }
+        GD.Print($"  LAN motion end-to-end: hard hits {hits}, issued {hostBox.Issued}, applied {driverBox.Applied} ({applied} events), re-sent copies {driverBox.Duplicates}, host copy {hostCopy.Pos.DistanceTo(own.Pos):F2} m behind the driver");
+        Check(hits==1,$"LAN motion: one hard host contact, no repeat from the driver's delayed pre-hit reports ({hits})");
+        Check(driverBox.Applied==hostBox.Issued && applied==hostBox.Issued && driverBox.Duplicates>0,"LAN motion: every host event applied exactly once under 30 % loss, 60 ms delay and re-sends");
+        Check(maxPull==0,"LAN motion: receiving the host's packets never moves the driver's car; only applying an event does");
+        Check(hostCopy.Pos.DistanceTo(own.Pos)<3,"LAN motion: the host's copy follows the driver's real driving");
     }
 
     void LanHeadlightTest()
@@ -337,7 +505,43 @@ public partial class PhysicsTest
         Check(receiver.Soot.Count==2 && receiver.Soot[0]==pipes[0] && receiver.Soot[1]==pipes[1],"LAN: the smoking pipes of the world's vehicles reach the other machines");
         sender.Capture(new[]{actor},hostObstacles,new[]{0},Deliver);
         Check(receiver.Soot.Count==0,"LAN: a world state without smoke leaves none");
-        sender.Free();receiver.Free();host.QueueFree();client.QueueFree();
+        sender.Free();receiver.Free();
+
+        // A mesh freed between the tree walk and a capture that reuses the walk (a blast, a smashed thing late in a race:
+        // QA, Poligon 17, 2026-12-04). The node count once included it, so every later field shifted: the drivers read garbage
+        // moving obstacles (the own car went to NaN and infinity) and then "world obstacles"/end of stream on every state.
+        var doomed=new MeshInstance3D {Mesh=new BoxMesh(),Position=new Vector3(3,1,4)};actor.AddChild(doomed);
+        var sender2=new LanWorld(host);var client2=new Node3D();AddChild(client2);var receiver2=new LanWorld(client2);
+        var clientObstacles2=new System.Collections.Generic.List<CCCPRacing.Track.Obstacle> {new(Vector2.Zero,.1f)};
+        string failure=null;
+        void Deliver2(byte[] bytes,bool prototype) {
+            try {if(prototype) receiver2.MeshIn(bytes);else receiver2.StateIn(bytes,clientObstacles2);}
+            catch(Exception e) when (e is InvalidDataException or EndOfStreamException) {failure=e.Message;}
+        }
+        sender2.Capture(new[]{actor},hostObstacles,new[]{0},Deliver2);      // walks the tree (the walk is reused for the next captures)
+        doomed.Free();
+        hostObstacles[0]=hostObstacles[0] with {Center=new Vector2(40,50)};
+        sender2.Capture(new[]{actor},hostObstacles,new[]{0},Deliver2,pipes);
+        Check(failure==null && clientObstacles2[0]==hostObstacles[0] && receiver2.Soot.Count==2,
+            $"LAN: a mesh freed since the world walk leaves the state readable to the end (obstacles and smoke intact: {failure ?? "read"})");
+        // A moving obstacle with an absurd size or speed (a broken or hostile state) is not taken into the car physics.
+        var sane=clientObstacles2[0];
+        hostObstacles[0]=hostObstacles[0] with {Radius=1e30f};
+        sender2.Capture(new[]{actor},hostObstacles,new[]{0},Deliver2);
+        hostObstacles[0]=hostObstacles[0] with {Radius=2,Velocity=new Vector2(1e20f,0)};
+        sender2.Capture(new[]{actor},hostObstacles,new[]{0},Deliver2);
+        Check(failure==null && clientObstacles2[0]==sane,"LAN: an obstacle with an absurd radius or speed is never taken from a world state");
+        // A state that breaks part-way changes no obstacle (they were once written before the read failed).
+        byte[] broken;
+        using(var raw=new MemoryStream()) {
+            using(var w=new BinaryWriter(raw,System.Text.Encoding.UTF8,true)) {w.Write(0);w.Write(1);w.Write(0);w.Write(7f);w.Write(8f);w.Write(2f);w.Write(0f);w.Write(0f);w.Write(99999);}      // no nodes, one obstacle, then an impossible sound count
+            using var packed=new MemoryStream();
+            using(var z=new System.IO.Compression.BrotliStream(packed,System.IO.Compression.CompressionLevel.Fastest,true)) z.Write(raw.ToArray());
+            broken=packed.ToArray();
+        }
+        Deliver2(broken,false);
+        Check(failure=="world sounds" && clientObstacles2[0]==sane,$"LAN: a world state that fails part-way moves no obstacle ({failure})");
+        sender2.Free();receiver2.Free();host.QueueFree();client.QueueFree();client2.QueueFree();
     }
 
     void LanPacketRecoveryTest()

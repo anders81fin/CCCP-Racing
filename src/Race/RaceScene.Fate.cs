@@ -330,6 +330,7 @@ public partial class RaceScene
             }
             target.DentsKept=Math.Max(lanKeep,.001f);
             target.Car.Vel+=Vector3.Down*(big?1.2f:.7f);
+            LanHostNudge(target,Vector3.Down*(big?1.2f:.7f),Vector3.Zero);      // a joined driver's own machine moves its car
             return;
         }
         if (OS.HasEnvironment("DRUNKDBG")) GD.Print($"mechanic: whack at {_clock:F2} s{(big ? " (big)" : "")}");

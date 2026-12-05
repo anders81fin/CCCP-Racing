@@ -18,7 +18,8 @@ public static class CarContacts
     }
     public static float Resolve(CarSim a, CarSim b) => Resolve(a,b,false);
 
-    /// <summary>Predict against a scratch remote pose. Only the local car is repositioned; no network puppet or host state is changed.</summary>
+    /// <summary>Predict against a scratch remote pose. Only the local car is repositioned; no network puppet or host state is changed.
+    /// (The LAN no longer predicts contacts on a joined machine since protocol 18; kept for the shared vertical-clearance rule tests.)</summary>
     public static float Predict(CarSim local, CarSim remote) => Resolve(local,remote,true);
 
     public static int Steps(float dt, float maxSpeed, int minimum=2)

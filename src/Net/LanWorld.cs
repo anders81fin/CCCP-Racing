@@ -110,10 +110,13 @@ public sealed class LanWorld
         if(_cacheAge--<=0 || _cLeaves==null) {WalkAll(roots);_cacheAge=3;}
         var leaves=_cLeaves;
         Ph(0);using var stream=new MemoryStream(); using var w=new BinaryWriter(stream);
-        w.Write(leaves.Count);
+        // The count is what was written, not the cached list's length: a leaf freed since the walk (a blast, a smashed thing) is skipped,
+        // and a count that included it shifted every later field (the clients read garbage obstacles, then "world obstacles"/end of stream).
+        w.Write(0);int written=0;
         foreach(var leaf in leaves)
         {
             if(!GodotObject.IsInstanceValid(leaf) || leaf.Mesh==null) continue;
+            written++;
             if(!_nodeIds.TryGetValue(leaf.GetInstanceId(),out int id)) _nodeIds[leaf.GetInstanceId()]=id=_nextNode++;
             Mesh mesh=leaf.Mesh;
             // Material overrides are part of the prototype identity.
@@ -152,6 +155,7 @@ public sealed class LanWorld
             w.Write(id); w.Write(mid); w.Write(leaf.IsVisibleInTree());
             var t=leaf.GlobalTransform; V(w,t.Basis.X);V(w,t.Basis.Y);V(w,t.Basis.Z);V(w,t.Origin);
         }
+        w.Flush();long after=stream.Position;stream.Position=0;w.Write(written);w.Flush();stream.Position=after;
         Ph(1);var indices=new List<int>(slots); w.Write(indices.Count);
         foreach(int i in indices) { var o=obstacles[i]; w.Write(i); w.Write(o.Center.X);w.Write(o.Center.Y);w.Write(o.Radius);w.Write(o.Velocity.X);w.Write(o.Velocity.Y); }
         var sounds=new List<AudioStreamPlayer3D>();
@@ -278,8 +282,12 @@ public sealed class LanWorld
         }
         foreach(var (id,node) in _replicas) if(!seen.Contains(id)) node.Visible=false;
         n=r.ReadInt32(); if(n<0||n>20000) throw new InvalidDataException("world obstacles");
+        // The moving obstacles are part of the car physics: they are taken only from a state that read whole (applied at the end), and
+        // only sane values (a huge finite radius or speed sent the car to infinity), never from a broken packet's first half.
+        var moved=new List<(int,Vector2,float,Vector2)>(n);
         for(int k=0;k<n;k++) {int i=r.ReadInt32();var c=new Vector2(r.ReadSingle(),r.ReadSingle());float radius=r.ReadSingle();var v=new Vector2(r.ReadSingle(),r.ReadSingle());
-            if(i>=0&&i<obstacles.Count&&c.IsFinite()&&v.IsFinite()&&float.IsFinite(radius)) obstacles[i]=obstacles[i] with {Center=c,Radius=radius,Velocity=v}; }
+            if(i>=0&&i<obstacles.Count&&c.IsFinite()&&v.IsFinite()&&float.IsFinite(radius)&&radius>=0&&radius<=MaxObstacleRadius
+               &&MathF.Abs(c.X)<=MaxObstacleCoord&&MathF.Abs(c.Y)<=MaxObstacleCoord&&v.LengthSquared()<=MaxObstacleSpeed*MaxObstacleSpeed) moved.Add((i,c,radius,v)); }
         n=r.ReadInt32();if(n<0||n>512) throw new InvalidDataException("world sounds");
         var heard=new HashSet<int>();
         for(int k=0;k<n;k++) {
@@ -336,7 +344,10 @@ public sealed class LanWorld
             }
         }
         SootStamp=Time.GetTicksMsec();
+        foreach(var (i,c,radius,v) in moved) obstacles[i]=obstacles[i] with {Center=c,Radius=radius,Velocity=v};
     }
+    // Bounds of a received moving obstacle (a world is well inside ±20 km; nothing moves at 400 m/s; the largest body is far under 100 m).
+    public const float MaxObstacleRadius=100f, MaxObstacleCoord=20000f, MaxObstacleSpeed=400f;
     /// <summary>The smoking pipes of the latest world state and when it came (ms); the machine smokes them every frame (RaceScene.LanSootTick).</summary>
     public readonly List<TyreEffects.SootSource> Soot=new();
     public ulong SootStamp;

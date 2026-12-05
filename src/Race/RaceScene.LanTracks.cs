@@ -77,7 +77,7 @@ public partial class RaceScene
         _net.LoadRequested-=OnLanLoadTrack;_net.LoadFailed-=OnLanLoadFailed;
         _net.Changed-=OnLanChanged;_net.BallotOpened-=OnLanBallot;
         _net.RevealIn-=OnLanReveal;_net.WinnerIn-=OnLanWinner;_net.ResultsIn-=OnLanResults;_net.SessionEnded-=OnLanSessionEnded;
-        _net.PlayerLeft-=OnLanLeft;_net.SnapIn-=LanSnapshotIn;_net.InputIn-=LanInputIn;_net.RescueIn-=LanRescueIn;
+        _net.PlayerLeft-=OnLanLeft;_net.SnapIn-=LanSnapshotIn;_net.InputIn-=LanInputIn;_net.MotionIn-=LanMotionIn;_net.CarEventsIn-=LanCarEventsIn;_net.RescueIn-=LanRescueIn;
         _net.WorldIn-=OnLanWorldBytes;_net.MeshIn-=OnLanMeshBytes;_net.EffectIn-=LanEffectIn;_net.BrokeIn-=OnLanBroke;
     }
     void OnLanLoadTrack()
