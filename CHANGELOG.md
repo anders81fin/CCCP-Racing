@@ -3,6 +3,12 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.931
+
+- LAN RACE: there is no fuel consumption any more. The ballot has no fuel rule, the tank is never used, and there are no depots or cans in a LAN race
+- LAN RACE: every track and every fuel is open from the start. The host offers all of them, whatever medals anybody has won
+- LAN RACE: the recordings that you KEEP are saved on each player file separately. Games from a new version cannot join games from 0.930 or older
+
 ## 0.930
 
 - LAN RACE: a car that joins a game now moves only by its own computer. The host no longer pulls it to its own picture, so the car does not jump when the two computers disagree. Hits, a road rescue and the new car after a wreck come from the host as single events, each applied once even with lost packets

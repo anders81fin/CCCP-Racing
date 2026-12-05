@@ -15,7 +15,7 @@ public partial class PhysicsTest
         foreach(bool on in new[]{false,true}) {
             var h=LanSession.AbstentionFixture(3,"siberia"); h.StartBallot();
             h.Vote(100,true,true,"siberia",on); h.BallotDeadline(h.BallotEndsHost);
-            Check(h.Reveal.Obstacles==on && h.Reveal.Damage && h.Reveal.Fuel && h.Reveal.ObstacleVotes.SequenceEqual(new bool?[]{on,null,null}),"LAN obstacles: sole submitted "+on+" wins independently of damage/fuel and abstentions");
+            Check(h.Reveal.Obstacles==on && h.Reveal.Damage && !h.Reveal.Fuel && h.Reveal.ObstacleVotes.SequenceEqual(new bool?[]{on,null,null}),"LAN obstacles: sole submitted "+on+" wins independently of damage/fuel and abstentions");
             var c=new LanSession();c.OnPacket(1,h.RevealFixturePacket(true));
             Check(c.Reveal?.Obstacles==on && c.Reveal.ObstacleVotes.SequenceEqual(h.Reveal.ObstacleVotes),"LAN obstacles: result and nullable votes survive production reveal codec "+on);
             c.Free();h.Free();

@@ -144,7 +144,7 @@ public partial class RaceScene
     bool LockedByMedals(int i, MenuItem? mode = null, bool anyFuel = false)
     {
         mode ??= _trackFor;
-        if (mode == MenuItem.Lan && _lanTrackHosting != true) return false;
+        if (mode == MenuItem.Lan) return false;      // (LAN races have every track open, whoever hosts)
         NormPlan.Medal Medal(string id) => _campaign.Best(id);      // (a track opened on any fuel is open on every fuel; the fuel itself opens by its own medals, FuelOpenByMedals)
         if (Tracks[i].requires == Bonus)
         {
@@ -325,8 +325,8 @@ public partial class RaceScene
         int i = Math.Clamp(_cardSel, 0, Tracks.Length - 1);
         if (Locked(i)) return $"LOCKED: {Opens(i)} OPENS IT";      // (Poligon 17's too: no heading before the lock)
         if (_trackFor == MenuItem.Lan) return _lanTrackHosting == true
-            ? "HOST A RACE ON A TRACK YOU HAVE OPENED"
-            : "CHOOSE THE HOST'S TRACK - ALL TRACKS OPEN TO JOIN";
+            ? "HOST A RACE ON ANY TRACK"
+            : "CHOOSE THE HOST'S TRACK";
         string gai = SpeedText(_trackFor == MenuItem.Race ? "rally" : "stakhanov", Tracks[i].id);
         gai = gai == "" ? "" : "   " + gai;
         // (the rally shows the medal of the chosen fuel, the laps the best of any)

@@ -201,13 +201,14 @@ public partial class RaceScene
 
     // ------------------------------------------------------------ recording
 
-    bool TapeEligible => _tapeRec != null && _state == State.Racing && _run is RunMode.Rally or RunMode.Training && !InSchool
+    bool TapeEligible => _tapeRec != null && (_state == State.Racing || _run == RunMode.Lan && _state == State.Countdown) && _run is RunMode.Rally or RunMode.Training or RunMode.Lan && !InSchool
         && !_tourCapture && !_cinematicTour && !_droneTour && !_previewMovie;
 
     /// <summary>A lap starts (or is thrown away): whatever was recorded goes, and an eligible lap records from now on.</summary>
-    void TapeBegin()      // (a void lap restarts the recording and re-arms --tape-blast: its tree falls again in the lap that counts)
+    void TapeBegin(bool fromLan = false)      // (a void lap restarts the recording and re-arms --tape-blast: its tree falls again in the lap that counts)
     {
         if (_tapeRec == null) return;
+        if (InLanRace && !fromLan) return;      // (a LAN race records its whole race on its own clock, RaceScene.LanRaceTape.cs; a restart or a lap line must not clear it)
         _tapePosAtLap = -1; _tapePosEverySample = -1; _tapeBlasted = false; _tapeRec.Clear(); _tapeOn = false; _tapeCostMs.Clear(); _tapeCostAlloc = _tapeSpawnAlloc = _tapeKeyAlloc = _tapeSteadyMax = 0; _tapeSpawnSamples = _tapeSteadyCalls = _tapeSteadyAllocCalls = _tapeKeyCalls = _tapeGcInWindow = 0; _tapeAllocWorst.Clear();
         if (!TapeEligible) return;
         _tapeRec.Begin(_tapeIndex); _tapeOn = true;
@@ -217,6 +218,7 @@ public partial class RaceScene
 
     void TapeRecord()
     {
+        if (InLanRace) return;      // (LanRaceTapeSample takes the world tape's samples on the race clock)
         if (_tapeOn && _tapeDebug)      // --tape-debug: the cost of every sample actually taken in this lap (the hot path itself stays as it is)
         {
             _tapeRec.Trace = _tapeTraceAlloc;

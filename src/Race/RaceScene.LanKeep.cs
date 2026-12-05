@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CCCPRacing.Net;
+using CCCPRacing.Replay;
+using CCCPRacing.Audio;
 using CCCPRacing.UI;
 using Godot;
 
@@ -32,7 +34,9 @@ public partial class RaceScene
     bool _lanKeepSkipLogged;
 
     string LanRecordingsRoot=>string.IsNullOrEmpty(_dataDir)?ProjectSettings.GlobalizePath("user://recordings/lan"):Path.Combine(_dataDir,"lan-recordings");
-    string LanKeptShown=>string.IsNullOrEmpty(_dataDir)?"RECORDINGS/LAN/KEPT":"LAN-RECORDINGS/KEPT";
+    /// <summary>Where KEEP puts a LAN recording: the personnel file in use (profiles/N/lan-kept), the file PARTY OFFICE > RECORDINGS lists it under.</summary>
+    string LanKeptFolder()=>WorldTapeFile.Real(LanKeptList.DirOf(FileDir)).TrimEnd('/');
+    string LanKeptShown=>"PARTY OFFICE > RECORDINGS";
 
     void LanKeepBeginRound()
     {
@@ -77,9 +81,10 @@ public partial class RaceScene
         {
             _lanKeepSave=null;
             var r=t.IsFaulted?new LanKeepFile.Result(false,null,t.Exception?.GetBaseException().Message ?? "UNKNOWN ERROR"):t.Result;
-            if(r.Ok) {_lanKeep.Saved(_lanKeepSaveName,LanKeptShown);GD.Print($"LAN keep: KEPT '{_lanKeepSaveName}' as {r.Path} (original {_lanKeepSaveSource} untouched)");}
+            if(r.Ok) {LanRaceKeptAdd(_lanKeepSaveSource,r.Path);_lanKeep.Saved(_lanKeepSaveName,LanKeptShown);GD.Print($"LAN keep: KEPT '{_lanKeepSaveName}' as {r.Path} (original {_lanKeepSaveSource} untouched)");}
             else {_lanKeep.Failed(("NOT KEPT: "+r.Message).ToUpperInvariant());GD.PushWarning($"LAN keep: FAILED '{_lanKeepSaveName}': {r.Message} (original {_lanKeepSaveSource} untouched)");}
         }
+        LanWorldAttachReport();
         _lanKeep.Tick(dt);
         if(_hud!=null)
         {
@@ -118,13 +123,65 @@ public partial class RaceScene
         return true;
     }
 
+    /// <summary>A kept LAN recording chosen in PARTY OFFICE > RECORDINGS: it opens in the independent LAN replay window (the same viewer as --lan-replay=FILE; no live session, so MP4 export works).</summary>
+    void LanKeptOpen(int index)
+    {
+        if(index<0 || index>=_replayLan.Count) return;
+        var entry=_replayLan[index];
+        if(!File.Exists(entry.Path)) {ReplayNotice("THE RECORDING FILE IS GONE",true);return;}
+        if(entry.Path.EndsWith(LanRaceFile.Extension,StringComparison.OrdinalIgnoreCase)) {LanRaceOpen(entry);return;}      // the ghost-and-tape recording: the game's own replay, in this window
+        if(LanReplayViewerAlive()) {ReplayNotice("A LAN REPLAY IS OPEN ALREADY",true);return;}
+        try {
+            var args=new System.Collections.Generic.List<string>();
+            if(OS.HasFeature("editor")) {args.Add("--path");args.Add(ProjectSettings.GlobalizePath("res://"));}
+            args.Add("--log-file");args.Add(ProjectSettings.GlobalizePath("user://logs/lan-replay-viewer.log"));
+            args.Add("--");args.Add("--lan-replay="+entry.Path);
+            args.Add("--lan-replay-sounds="+string.Join(",",SoundBalance.Levels));
+            args.Add($"--lan-replay-video={_aaMode},{_softLevel},{(PixelFrame.Native ? 1 : 0)}");
+            if(AudioServer.IsBusMute(0)) args.Add("--lan-replay-muted");
+            _lanReplayViewerPid=OS.CreateInstance(args.ToArray());
+            if(_lanReplayViewerPid<=0) throw new IOException("Could not start the replay window");
+            _lanReplayOldMute=AudioServer.IsBusMute(0);AudioServer.SetBusMute(0,true);_lanReplayMuted=true;      // (the title's music rests while the window plays; LanReplayViewerAlive gives it back)
+            GD.Print("LAN kept: opened "+entry.Path+" in viewer process "+_lanReplayViewerPid);
+            ReplayNotice("OPENED IN ITS OWN WINDOW",false);
+        } catch(Exception e) {GD.PushWarning("LAN kept: could not open: "+e.Message);ReplayNotice(("CANNOT OPEN: "+e.Message).ToUpperInvariant(),true);}
+    }
+
+    /// <summary>A kept .lanrace opens in the game's own replay viewer, in this window (RaceScene.LanRaceView.cs plays the cars).</summary>
+    void LanRaceOpen(LanKeptList.Entry entry)
+    {
+        try {
+            var data=LanRaceFile.Read(entry.Path);
+            var src=LapSource.FromLanRace(data,Path.GetFileNameWithoutExtension(entry.Path),entry.Name,(entry.Stamp ?? File.GetLastWriteTime(entry.Path)).ToUniversalTime(),PlayerFiles.Read(_records.Dir,_recFileView>0?_recFileView:_file).Name);
+            if(src==null) throw new InvalidDataException("the main ghost is damaged");
+            ReplayNotice("OPENING...",false);
+            string title="LAN "+entry.Name.ToUpperInvariant();
+            Callable.From(()=>StartLanRaceViewer(src,title)).CallDeferred();      // (not inside this scene's own frame, as for a lap)
+        } catch(Exception e) {GD.PushWarning("LAN kept: could not open: "+e.Message);ReplayNotice(("CANNOT OPEN: "+(e is InvalidDataException?"THE RECORDING IS DAMAGED":e.Message)).ToUpperInvariant(),true);}
+    }
+
+    void StartLanRaceViewer(LapSource src,string title)
+    {
+        if(_state!=State.Title || !_recordingsOpen || !_hud.ReplayListOpen || _replayViewer!=null) {ReplayNotice("THE MEETING HAS MOVED ON",true);return;}
+        var session=OpenReplayViewer(src,out string error);
+        if(session==null) {ReplayNotice(("CANNOT WATCH: "+error).ToUpperInvariant(),true);return;}
+        session.SetTitle(title);
+        ReplayNotice("",false);
+        session.Restored+=()=>{
+            if(!IsInstanceValid(this) || !_hud.ReplayListOpen) return;
+            StartReplayListing();
+            if(session.EndNotice!="") ReplayNotice(session.EndNotice,session.EndedByError);
+        };
+    }
+
     void LanKeepStartSave()
     {
         string name=CleanKeepName(_lanKeep.Name);
         if(name.Length==0) name=LanKeepDefaultName();
         if(_lanKeepSave!=null) {_lanKeep.Failed("STILL SAVING THE LAST RECORDING - WAIT");return;}
+        if(LanWorldAttachBusy) {_lanKeep.Failed("THE WORLD IS BEING ADDED - WAIT A MOMENT");return;}
         _lanKeepSaveName=name;_lanKeepSaveSource=_lanKeep.SourcePath;
-        _lanKeepSave=LanKeepFile.Retain(_lanKeep.SourcePath,LanKeepFile.KeptDir(_lanReplayRoot ?? LanRecordingsRoot),name,DateTime.Now);
+        _lanKeepSave=LanKeepFile.Retain(_lanKeep.SourcePath,LanKeptFolder(),name,DateTime.Now);
         GD.Print($"LAN keep: saving '{name}' from {_lanKeep.SourcePath}");
     }
 }

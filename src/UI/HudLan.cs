@@ -29,7 +29,6 @@ public partial class Hud
         public LanPage Page;
         public int Sel;
         public string Text = "", Title = "", Message = "", Sub, Track;
-        public bool FuelAvailable = true;
         public readonly List<string> Items = new();
         public readonly List<LanRow> Players = new();
         public bool IsHost, Voted, Damage = true, Fuel, Obstacles = true;
@@ -60,8 +59,7 @@ public partial class Hud
         public int Winner, Seed, Power;
         public string Track;
         public bool TrackDraw;
-        public bool FuelAvailable=true;
-        public bool Damage, Fuel, Obstacles = true;
+        public bool Damage, Obstacles = true;
         public readonly List<bool?> ObstacleVotes = new();
         /// <summary>Nobody submitted a ballot: everything was drawn by lot, no majority to claim.</summary>
         public bool NoVotes;
@@ -287,15 +285,14 @@ public partial class Hud
         var fuels = new string[offered.Count];
         for (int i = 0; i < fuels.Length; i++) fuels[i] = $"{offered[i] + 1} {Race.FuelGrades.Names[offered[i]]}";
         y += DrawLanChoices(fuels, Math.Max(0, offered.IndexOf(v.Choice - 1)), v.Sel == 0, x0, inner, fuelCols, y) + 4;
-        // DAMAGE and FUEL CONSUMPTION: a right-aligned label, then YES / NO in the same cells.
+        // DAMAGE and MOVING OBSTACLES: a right-aligned label, then YES / NO in the same cells.
         const float yesNo = 34, gap = 8;
-        float labelW = PixelFont.Measure("FUEL CONSUMPTION"), gx = Mathf.Floor(cx - (labelW + gap + 2 * yesNo) / 2);
+        float labelW = PixelFont.Measure("MOVING OBSTACLES"), gx = Mathf.Floor(cx - (labelW + gap + 2 * yesNo) / 2);
         string[] yn = { "YES", "NO" };
-        foreach (int row in new[]{1,2,4})
+        foreach (int row in new[]{1,4})
         {
-            if (row == 2 && !v.FuelAvailable) { PixelFont.DrawCentered(this,"NO FUEL ON THIS TRACK",cx,y,Grey); y += ChoicePitch; continue; }
-            bool on = row == 1 ? v.Damage : row == 4 ? v.Obstacles : v.Fuel, focus = v.Sel == row && !v.Voted;
-            string label = row == 1 ? "DAMAGE" : row == 4 ? "MOVING OBSTACLES" : "FUEL CONSUMPTION";
+            bool on = row == 1 ? v.Damage : v.Obstacles, focus = v.Sel == row && !v.Voted;
+            string label = row == 1 ? "DAMAGE" : "MOVING OBSTACLES";
             PixelFont.Draw(this, label, new Vector2(gx + labelW - PixelFont.Measure(label), y), focus ? Gold : Paper);
             DrawLanChoices(yn, on ? 0 : 1, v.Sel == row, gx + labelW + gap, 2 * yesNo, 2, y);
             y += ChoicePitch;
@@ -337,8 +334,8 @@ public partial class Hud
                 var (name, col, pct) = c.Ballots[i];
                 DrawRect(new Rect2(r.Position.X + (compact?12:40), y, 9, 7), col);
                 var rules = c.RuleVotes[i];
-                bool voted = Net.LanBallot.Voted(pct) && rules.damage is bool && rules.fuel is bool;
-                string p = !voted ? "NOT VOTED" : compact?$"{Race.Training.FuelShort(pct)} D{(rules.damage==true?"+":"-")} F{(rules.fuel==true?"+":"-")}":$"{Race.Training.FuelShort(pct)} D:{(rules.damage==true ? "ON" : "OFF")} F:{(rules.fuel==true ? "ON" : "OFF")}";
+                bool voted = Net.LanBallot.Voted(pct) && rules.damage is bool;
+                string p = !voted ? "NOT VOTED" : compact?$"{Race.Training.FuelShort(pct)} D{(rules.damage==true?"+":"-")}":$"{Race.Training.FuelShort(pct)} D:{(rules.damage==true ? "ON" : "OFF")}";
                 string obstacle = i<c.ObstacleVotes.Count && c.ObstacleVotes[i] is bool o ? (compact ? (o?" O+":" O-") : (o?" O:ON":" O:OFF")) : "";
                 if (voted) p += obstacle;
                 float nx=r.Position.X+(compact?27:55),px=r.End.X-(compact?12:40)-PixelFont.Measure(p);
@@ -418,7 +415,7 @@ public partial class Hud
             int on = c.RuleVotes.FindAll(v => pick(v) == true).Count, off = c.RuleVotes.FindAll(v => pick(v) == false).Count;
             return $"{label} {(result ? "ON" : "OFF")}{(!c.NoVotes && on == off ? " (DRAW)" : "")}";
         }
-        string s = Rule(compact?"DMG":"DAMAGE", c.Damage, v => v.damage) + " / " + (c.FuelAvailable?Rule("FUEL", c.Fuel, v => v.fuel):compact?"NO FUEL":"NO FUEL ON THIS TRACK");
+        string s = Rule(compact?"DMG":"DAMAGE", c.Damage, v => v.damage);
         return c.NoVotes ? s + (compact ? " - DRAWN" : " - DRAWN BY LOT") : s;
     }
 

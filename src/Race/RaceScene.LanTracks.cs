@@ -11,12 +11,9 @@ public partial class RaceScene
 {
     static bool _lanWorldRebuild;
     int _lanTrackChoice;
-    // Ballot row ids: 0 fuel, 1 damage, 2 fuel consumption, 3 track, 4 moving obstacles. Navigation follows the
-    // card from top to bottom; a single track is shown but not chosen, and an Ilyich-only
-    // ballot has no fuel-consumption choice.
-    int[] LanBallotOrder => _net.TrackOptions.Count>1
-        ? new[]{3,0,1,2,4}
-        : _net.TrackOptions.Any(t=>t!="ilyich") ? new[]{0,1,2,4} : new[]{0,1,4};
+    // Ballot row ids: 0 fuel, 1 damage, 3 track, 4 moving obstacles (2 was the fuel consumption, which LAN races no longer have).
+    // Navigation follows the card from top to bottom; a single track is shown but not chosen.
+    int[] LanBallotOrder => _net.TrackOptions.Count>1 ? new[]{3,0,1,4} : new[]{0,1,4};
     /// <summary>Fuel key 1..4 is a grade: is it on the ballot (the comrade with the most opened offers his fuels)?</summary>
     bool LanFuelKeyOffered(int key) => key is >= 1 and <= LanRace.FuelCount && (_net.FuelMask >> (key - 1) & 1) != 0;
     /// <summary>The offered key nearest to this one (the key itself when it is offered).</summary>
@@ -51,21 +48,13 @@ public partial class RaceScene
     Net.LanUnlocks LanUnlocksNow()
     {
         if(_lanTestTracks!=null) return new Net.LanUnlocks(LanHostTracks().ToList(),Net.LanUnlocks.AllFuels);
-        int fuels=0;
-        for(int g=0;g<FuelGrades.Count;g++)
-        {
-            var grade=(FuelGrade)g;
-            if(CheatUnlock || FuelOpenByMedals(grade)) fuels|=1<<g;
-        }
-        return new Net.LanUnlocks(LanHostTracks().ToList(),fuels);
+        return new Net.LanUnlocks(LanHostTracks().ToList(),Net.LanUnlocks.AllFuels);      // (LAN races have every track and every fuel open)
     }
 
     IEnumerable<string> LanHostTracks()
     {
         if(_lanTestTracks!=null) return _lanTestTracks.Where(TrackIds.Known);
-        return Tracks.Where(t=>t.requires==null || (t.requires==Bonus
-            ? Tracks.Any(x=>_campaign.Best(x.id)==NormPlan.Medal.Gold)
-            : _campaign.Best(t.requires)>=NormPlan.Medal.Bronze)).Select(t=>t.id);
+        return Tracks.Select(t=>t.id).Where(TrackIds.Known);
     }
     void OnLanWorldBytes(byte[] b)=>LanWorldPacket(b,false);
     void OnLanMeshBytes(byte[] b)=>LanWorldPacket(b,true);

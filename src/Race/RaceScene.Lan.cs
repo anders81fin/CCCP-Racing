@@ -24,9 +24,9 @@ public partial class RaceScene
     string _lanGoAlert;
     string _lanName = "", _lanText = "", _lanMsgTitle = "", _lanMsg = "", _lanIp = "";
     int _lanSel, _lanChoice = 2, _lanBallotRow;
-    bool _lanDamageVote = true, _lanFuelVote, _lanObstaclesVote = true;
+    bool _lanDamageVote = true, _lanObstaclesVote = true;
     string _lanObstacleSequence;
-    bool? _lanTestDamage, _lanTestFuel, _lanTestObstacles;
+    bool? _lanTestDamage, _lanTestObstacles;
     bool _lanVoted, _lanDone, _lanDnf, _lanGo;
     double _lanConnectAt = -1, _lanAutoVoteAt = -1, _lanAutoStartAt = -1, _lanQuitAt = -1, _lanStatAt;
     LanReveal _lanReveal;
@@ -98,7 +98,7 @@ public partial class RaceScene
             else if (a.StartsWith("--lan-damage=")) _lanTestDamage = a.EndsWith("=1");
             else if (a.StartsWith("--lan-obstacles-sequence=")) _lanObstacleSequence = a["--lan-obstacles-sequence=".Length..];
             else if (a.StartsWith("--lan-obstacles=")) _lanTestObstacles = a.EndsWith("=1");
-            else if (a.StartsWith("--lan-fuel=")) _lanTestFuel = a.EndsWith("=1");
+            else if (a.StartsWith("--lan-fuel=")) { }      // (--lan-fuel=: LAN races have no fuel consumption any more; the flag is accepted and ignored)
             else if (a.StartsWith("--lan-laps=")) laps = int.Parse(a["--lan-laps=".Length..]);  // test: laps of the LAN race (host)
             else if (a.StartsWith("--lan-autostart=")) _lanAutostart = int.Parse(a["--lan-autostart=".Length..]);  // test: the host opens the ballot once this many are in
             else if (a.StartsWith("--lan-shots=")) _lanShots = a["--lan-shots=".Length..];  // test: screenshots of the LAN pages and the race into this directory
@@ -304,7 +304,7 @@ public partial class RaceScene
         if (InLanRace) { LanCleanup(); MenuPlayed(MenuItem.Lan); EnterTitle(); OpenMenu(MenuItem.Multi, MenuItem.Lan); }
         _lanVoted = false;
         _lanChoice = LanFuelKeyNear(2);
-        _lanBallotRow = LanBallotOrder[0]; _lanDamageVote = true; _lanFuelVote = false; _lanObstaclesVote = true;
+        _lanBallotRow = LanBallotOrder[0]; _lanDamageVote = true; _lanObstaclesVote = true;
         _lanTrackChoice=0;
         string pick=_lanTrackSequence.Length>0?_lanTrackSequence[Math.Min(_net.RoundNumber,_lanTrackSequence.Length-1)]:_lanTrackVoteFlag;
         if(pick!=null && _net.TrackOptions.Contains(pick)) _lanTrackChoice=_net.TrackOptions.IndexOf(pick);
@@ -319,7 +319,7 @@ public partial class RaceScene
         // Reliable mesh definitions may precede the reveal on another channel.
         // Keep them until LanAuthorityInit consumes them.
         var rv = _lanReveal = _net.Reveal;
-        var show = _lanShow = new Hud.LanBallotShow { Winner = rv.WinnerIndex, Seed = rv.Seed, Power = rv.Power, Damage = rv.Damage, Fuel = rv.Fuel, Times = rv.Timeline,Track=TrackIds.Label(rv.Track),TrackDraw=rv.TrackTied.Count>1,FuelAvailable=rv.Track!="ilyich",NoVotes=rv.NoVotes };
+        var show = _lanShow = new Hud.LanBallotShow { Winner = rv.WinnerIndex, Seed = rv.Seed, Power = rv.Power, Damage = rv.Damage, Times = rv.Timeline,Track=TrackIds.Label(rv.Track),TrackDraw=rv.TrackTied.Count>1,NoVotes=rv.NoVotes };
         show.RuleVotes.AddRange(rv.RuleVotes);
         show.ObstacleVotes.AddRange(rv.ObstacleVotes); show.Obstacles=rv.Obstacles;
         foreach (var b in rv.Ballots) show.Ballots.Add((b.name, LanRace.TagFor(b.slot), b.pct));
@@ -508,7 +508,6 @@ public partial class RaceScene
                     else if (_lanBallotRow == 0) _lanChoice = LanFuelStep(left ? -1 : 1);
                     else if (_lanBallotRow == 1) _lanDamageVote = left;  // YES is on the left
                     else if (_lanBallotRow == 4) _lanObstaclesVote = left;
-                    else _lanFuelVote = left && _net.TrackOptions.Any(t=>t!="ilyich");
                 }
                 else if (enter) LanVote();
                 break;
@@ -550,7 +549,7 @@ public partial class RaceScene
     {
         if (_lanVoted || _net.State != LanSession.Phase.Ballot) return;
         _lanVoted = true;
-        _net.Vote(Training.PercentForKey(_lanChoice), _lanDamageVote, _lanFuelVote && _net.TrackOptions.Any(t=>t!="ilyich"),_net.TrackOptions[_lanTrackChoice], _lanObstaclesVote);
+        _net.Vote(Training.PercentForKey(_lanChoice), _lanDamageVote, false,_net.TrackOptions[_lanTrackChoice], _lanObstaclesVote);
         LanLog($"voted (key {_lanChoice})");
     }
 
@@ -765,7 +764,7 @@ public partial class RaceScene
         {
             _lanAutoVoteAt = -1;
             _lanChoice = LanFuelKeyNear(_lanVoteKey);
-            _lanDamageVote = _lanTestDamage ?? _lanDamageVote; _lanFuelVote = _lanTestFuel ?? _lanFuelVote;
+            _lanDamageVote = _lanTestDamage ?? _lanDamageVote;
             _lanObstaclesVote = _lanTestObstacles ?? _lanObstaclesVote;
             if (_lanObstacleSequence != null) { var seq=_lanObstacleSequence.Split(','); _lanObstaclesVote=seq[_net.RoundNumber%seq.Length]=="1"; }
             LanVote();
@@ -872,14 +871,12 @@ public partial class RaceScene
     {
         var v = _hud.Lan;
         v.Track = TrackName(_trackId);
-        v.FuelAvailable = _net.TrackOptions.Any(t=>t!="ilyich");
         v.Page = _lanPage;
         if (_lanPage != LanPage.None) _hud.Mode = HudMode.Lan;
         v.Sel = _lanSel;
         v.IsHost = _net.IsHost;
         if(_net.Active) v.Track=_net.TrackOptions.Count==1?TrackIds.Label(_net.TrackOptions[0]):"TRACK BY BALLOT";
         v.TrackOptions=_net.TrackOptions.Select(TrackIds.Label).ToArray();v.TrackChoice=_lanTrackChoice;
-        v.FuelAvailable=_net.TrackOptions.Any(t=>t!="ilyich");
         v.FuelMask = _net.FuelMask;
         v.Laps = _lanReveal?.Laps ?? _net.Laps;
         v.Power = _lanReveal?.Power ?? 100;
@@ -923,7 +920,7 @@ public partial class RaceScene
                 v.Address = _net.IsHost ? LocalAddress() : null;
                 v.Sub = $"HOST: {_net.Players.GetValueOrDefault(1)?.Name ?? "?"}";
                 v.Choice = _lanChoice;
-                v.Sel = _lanBallotRow; v.Damage = _lanDamageVote; v.Fuel = _lanFuelVote; v.Obstacles = _lanObstaclesVote;
+                v.Sel = _lanBallotRow; v.Damage = _lanDamageVote; v.Obstacles = _lanObstaclesVote;
                 v.Voted = _lanVoted;
                 v.BallotLeft = _net.State == LanSession.Phase.Ballot ? (float)Math.Max(0, _net.BallotEndsHost - LanNow) : -1;
                 break;

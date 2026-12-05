@@ -151,7 +151,7 @@ public partial class PhysicsTest
             try {LanReplayFile.Validate(new LanReplayFile.Header("ilyich","0123456789abcdef","0.929",protocol,5,1,new[]{new LanReplayFile.Player(1,"HOST",0)},100));return true;}
             catch(InvalidDataException) {return false;}
         }
-        Check(LanSession.Protocol==18 && HeaderOk(18) && HeaderOk(17) && HeaderOk(11) && !HeaderOk(19),"LAN motion: live protocol 18; stored LAN replays of 11-18 still open");
+        Check(LanSession.Protocol==19 && HeaderOk(19) && HeaderOk(18) && HeaderOk(17) && HeaderOk(11) && !HeaderOk(20),"LAN motion: live protocol 19; stored LAN replays of 11-19 still open");
 
         var nudge=new LanCarEvent {Serial=7,Kind=LanCarEvent.Type.Nudge,DPos=new(.1f,0,-.2f),DVel=new(-3,0,1),DAngVel=new(0,.4f,0),Impact=12,HitLocal=new(.5f,.2f,-1.8f),HitDir=new(0,0,1)};
         var n2=Wire(nudge.Write,LanCarEvent.Read);

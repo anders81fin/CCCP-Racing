@@ -263,6 +263,13 @@ public partial class PhysicsTest
                 var (c, _) = VwChild("title-settings", false, new[] { "--viewer-windowed=title-settings", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
                 VwJudge("title-settings", c);
             }
+            if (On("lanrace") && OS.GetEnvironment("LANRACE_FILE") is { Length: > 0 } lanRaceFile)
+            {
+                var (c, _) = VwChild("lanrace", false, new[] { "--viewer-windowed=lanrace", "--track=" + (OS.GetEnvironment("LANRACE_TRACK") is { Length: > 0 } lt ? lt : "ilyich"), "--no-intro", "--vw-lanrace=" + lanRaceFile }.Concat(fxArgs).ToArray(), 400);
+                VwJudge("lanrace", c);
+                var (c2, _) = VwChild("lanrace-list", false, new[] { "--viewer-windowed=lanrace-list", "--track=" + (OS.GetEnvironment("LANRACE_TRACK") is { Length: > 0 } lt2 ? lt2 : "ilyich"), "--no-intro", "--vw-lanrace=" + lanRaceFile }.Concat(fxArgs).ToArray(), 400);
+                VwJudge("lanrace-list", c2);
+            }
             if (On("concrete-card"))
             {
                 var (c, _) = VwChild("sit-concrete-card", false, new[] { "--viewer-windowed=sit-concrete-card", "--start", "--autodrive", "--track=atomgrad", "--no-intro" }.Concat(fxArgs).ToArray(), 400);

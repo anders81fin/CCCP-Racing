@@ -77,13 +77,14 @@ public partial class LanSession : Node
     public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
-    public const int Protocol = 18; // 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    public const int Protocol = 19; // 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
     const float PingEvery = 0.25f, PingEveryRacing = 1f, LobbyEvery = 0.5f, HelloTimeout = 5f;
 
     public enum Phase : byte { Lobby, Ballot, Race, Results, Loading, SessionFinished }
     enum Msg : byte { Hello = 1, Reject, Lobby, Ping, Pong, Ballot, Vote, Reveal, Snap, Finish, Winner, Results, Left, Broke, Input, World, WorldMesh, Rescue, Effect, Countdown, TrackRequired, LoadTrack, Loaded, LoadFailed, SessionEnd,
         BoardConsent, BoardOffer, BoardStatus, BoardWant, BoardChunk, BoardAck, BoardAbort,
-        CarEvents }      // (after the board messages: handled before their range check)
+        CarEvents,      // (after the board messages: handled before their range check)
+        WorldWant, WorldInfo, WorldChunk, WorldAck, WorldAbort }      // (LanSession.WorldTape.cs: also before the board range check)
 
     /// <summary>This machine's clock, seconds (monotonic).</summary>
     public static double Now => Time.GetTicksUsec() / 1e6;
@@ -230,6 +231,7 @@ public partial class LanSession : Node
         ResetTrackSession();
         ResetScores();
         ResetBoards();
+        WorldReset();
         IsHost = InLobby = false;
         Players.Clear();
         _testPackets.Clear();_worldParts.Clear();_worldFrame=_worldApplied=0;
@@ -294,7 +296,7 @@ public partial class LanSession : Node
         if(State==Phase.Loading) Reveal?.Grid.Remove(id);
         if (!Players.Remove(id, out var p)) return;
         DisconnectScore(id);
-        BoardPeerGone(id);
+        BoardPeerGone(id); WorldPeerGone(id);
         Log($"{p.Name} left (peer {id})");
         Broadcast(Msg.Left, w => { w.Write(id); w.Write(p.Name); });
         PlayerLeft?.Invoke(id, p.Name);
@@ -337,6 +339,7 @@ public partial class LanSession : Node
     public override void _Process(double delta)
     {
         BoardFrame();      // LanSession.Boards.cs (also finishes a closed session's worker jobs)
+        WorldFrame();      // LanSession.WorldTape.cs
         if(!Active) return;
         for(int k=0;k<_testPackets.Count;) {
             var p=_testPackets[k];if(p.at>Now) {k++;continue;}
@@ -436,6 +439,7 @@ public partial class LanSession : Node
         }
         if (!Players.TryGetValue(from, out var p)) return;
         if (type == Msg.CarEvents) return;      // host to driver only
+        if (type is Msg.WorldWant or Msg.WorldAck or Msg.WorldAbort) { WorldHostPacket(from, type, r); return; }      // LanSession.WorldTape.cs
         if (type >= Msg.BoardConsent) { HostBoardPacket(from, type, r); return; }      // LanSession.Boards.cs
         switch (type)
         {
@@ -479,6 +483,7 @@ public partial class LanSession : Node
             CarEventsIn?.Invoke(stamp,issued,held,events);
             return;
         }
+        if (type is Msg.WorldInfo or Msg.WorldChunk or Msg.WorldAbort) { WorldClientPacket(type, r); return; }      // LanSession.WorldTape.cs
         if (type >= Msg.BoardConsent) { ClientBoardPacket(type, r); return; }      // LanSession.Boards.cs
         switch (type)
         {
@@ -579,7 +584,7 @@ public partial class LanSession : Node
                 long id = r.ReadInt64();
                 string name = r.ReadString();
                 Players.Remove(id);
-                BoardPeerGone(id);
+                BoardPeerGone(id); WorldPeerGone(id);
                 PlayerLeft?.Invoke(id, name);
                 Changed?.Invoke();
                 break;
@@ -680,6 +685,7 @@ public partial class LanSession : Node
     {
         if (!IsHost || State != Phase.Lobby || Players.Count < 2) return false;
         // SHARE BOARDS: the ballot waits until no comrade has board work in hand (cancel or NO quiesces it).
+        if (WorldBusy) return false;      // a comrade is still receiving the world of the race that just ended (bounded by the transfer's own timeout)
         if (BoardSyncPending) { if (Now - _ballotWaitLogged > 2) { _ballotWaitLogged = Now; BoardLog("the ballot waits for board sync: " + BoardPendingNames); } return false; }
         BoardLeftLobby();
         State = Phase.Ballot;
@@ -709,7 +715,7 @@ public partial class LanSession : Node
         if (State != Phase.Ballot || p.Voted || !LanRace.ValidFuel(pct) || !FuelOffered(pct) || !TrackOptions.Contains(track)) return;
         p.Voted = true;
         p.Vote = pct;
-        p.DamageVote = damage; p.FuelVote = fuel; p.TrackVote=track; p.ObstaclesVote=obstacles;
+        p.DamageVote = damage; p.FuelVote = false; p.TrackVote=track; p.ObstaclesVote=obstacles;
         Log($"{p.Name} voted");
         _dirty = true;
         if (Players.Values.All(x => x.Voted)) Tally();
@@ -743,8 +749,8 @@ public partial class LanSession : Node
         rv.ObstacleVotes = Players.Values.OrderBy(p => p.Slot).Select(p => p.Voted ? (bool?)p.ObstaclesVote : null).ToList();
         rv.Obstacles = LanBallot.Rule(rv.ObstacleVotes, seed, 0x4f4253);
         rv.Damage = LanBallot.Rule(rv.RuleVotes.Select(v => v.damage), seed, 0x44414d);
-        rv.Fuel = LanBallot.Rule(rv.RuleVotes.Select(v => v.fuel), seed, 0x465545);
-        Log($"rules: damage {rv.Damage}, fuel consumption {rv.Fuel}, moving obstacles {rv.Obstacles}");
+        rv.Fuel = false;      // (LAN races have no fuel consumption: the field stays on the wire, always off)
+        Log($"rules: damage {rv.Damage}, moving obstacles {rv.Obstacles}");
         rv.GoHost = 0; // the grid waits until every connected driver's clutch is down
         BeginTrackLoad(rv);
     }
@@ -785,7 +791,7 @@ public partial class LanSession : Node
         }
         n = r.ReadByte();
         for (int i = 0; i < n; i++) rv.Grid.Add(r.ReadInt64());
-        rv.Damage = r.ReadBoolean(); rv.Fuel = r.ReadBoolean();
+        rv.Damage = r.ReadBoolean(); r.ReadBoolean(); rv.Fuel = false;
         for (int i = 0; i < rv.Ballots.Count; i++)
         {
             bool? d = ReadRule(r), f = ReadRule(r);

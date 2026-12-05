@@ -20,6 +20,7 @@ public partial class RaceScene
         if (_keepTask != null || _replayDeleteTask != null || _replayOpenTask != null)
         { ReplayNotice("RECORDING IS BUSY - PLEASE WAIT", true); return; }
         int row = _hud.ReplayList.Selected;
+        if (row >= _replayInfos.Count && row < _hud.ReplayList.Rows.Length) { ReplayNotice("A LAN RECORDING IS NOT DELETED HERE", true); return; }
         if (row < 0 || row >= _replayInfos.Count) { ReplayNotice("NO RECORDING TO DELETE", true); return; }
         var info = _replayInfos[row];
         _replayDeleteId = info.Id; _replayDeleteArchive = ReplayArchiveFor(info.Id);

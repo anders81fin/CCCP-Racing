@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using CCCPRacing.Net;
 using CCCPRacing.Replay;
 using CCCPRacing.UI;
 using Godot;
@@ -60,7 +61,8 @@ public partial class RaceScene
     {
         // A driver with none: say so, stay in the archive.
         int count = file >= 1 && file <= _fileRecordings.Length ? _fileRecordings[file - 1] : -1;
-        if (count < 0) count = LapArchive.For(WorldTapeFile.Real(PlayerFiles.Dir(_records.Dir, file) + "laps")).List().Count;      // (not counted yet: look now)
+        if (count < 0) count = LapArchive.For(WorldTapeFile.Real(PlayerFiles.Dir(_records.Dir, file) + "laps")).List().Count
+            + LanKeptList.Count(WorldTapeFile.Real(LanKeptList.DirOf(PlayerFiles.Dir(_records.Dir, file))));      // (not counted yet: look now; the kept LAN recordings count too)
         if (count == 0)
         {
             string who = PlayerFiles.Read(_records.Dir, file).Name;
@@ -156,6 +158,7 @@ public partial class RaceScene
         var l = _hud.ReplayList;
         if (_keepTask != null) { ReplayNotice("STILL SAVING A LAP - WAIT", true); return; }
         if (l.Rows.Length == 0) { ReplayNotice("NO LAP TO KEEP", true); return; }
+        if (l.Selected >= _replayInfos.Count && l.Selected < l.Rows.Length) { ReplayNotice("A LAN RECORDING IS KEPT ALREADY", false); return; }
         if (l.Selected < 0 || l.Selected >= _replayInfos.Count) return;
         var info = _replayInfos[l.Selected];
         if (info.State == LapEntryState.Incompatible) { ReplayNotice("THIS LAP IS FROM ANOTHER VERSION - CANNOT KEEP", true); return; }

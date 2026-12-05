@@ -20,7 +20,7 @@ public partial class LanUiReview : Node
             h.Lan.IsHost=true;
             h.Lan.Laps=5;h.Lan.Power=100;h.Lan.Choice=4;
             h.Lan.Items.AddRange(new[]{"HOST GAME","JOIN GAME","CHANGE NAME","RECORD LAN RACES: ASK"});h.Lan.Text="COMRADE";
-            h.Lan.Sub="HOST: COMRADE 1";h.Lan.Track="ILYICH";h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};h.Lan.FuelAvailable=true;
+            h.Lan.Sub="HOST: COMRADE 1";h.Lan.Track="ILYICH";h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};
             h.Lan.Sel=3;h.Lan.BallotLeft=60;
             h.Lan.WinnerName="COMRADE 1";
             var count=new Hud.LanBallotShow{Power=100,Track="ILYICH",Times=new LanBallot.Timeline(6,false)};
@@ -46,7 +46,7 @@ public partial class LanUiReview : Node
             foreach(var b in ballots)
             {
                 h.Lan.TrackOptions=b.tracks;h.Lan.TrackChoice=b.tracks.Length-1;h.Lan.Sel=b.sel;h.Lan.Damage=b.damage;h.Lan.Fuel=b.fuel;h.Lan.Voted=b.voted;
-                h.Lan.Obstacles=b.sel!=4;h.Lan.FuelAvailable=b.tracks.Length>1;h.Lan.Choice=b.voted?3:2;
+                h.Lan.Obstacles=b.sel!=4;h.Lan.Choice=b.voted?3:2;
                 h.QueueRedraw();
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -69,7 +69,7 @@ public partial class LanUiReview : Node
                 }
             }
             h.Pad=false;h.Lan.Items[3]="RECORD LAN RACES: ASK";
-            h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};h.Lan.TrackChoice=0;h.Lan.Sel=3;h.Lan.Damage=true;h.Lan.Fuel=false;h.Lan.Voted=false;h.Lan.FuelAvailable=true;h.Lan.Choice=4;
+            h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};h.Lan.TrackChoice=0;h.Lan.Sel=3;h.Lan.Damage=true;h.Lan.Voted=false;h.Lan.Choice=4;
             foreach(var page in new[]{LanPage.Menu,LanPage.Ballot,LanPage.Lobby,LanPage.Reveal,LanPage.Results,LanPage.SessionResults,LanPage.SessionDecision,LanPage.SessionFinal})
             {
                 h.Lan.Page=page;h.QueueRedraw();
@@ -123,7 +123,7 @@ public partial class LanUiReview : Node
             // ballot rows, tally/drum, the chosen card and the grid.
             foreach(bool none in new[]{false,true})
             {
-                var ab=new Hud.LanBallotShow{Power=none?201:50,Track="SIBERIA",TrackDraw=none,NoVotes=none,Damage=false,Fuel=true,Seed=7,Winner=none?3:0};
+                var ab=new Hud.LanBallotShow{Power=none?201:50,Track="SIBERIA",TrackDraw=none,NoVotes=none,Damage=false,Seed=7,Winner=none?3:0};
                 for(int i=0;i<6;i++)
                 {
                     string name=i==1?"COMRADE WITH A LONG NAME":"COMRADE "+(i+1);var col=LanRace.TagFor(i);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -103,6 +104,9 @@ public sealed record LapMeta
 }
 
 /// <summary>An immutable lap: the metadata and the exact bytes of ghost.bin and tape.bin (the tape is null for a ghost-only lap).</summary>
+/// <summary>One car of a LAN recording: who it was and its ghost file.</summary>
+public sealed record LapCar(long Id, string Name, int Slot, byte[] Ghost);
+
 public sealed class LapSource
 {
     readonly byte[] _ghost, _tape;
@@ -115,6 +119,30 @@ public sealed class LapSource
 
     internal LapSource(LapMeta meta, byte[] ghost, byte[] tape, string warning = null)
     { Meta = meta; _ghost = ghost; _tape = tape; Warning = warning; }
+
+    /// <summary>A LAN race: every car's ghost (the viewer follows one and Tab changes it); null for a lap of one car. The main ghost (<see cref="GhostBytes"/>) is the recorded machine's own car, the one the world tape is paired with.</summary>
+    public IReadOnlyList<LapCar> Cars { get; internal init; }
+    /// <summary>Index into <see cref="Cars"/> of the main ghost.</summary>
+    public int MainCar { get; internal init; }
+    /// <summary>The fuel every car of a LAN race ran on (the race's power id), or -1.</summary>
+    public int LanFuel { get; internal init; } = -1;
+
+    /// <summary>The LAN recording at <paramref name="data"/> as a lap to open in the viewer; null when its main ghost is not a whole ghost file.</summary>
+    public static LapSource FromLanRace(LanRaceFile.Data data, string id, string name, DateTime recordedUtc, string profile)
+    {
+        var h = data.Header;
+        byte[] main = data.Ghosts[h.Main];
+        if (LapGhostBytes.Fingerprint(main, out _, out _) is not ulong fp) return null;
+        var meta = new LapMeta
+        {
+            Id = id, TrackId = h.Track, Set = 1, Mode = "lan", LapSeconds = h.Duration, Kind = LapKind.Normal, Ranked = false, RecordedUtc = recordedUtc,
+            DayClock = h.DayClock, HasTape = data.Tape != null, GhostFingerprint = fp, Profile = profile ?? "", TrackSignature = h.RecordsSignature ?? "",
+            Name = name ?? "", TotalBytes = main.Length + (data.Tape?.Length ?? 0),
+        };
+        var cars = new LapCar[h.Cars.Length];
+        for (int i = 0; i < cars.Length; i++) cars[i] = new LapCar(h.Cars[i].Id, h.Cars[i].Name, h.Cars[i].Slot, data.Ghosts[i]);
+        return new LapSource(meta, main, data.Tape) { Cars = cars, MainCar = h.Main, LanFuel = h.Fuel };
+    }
 
     /// <summary>SHA-256 of the sources (ghost bytes, then tape bytes, each length-prefixed), lower-case hex. Metadata is not part of it.</summary>
     public string Sha256()

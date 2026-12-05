@@ -95,9 +95,9 @@ public partial class ReplayOverlay : Control
     internal static string SpeedText(float speed) => "SPEED " + speed.ToString("0.##", CultureInfo.InvariantCulture) + "X";
 
     /// <summary>The hint groups, each a key and its action, in order; Step is the one that only matters when paused.</summary>
-    internal static (string Text, bool PausedOnly)[] HintGroups(bool pad, bool editable = false) => (pad
+    internal static (string Text, bool PausedOnly)[] HintGroups(bool pad, bool editable = false, bool cars = false) => (pad
         ? new[] { ("A PLAY/PAUSE", false), ("D-PAD SEEK/SPEED", false), ("LB/RB STEP", true), ("Y CAMERA", false), ("X HIDE", false), ("BACK EDIT/EXPORT", false), ("START MAKE CLIP", false), ("B BACK", false) }
-        : new[] { ("SPACE PLAY/PAUSE", false), ("< > SEEK", false), ("UP/DOWN SPEED", false), (", . STEP", true), ("C CAMERA", false), ("WASD/MOUSE FREE CAMERA", false), ("H HIDE", false), ("V EDIT/EXPORT", false), ("M MAKE CLIP", false), ("ESC BACK", false) }).ToArray();      // (EDIT/EXPORT shows for every lap: a lap that is not kept offers EXPORT and the way to keep it)
+        : new[] { ("SPACE PLAY/PAUSE", false), ("< > SEEK", false), ("UP/DOWN SPEED", false), (", . STEP", true), ("C CAMERA", false), ("WASD/MOUSE FREE CAMERA", false), ("H HIDE", false), ("V EDIT/EXPORT", false), ("M MAKE CLIP", false), ("ESC BACK", false) }).Concat(cars ? new[] { (pad ? "R3 CAR" : "TAB CAR", false) } : Array.Empty<(string, bool)>()).ToArray();      // (EDIT/EXPORT shows for every lap: a lap that is not kept offers EXPORT and the way to keep it)
 
     internal static LayoutResult Layout(ReplayOverlayView v, Vector2 size)
     {
@@ -127,7 +127,7 @@ public partial class ReplayOverlay : Control
         var lines = new List<List<(string Text, bool PausedOnly)>> { new() };
         float lineW = 0, maxW = W - 2 * M - 12;
         if (v.Shown)
-            foreach (var g in v.FreeCamera && v.PadMode ? new (string Text, bool PausedOnly)[] { ("L-STICK MOVE", false), ("R-STICK LOOK", false), ("LT/RT HEIGHT", false), ("L3 FAST", false), ("A PLAY/PAUSE", false), ("D-PAD SEEK/SPEED", false), ("LB/RB STEP", true), ("X ADD KEY", false), ("Y FOLLOW", false), ("R3 LOOK AT CAR", false), ("START MOTION / LENS", false), ("B FOLLOW CAMERA", false) } : v.FreeCamera ? new (string Text, bool PausedOnly)[] { ("WASD MOVE", false), ("Q/E HEIGHT", false), ("V EDIT/EXPORT", false), ("MOUSE LOOK", false), ("SHIFT FAST / CTRL SLOW", false), ("SPACE PLAY/PAUSE", false), ("< > SEEK", false), ("UP/DOWN SPEED", false), (", . STEP", true), ("H HIDE", false), ("F12 SCREENSHOT", false), ("B MOTION / LENS", false), ("K ADD KEY", false), ("TAB/SHIFT+TAB STEP KEYS", false), ("DEL REMOVE KEY", false), ("R/ESC FOLLOW CAMERA", false) } : v.KeyTimes.Length > 0 && !v.PadMode ? HintGroups(v.PadMode, v.Editable).Append(("TAB CAMERA KEYS", false)).Select(h => (Text: h.Item1, PausedOnly: h.Item2)).ToArray() : HintGroups(v.PadMode, v.Editable))
+            foreach (var g in v.FreeCamera && v.PadMode ? new (string Text, bool PausedOnly)[] { ("L-STICK MOVE", false), ("R-STICK LOOK", false), ("LT/RT HEIGHT", false), ("L3 FAST", false), ("A PLAY/PAUSE", false), ("D-PAD SEEK/SPEED", false), ("LB/RB STEP", true), ("X ADD KEY", false), ("Y FOLLOW", false), ("R3 LOOK AT CAR", false), ("START MOTION / LENS", false), ("B FOLLOW CAMERA", false) } : v.FreeCamera ? new (string Text, bool PausedOnly)[] { ("WASD MOVE", false), ("Q/E HEIGHT", false), ("V EDIT/EXPORT", false), ("MOUSE LOOK", false), ("SHIFT FAST / CTRL SLOW", false), ("SPACE PLAY/PAUSE", false), ("< > SEEK", false), ("UP/DOWN SPEED", false), (", . STEP", true), ("H HIDE", false), ("F12 SCREENSHOT", false), ("B MOTION / LENS", false), ("K ADD KEY", false), ("TAB/SHIFT+TAB STEP KEYS", false), ("DEL REMOVE KEY", false), ("R/ESC FOLLOW CAMERA", false) } : v.KeyTimes.Length > 0 && !v.PadMode ? HintGroups(v.PadMode, v.Editable, v.Car.Length > 0).Append(("TAB CAMERA KEYS", false)).Select(h => (Text: h.Item1, PausedOnly: h.Item2)).ToArray() : HintGroups(v.PadMode, v.Editable, v.Car.Length > 0))
             {
                 float gw = PixelFont.Measure(g.Text), add = lines[^1].Count == 0 ? gw : gw + 12;
                 if (lines[^1].Count > 0 && lineW + add > maxW) { lines.Add(new()); lineW = 0; add = gw; }
@@ -200,7 +200,7 @@ public partial class ReplayOverlay : Control
         l.Texts.Add(new Label(state, x0, br.Position.Y + 4, v.Ended ? Red : v.Paused ? Gold : Paper, 1, br));
         string speed = SpeedText(v.Speed);
         float stateEnd = x0 + PixelFont.Measure(state) + 12;
-        string cam = "CAMERA " + (v.Camera ?? "");
+        string cam = "CAMERA " + (v.Camera ?? "") + (v.Car.Length > 0 ? "   CAR " + v.Car : "");
         float speedW = PixelFont.Measure(speed);
         cam = Fit(cam, Mathf.Max(0, x1 - stateEnd - speedW - 12));
         float cx = x1 - PixelFont.Measure(cam);

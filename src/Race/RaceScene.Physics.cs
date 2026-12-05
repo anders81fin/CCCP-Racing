@@ -42,6 +42,7 @@ public partial class RaceScene
         if (((_replayClock >= TitleGhost.Duration && !(ViewerMode && !ViewerLoop)) || TapeWrapDue()) && !(ViewerMode && ViewerWindowed)) { _replayClock = _titleReplayStart; TitleGhost.Rewind(); _wood.Reset(); _scenery.Reset(); _cones?.Reset(); _carVis.Damage?.Reset(); wrapped = true; }
         if (wrapped) { ClearCarFeedback(); _fx.Clear(); }      // (a wrap leaves no marks, dust or mud of the lap's end; the tape's effects are restored by the seek below)
         var ev = TitleGhost.Apply(_replayClock, _car, dt);
+        LanViewTick(dt, wrapped);
         if (wrapped && ViewerMode) ViewerApplyCameraKeys(force: true);
         TapeReplayTick(dt, wrapped);      // the tape poses the actors it covers (they skip their live tick below)
         if (!_tapeWood) { _wood.Tick(dt); _wood.Smash(_car); }

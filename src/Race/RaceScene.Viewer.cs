@@ -200,6 +200,7 @@ public partial class RaceScene
         var ghost = prep.Ghost;
         _ghosts[set] = ghost;
         _tapes[set] = new TapeSlot { Ghost = ghost, Tape = prep.Tape?.Tape, Body = prep.Tape?.Body };
+        LanViewSetup(lap, ghost);      // (a LAN race: the other cars, RaceScene.LanRaceView.cs)
         ((CanvasLayer)_hud.GetParent()).Visible = false;
         _replayCamera.Reset();
         _state = State.Title;
@@ -282,6 +283,7 @@ public partial class RaceScene
         ViewerApplyCameraKeys(force: true);      // (the camera the keys give for this clock is in place before the frame that shows it)
         TitleGhost.Rewind();
         TitleGhost.Apply(_replayClock, _car, 0);
+        LanViewSeek();
         _wood.Reset(); _scenery.Reset(); _cones?.Reset(); _carVis.Damage?.Reset();
         ClearCarFeedback();
         _fx.Clear();      // (the tyre marks, dust and mud of the old clock are not the new clock's; the tape's own effects come back in TapeReplayEnter)
@@ -302,6 +304,7 @@ public partial class RaceScene
         FadeUnder.Car = _car.Pos;
         SeeThrough.Car = _car.Pos;
         _carVis.Sync(_car, _track);
+        LanViewFrame(vdt);
         if (ViewerFreeCameraActive) ViewerFreeCameraPose();
         else if (!ViewerPaused)      // (a paused picture holds still: the camera's shake adds random jitter on every Follow, and a seek snaps it)
         {

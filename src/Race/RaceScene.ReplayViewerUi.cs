@@ -124,6 +124,7 @@ public partial class RaceScene
                     case Key.Up: UiSpeed(+1); break;
                     case Key.Down: UiSpeed(-1); break;
                     case Key.C: UiCamera(); break;
+                    case Key.Tab: UiCar(); break;      // (the free camera and the camera-key edits answer Tab before this: they handled it above)
                     case Key.H: UiToggleOverlay(); break;
                 }
             }
@@ -135,6 +136,7 @@ public partial class RaceScene
                     case JoyButton.A: UiTogglePlay(); break;
                     case JoyButton.B: UiBack(); break;
                     case JoyButton.Y: UiCamera(); break;
+                    case JoyButton.RightStick: UiCar(); break;
                     case JoyButton.X: UiToggleOverlay(); break;
                     case JoyButton.DpadUp: UiSpeed(+1); break;
                     case JoyButton.DpadDown: UiSpeed(-1); break;
@@ -176,6 +178,14 @@ public partial class RaceScene
             if (_scene.ViewerEdits.Keys.Count == 0 || _scene.ViewerClock < _scene.ViewerEdits.Keys[0].T) { _wCamera = _scene.ViewerCamera; _scene.ViewerEdits.DefaultCamera = _wCamera; }      // (before the first key the chosen camera IS the lap's camera: a wrap or seek back there returns to it)
             SetNotice(CameraName(_scene.ViewerCamera) + " CAMERA", 1.5f);
             PrefChanged();
+        }
+
+        /// <summary>A LAN race: follow the next car (the camera, the engine sound and the world tape stay on the same clock).</summary>
+        void UiCar()
+        {
+            if (!UiReady || PrefsBlocked() || _scene.ViewerCarCount < 2) return;
+            _scene.ViewerNextCar();
+            SetNotice("FOLLOWING " + _scene.ViewerCarName, 1.8f);
         }
 
         void UiToggleOverlay() { if (PrefsBlocked()) return; _overlayHidden = !_overlayHidden; PrefChanged(); }
@@ -271,6 +281,7 @@ public partial class RaceScene
                 v.Clock = _scene.ViewerClock; v.Duration = _scene.ViewerDuration;
                 v.Paused = _scene.ViewerPaused; v.Ended = _scene.ViewerEnded; v.Speed = _scene.ViewerSpeed;
                 v.Camera = _scene.ViewerFreeCameraActive ? "FREE" : CameraName(_scene.ViewerCamera);
+                v.Car = _scene.ViewerCarCount > 1 ? _scene.ViewerCarName : "";
             }
             v.Notice = _notice;
             FillEditView(v);

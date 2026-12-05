@@ -652,10 +652,32 @@ public partial class RaceScene
             if (_jets != null || _hinds != null) { StartJetRevenge(); kinds.Add("jet"); }
             VwLog("sit-resume-revenge", ("track", track), ("kinds", string.Join(",", kinds)), ("active", ActiveRevenges()));
             string active = ActiveRevenges();
+            if (track == "bonus") VwCheck(active.Length > 0, "Poligon 17 has an active revenge for the rally exit card test");
             if (kinds.Count > 0 && active.Length == 0) VwLog("sit-resume-revenge-skipped", ("track", track), ("why", "no avenger was ready to start"));      // (the jets are not always ready: the other tracks cover them)
             else VwCheck(true, $"{track}: the revenges started ({string.Join(",", kinds)}) are seen as under way: '{active}'");
             if (active.Length > 0)
             {
+                if (track == "bonus")
+                {
+                    _norms.Restore(2, 4, 3);
+                    _state = State.Paused;
+                    _hud.Mode = HudMode.Paused;
+                    PauseChooseId(PauseRowId.Exit);
+                    VwCheck(_hud.RallyExitOpen, "the rally's save question opens during an active revenge");
+                    foreach (var x in VrPad(JoyButton.B)) yield return x;
+                    VwCheck(!_hud.RallyExitOpen && _state == State.Paused, "B in the first frame returns to the Party Meeting");
+                    PauseChooseId(PauseRowId.Exit);
+                    foreach (var x in VrPad(JoyButton.DpadUp)) yield return x;
+                    VwCheck(_hud.RallyExitSelection == 2, "the first-frame d-pad press selects CANCEL");
+                    foreach (var x in VrPad(JoyButton.A)) yield return x;
+                    VwCheck(!_hud.RallyExitOpen && _state == State.Paused, "A chooses CANCEL");
+                    PauseChooseId(PauseRowId.Exit);
+                    if (DisplayServer.GetName() != "headless")
+                        foreach (var x in VrShot("rally-exit-active-revenge")) yield return x;
+                    foreach (var x in VrTap(Key.Escape)) yield return x;
+                    VwCheck(!_hud.RallyExitOpen && _state == State.Paused, "Esc returns to the Party Meeting");
+                    PauseChooseId(PauseRowId.Continue);
+                }
                 var withRevenge = RallyCheckpointNow();
                 VwCheck(withRevenge.Revenges == active, $"{track}: the checkpoint keeps them ('{withRevenge.Revenges}')");
                 VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, withRevenge, _rallyFuel) == Error.Ok && RallyResume.Load(FileDir, _trackId, ResumeSignature)?.Revenges == active, $"{track}: and the file");

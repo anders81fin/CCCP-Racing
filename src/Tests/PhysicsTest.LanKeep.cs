@@ -143,5 +143,23 @@ public partial class PhysicsTest
         Check(p.Recording==LanKeepPrompt.Source.None && !p.Offer("off1",1) && !p.Visible && p.Offers==0,"LAN record: a round that is not recorded never offers KEEP and shows nothing");
         p.NotRecording("stale");p.BeginRound("on2");p.NotRecording("off1");
         Check(p.Recording==LanKeepPrompt.Source.Pending && p.Offer("on2",2),"LAN record: another round's NotRecording does not touch this round");
+        // ---- the personnel file's kept LAN recordings (PARTY OFFICE > RECORDINGS lists them under the laps)
+        string keptRoot=Path.Combine(Path.GetTempPath(),"cccp-lankept-"+Guid.NewGuid().ToString("N"));
+        try {
+            string dir=Path.Combine(keptRoot,"profiles","5","lan-kept");Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir,"FEO-20261205-133852.lanreplay"),new byte[3<<20]);
+            File.WriteAllBytes(Path.Combine(dir,"FEO-20261205-133852-2.lanreplay"),new byte[10]);
+            File.WriteAllBytes(Path.Combine(dir,"ILYICH-LAN-1-39-59-20261201-090000.lanreplay"),new byte[10]);
+            File.WriteAllBytes(Path.Combine(dir,"x.lanreplay.partial"),new byte[10]);
+            File.WriteAllBytes(Path.Combine(dir,"x.lanreplay.viewer.log"),new byte[10]);
+            var rows=LanKeptList.List(dir);
+            Check(rows.Count==3 && LanKeptList.Count(dir)==3,"LAN kept: three recordings listed; a .partial and a viewer log are not recordings");
+            Check(rows[0].Name=="FEO" && rows[0].Stamp==new DateTime(2026,12,5,13,38,52) && rows[2].Name=="ILYICH LAN 1 39 59" && rows[2].Stamp==new DateTime(2026,12,1,9,0,0),
+                "LAN kept: newest first; the name and the time come from the file name (a name taken twice keeps its -2)");
+            Check(LanKeptList.Split("MY RACE").name=="MY RACE" && LanKeptList.Split("MY-RACE").stamp==null,"LAN kept: a name without a stamp stays whole");
+            Check(LanKeptList.SizeText(395355577)=="377 MB" && LanKeptList.SizeText(2L<<30)=="2.0 GB" && LanKeptList.SizeText(10)=="1 KB","LAN kept: sizes are read in KB, MB and GB");
+            Check(LanKeptList.List(Path.Combine(keptRoot,"profiles","3","lan-kept")).Count==0 && LanKeptList.Count(Path.Combine(keptRoot,"nope"))==0,"LAN kept: another file, or no folder, has none");
+            Check(LanKeptList.DirOf("a/profiles/5/")=="a/profiles/5/lan-kept/","LAN kept: the folder lies in the personnel file's own directory");
+        } finally {try {Directory.Delete(keptRoot,true);} catch { }}
     }
 }

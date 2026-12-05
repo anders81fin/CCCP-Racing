@@ -358,6 +358,8 @@ public partial class PhysicsTest : Node
         {try{LanBoardReviewTests();}catch(Exception e){GD.PrintErr(e);_failures++;}GetTree().Quit(_failures==0?0:1);return;}
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--lan-board-tests"))
         {try{LanBoardTests();}catch(Exception e){GD.PrintErr(e);_failures++;}GetTree().Quit(_failures==0?0:1);return;}
+        if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--lan-world-tests"))
+        {try{LanWorldTests();}catch(Exception e){GD.PrintErr(e);_failures++;}GetTree().Quit(_failures==0?0:1);return;}
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--lan-keep-tests"))
         {LanKeepTest();GetTree().Quit(_failures==0?0:1);return;}
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--hind-exercise-tests"))

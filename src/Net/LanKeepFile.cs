@@ -38,23 +38,31 @@ public static class LanKeepFile
         return Task.Run(()=>Run(source,keptDir,name,now,fail));
     }
 
+    /// <summary>Reads the whole recording (either kind) and throws when it is damaged or unfinished.</summary>
+    static void Verify(string path)
+    {
+        if(path.EndsWith(Replay.LanRaceFile.Extension,StringComparison.OrdinalIgnoreCase) || path.EndsWith(Replay.LanRaceFile.Extension+".partial",StringComparison.OrdinalIgnoreCase)) Replay.LanRaceFile.Read(path);
+        else using(var r=new LanReplayFile.Reader(path)) { }
+    }
+
     static Result Run(string source,string keptDir,string name,DateTime now,string fail)
     {
         string partial=null;
         bool createdPartial=false;
         try {
             if(string.IsNullOrEmpty(source) || !File.Exists(source)) return new(false,null,"THE RECORDING FILE IS GONE");
-            using(var check=new LanReplayFile.Reader(source)) { }      // never keep a damaged or unfinished journal
+            Verify(source);      // never keep a damaged or unfinished recording
             Directory.CreateDirectory(keptDir);
             string stem=FileStem(name)+"-"+now.ToString("yyyyMMdd-HHmmss");
-            string target=System.IO.Path.Combine(keptDir,stem+".lanreplay");
-            for(int n=2;File.Exists(target) || File.Exists(target+".partial");n++) target=System.IO.Path.Combine(keptDir,$"{stem}-{n}.lanreplay");
+            string ext=System.IO.Path.GetExtension(source).ToLowerInvariant()==Replay.LanRaceFile.Extension?Replay.LanRaceFile.Extension:".lanreplay";
+            string target=System.IO.Path.Combine(keptDir,stem+ext);
+            for(int n=2;File.Exists(target) || File.Exists(target+".partial");n++) target=System.IO.Path.Combine(keptDir,$"{stem}-{n}{ext}");
             partial=target+".partial";
             using(var from=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
             using(var to=new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {createdPartial=true;from.CopyTo(to);to.Flush(true);}
             if(fail!=null) throw new IOException(fail);
-            using(var verify=new LanReplayFile.Reader(partial)) { }
+            Verify(partial);
             File.Move(partial,target,false);partial=null;
             return new(true,target,null);
         } catch(Exception e) {
@@ -66,5 +74,5 @@ public static class LanKeepFile
 
     /// <summary>Kept files, newest first (for the log and tests; there is no in-game list yet).</summary>
     public static string[] List(string keptDir)=>Directory.Exists(keptDir)?
-        Directory.GetFiles(keptDir,"*.lanreplay").OrderByDescending(File.GetLastWriteTimeUtc).ToArray():Array.Empty<string>();
+        Directory.GetFiles(keptDir).Where(LanKeptList.IsRecording).OrderByDescending(File.GetLastWriteTimeUtc).ToArray():Array.Empty<string>();
 }

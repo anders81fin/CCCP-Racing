@@ -35,6 +35,7 @@ try:
   args+=['--windowed','--resolution','1280x800'] if gui and (i==1 or gui_all) else ['--headless']
   start_track=track if i==0 else os.environ.get('LAN_RUN_CLIENT_TRACK',track)
   args+=['--','--track='+start_track,'--autodrive','--no-intro','--no-record','--comments=0','--data-dir=/tmp/cccp-lan-'+name+'-data','--lan-name='+name,'--lan-vote='+os.environ.get('LAN_RUN_VOTE','3'),'--lan-laps=1','--lan-quit-after=3']
+  args+=os.environ.get('LAN_RUN_EXTRA_ARGS','').split()      # extra game user args for every process (--tape-debug for the tape's coverage report)
   args+=['--lan-test-tracks='+os.environ.get('LAN_RUN_TRACK_OPTIONS',track)]
   if os.environ.get('LAN_RUN_TRACK_SEQUENCE'):args+=['--lan-track-sequence='+os.environ['LAN_RUN_TRACK_SEQUENCE']]
   else:args+=['--lan-track-vote='+os.environ.get('LAN_RUN_VOTE_TRACK',track)]

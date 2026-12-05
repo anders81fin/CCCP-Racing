@@ -395,7 +395,7 @@ public partial class RaceScene
                     if (c is Key.Escape or Key.Backspace) { _editOpen = false; return true; }
                 }
                 if (_clip != null && !_editOpen && c is Key.Enter or Key.KpEnter) { OpenExport(); return true; }      // (ENTER EXPORT CLIP; SPACE still plays and pauses)
-                if (c == Key.Tab) { StepCameraKey(key.ShiftPressed ? -1 : 1); return true; }
+                if (c == Key.Tab && !(_scene.ViewerCarCount > 1 && _scene.ViewerEdits.Keys.Count == 0)) { StepCameraKey(key.ShiftPressed ? -1 : 1); return true; }      // (a LAN race without camera keys: Tab follows the next car, UiCar)
                 if (c == Key.Delete) { RemoveCameraKeyHere(); return true; }
                 int direct = c switch { Key.I => 0, Key.O => 1, Key.T => 3, Key.K => 4, Key.L => 6, Key.P => 7, Key.S when key.CtrlPressed => 8, _ => -1 };      // (plain S flies the free camera)
                 if (direct >= 0 && UiReady) { if (!_editable) _prompt = EditPrompt.KeepFirst; else EditDo(direct); return true; }

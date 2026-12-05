@@ -17,7 +17,6 @@ public partial class RaceScene
         if (!_norms.Enabled || _norms.Finished || _norms.Step == 0 || _norms.OnLastLap) { ReturnRallyToTrackSelect(); return; }
         _hud.RallyExitSelection = 0;
         _hud.RallyExitError = null;
-        _hud.RallyExitRevenge = ActiveRevenges().Length > 0;
         _hud.SetRallyExitOpen(true);
     }
 

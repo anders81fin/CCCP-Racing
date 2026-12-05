@@ -25,9 +25,11 @@ public partial class RaceScene
         _lanReplayRound++;
         _lanReplayReady=null;
         LanKeepBeginRound();
-        if(OS.GetCmdlineUserArgs().Contains("--lan-replay-disable")) {GD.Print("LAN replay: disabled for baseline test");_lanKeep.SourceFailed(_lanReplayRoundToken,"disabled");return;}
+        if(OS.GetCmdlineUserArgs().Contains("--lan-replay-disable")) {GD.Print("LAN replay: disabled for baseline test");_lanKeep.SourceFailed(_lanReplayRoundToken,"disabled");LanWorldNone("THE HOST DOES NOT RECORD");return;}
         // RECORD LAN RACES? NO (or never answered): no capture, journal or original-car ghost, and no KEEP (RaceScene.LanRecord.cs).
-        if(!LanRecordOn) {_lanReplayOwn=null;_lanKeep.NotRecording(_lanReplayRoundToken);GD.Print($"LAN replay: off on this machine ({LanRecordWhy}); round {_lanReplayRound} not recorded");return;}
+        if(!LanRecordOn) {_lanReplayOwn=null;_lanKeep.NotRecording(_lanReplayRoundToken);LanWorldNone("THE HOST DOES NOT RECORD LAN RACES");GD.Print($"LAN replay: off on this machine ({LanRecordWhy}); round {_lanReplayRound} not recorded");return;}
+        if(LanRaceTapeOn) {_lanReplayStopAt=-1;LanRaceTapeBegin();return;}      // the ghost-and-tape recording (RaceScene.LanRaceTape.cs); the packet journal below is the old way (--lan-journal)
+        LanWorldNone("THE HOST RECORDS THE OLD WAY");      // (the packet journal has no world tape to hand on; the host's world tape is PENDING, never "none", only on the path above)
         _lanReplayStopAt=-1;
         _lanReplayAutoCheck=OS.GetCmdlineUserArgs().Contains("--lan-replay-auto-check");
         foreach(string arg in OS.GetCmdlineUserArgs()) if(arg.StartsWith("--lan-replay-capture-at="))
@@ -51,6 +53,7 @@ public partial class RaceScene
     }
     void LanReplaySample()
     {
+        LanRaceTapeSample();
         if(_lanReplayCapture is {Recording:true} && LanPoseClock<=1800) {
             _lanReplayOwn.Record(Math.Max(0,LanPoseClock),_car,_maxImpact,0,0,_dayNight.Clock,impactMaterial:_impactMaterial,impactBroke:_impactBroke,damage:_carVis.Damage);
             if(_lanReplayOwn.RecordingEstimatedBytes>128L*1024*1024) {_lanReplayCapture.Abort("LAN replay original-car memory limit reached");LanReplayEnd();}
@@ -59,6 +62,8 @@ public partial class RaceScene
     }
     void LanReplayEnd()
     {
+        LanRaceTapeFinish();
+        LanRaceWorldClose();
         var capture=_lanReplayCapture;_lanReplayCapture=null;
         if(capture==null) return;
         capture.Dispose();
@@ -125,6 +130,7 @@ public partial class RaceScene
     void LanReplayPoll()
     {
         LanReplayViewerAlive();
+        LanRaceTapePoll();
         if(_lanReplayLease!=null) {
                 var access=_net==null?LanReplayAccess.Permission.Closed:LanReplayAccess.For(_net.Active,_net.State);
                 if(_net?.Active!=true && _lanReplayLease.Access==LanReplayAccess.Permission.Export) access=LanReplayAccess.Permission.Export;

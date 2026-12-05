@@ -64,16 +64,16 @@ public partial class PhysicsTest
             h.BallotDeadline(h.BallotEndsHost);
             deadline&=h.State==LanSession.Phase.Loading;
             var rv=h.Reveal;
-            mixed&=rv.Power==50 && !rv.Drum && !rv.Damage && rv.Fuel && rv.Track=="siberia" && rv.TrackTied.Count==1 && !rv.NoVotes
+            mixed&=rv.Power==50 && !rv.Drum && !rv.Damage && !rv.Fuel && rv.Track=="siberia" && rv.TrackTied.Count==1 && !rv.NoVotes
                 && rv.Ballots.Count==3 && rv.Grid.Count==3 && rv.Ballots.Count(b=>!LanBallot.Voted(b.pct))==2
                 && rv.RuleVotes.Count(v=>v.damage==null && v.fuel==null)==2 && rv.TrackVotes.Count(t=>t==null)==2;
             var c=new LanSession();c.OnPacket(1,h.RevealFixturePacket(true));
-            wire&=c.Reveal!=null && c.Reveal.Power==50 && !c.Reveal.Damage && c.Reveal.Fuel && c.Reveal.Track=="siberia" && !c.Reveal.NoVotes
+            wire&=c.Reveal!=null && c.Reveal.Power==50 && !c.Reveal.Damage && !c.Reveal.Fuel && c.Reveal.Track=="siberia" && !c.Reveal.NoVotes
                 && c.Reveal.Ballots.Select(b=>b.pct).SequenceEqual(rv.Ballots.Select(b=>b.pct)) && c.Reveal.RuleVotes.SequenceEqual(rv.RuleVotes) && c.Reveal.Grid.SequenceEqual(rv.Grid);
             c.Free();h.Free();
         }
         Check(deadline,"LAN abstention: the host deadline closes the ballot only when the 60 s are up");
-        Check(mixed,"LAN abstention: one submitted ballot decides fuel, damage, fuel consumption and track over two NOT VOTED; they keep their grid places");
+        Check(mixed,"LAN abstention: one submitted ballot decides fuel, damage and track (fuel consumption is always off) over two NOT VOTED; they keep their grid places");
         Check(wire,"LAN abstention: NOT VOTED rows (fuel 0, rule byte 2) survive the production reveal codec unchanged");
         // Three ballots and one NOT VOTED: ROCKET 2-1, damage YES 2-1, fuel NO 2-1, Atomgrad 2-1.
         var t=LanSession.AbstentionFixture(4,all);t.TestSeed=11;t.StartBallot();
@@ -102,13 +102,13 @@ public partial class PhysicsTest
             repeat&=a.Power==b.Power && a.Damage==b.Damage && a.Fuel==b.Fuel && a.Track==b.Track && a.Grid.SequenceEqual(b.Grid);
             honest&=a.NoVotes && a.Tied.SequenceEqual(LanBallot.AllFuels) && a.TrackTied.SequenceEqual(all) && a.Ballots.Count==3 && a.Grid.Count==3
                 && a.Ballots.All(x=>x.pct==LanBallot.Abstain) && a.RuleVotes.All(v=>v.damage==null && v.fuel==null) && LanRace.ValidFuel(a.Power);
-            if(a.Track=="ilyich") ilyichDry&=!a.Fuel; else fc.Add(a.Fuel);
+            if(a.Track=="ilyich") ilyichDry&=!a.Fuel; else fc.Add(a.Fuel); ilyichDry&=!a.Fuel;
             fuels.Add(a.Power);tracks.Add(a.Track);dmg.Add(a.Damage);
         }
         Check(honest,"LAN no votes: every ballot stays NOT VOTED, all fuels and host tracks go on the drum, nothing is counted");
-        Check(fuels.SetEquals(LanBallot.AllFuels) && tracks.SetEquals(all) && dmg.Count==2 && fc.Count==2,$"LAN no votes: every fuel ({fuels.Count}), host track ({tracks.Count}), damage and fuel-consumption value is drawn across seeds");
+        Check(fuels.SetEquals(LanBallot.AllFuels) && tracks.SetEquals(all) && dmg.Count==2 && fc.Count==1 && !fc.Contains(true),$"LAN no votes: every fuel ({fuels.Count}), host track ({tracks.Count}) and damage value is drawn across seeds; fuel consumption is never drawn");
         Check(repeat,"LAN no votes: the same seed draws the same track, fuel, rules and grid");
-        Check(ilyichDry,"LAN no votes: a drawn Ilyich still has no fuel consumption");
+        Check(ilyichDry,"LAN no votes: no track has fuel consumption");
         Check(noWire,"LAN no votes: the all-abstain count survives the production reveal codec");
         var two=new System.Collections.Generic.HashSet<string>();
         for(int seed=0;seed<60;seed++){var h=LanSession.AbstentionFixture(2,"siberia","bonus");h.TestSeed=seed;h.StartBallot();h.BallotDeadline(h.BallotEndsHost);two.Add(h.Reveal.Track);h.Free();}
@@ -130,7 +130,7 @@ public partial class PhysicsTest
         foreach(int proto in new[]{12,LanSession.Protocol})
             try{LanReplayFile.Validate(new LanReplayFile.Header("siberia","0123456789abcdef","0.853",proto,5,1,new[]{new LanReplayFile.Player(1,"HOST",0),new LanReplayFile.Player(2,"CLIENT",1)},201));}catch(InvalidDataException){header=false;}
         try{LanReplayFile.Validate(new LanReplayFile.Header("siberia","0123456789abcdef","0.853",LanSession.Protocol,5,1,new[]{new LanReplayFile.Player(1,"HOST",0)},0));header=false;}catch(InvalidDataException){}
-        Check(header && LanSession.Protocol==18,"LAN abstention: current and stored 12 replay headers pass; a NOT VOTED marker is never a replay fuel");
+        Check(header && LanSession.Protocol==19,"LAN abstention: current and stored 12 replay headers pass; a NOT VOTED marker is never a replay fuel");
         Check(footer,"LAN abstention: the ballot footer explains the deadline as NOT VOTED, claims no defaults and fits 208 and 480 cards");
     }
 }

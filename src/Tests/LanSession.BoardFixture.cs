@@ -61,7 +61,7 @@ public partial class LanSession
                     moved = true;
                 }
                 bool busy = false;
-                foreach (var p in Peers.Values.ToList()) { p.BoardFrame(); busy |= p._boardTasks.Count > 0 || p._boardServe.Any(s => s.Payload == null); }
+                foreach (var p in Peers.Values.ToList()) { p.BoardFrame(); p.WorldFrame(); busy |= p._boardTasks.Count > 0 || p._boardServe.Any(s => s.Payload == null) || p.WorldBusy; }
                 if (!moved && Wire.Count == 0 && !busy && Peers.Values.All(p => !p.BoardBusyLocal)) break;
                 if (!moved && (busy || Peers.Values.Any(p => p.BoardBusyLocal))) System.Threading.Thread.Sleep(2);      // a worker job, or a retry waiting for its time
             }

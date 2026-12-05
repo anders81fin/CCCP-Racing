@@ -12,7 +12,7 @@ public partial class Hud
 {
     public LanKeepPrompt LanKeep;
     public bool LanKeepSaving;
-    public string LanKeepWhere="RECORDINGS/LAN/KEPT", LanKeepDefault="";
+    public string LanKeepWhere="PARTY OFFICE > RECORDINGS", LanKeepDefault="";
 
     Rect2 LanKeepRect()
     {

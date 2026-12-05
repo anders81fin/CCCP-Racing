@@ -47,7 +47,7 @@ public partial class RaceScene
         ulong frame=Engine.GetProcessFrames();
         if(frame<=_lanKeepProbeFrame) return;
         _lanKeepProbeFrame=frame;
-        string kept=LanKeepFile.KeptDir(_lanReplayRoot ?? LanRecordingsRoot);
+        string kept=LanKeptFolder();
         void Assert(bool ok,string why)
         {
             if(ok) return;
@@ -150,11 +150,12 @@ public partial class RaceScene
                 _lanKeepProbeStep=7;_lanKeepProbeSince=LanSession.Now;break;
             case 7:
                 if(_lanKeep.State==LanKeepPrompt.Phase.Saving) {Assert(LanSession.Now-_lanKeepProbeSince<20,"the save never finished");return;}
-                Assert(_lanKeep.State==LanKeepPrompt.Phase.Saved && _lanKeep.Result=="PROBE","the save failed: "+_lanKeep.Result);
+                Assert(_lanKeep.State is LanKeepPrompt.Phase.Saved or LanKeepPrompt.Phase.Closed && _lanKeep.Result=="PROBE","the save failed: "+_lanKeep.State+" "+_lanKeep.Result);
                 var files=LanKeepFile.List(kept);
                 Assert(files.Length==_lanKeepProbeKept+1,$"expected one new kept file, found {files.Length-_lanKeepProbeKept}");
                 string copy=files.First(f=>Path.GetFileName(f).StartsWith("PROBE-"));
-                using(var r=new LanReplayFile.Reader(copy)) Assert(r.Entries.Count>0,"the kept copy is empty");
+                if(copy.EndsWith(CCCPRacing.Replay.LanRaceFile.Extension)) Assert(CCCPRacing.Replay.LanRaceFile.Read(copy).Ghosts.Length>0,"the kept copy is empty");
+                else using(var r=new LanReplayFile.Reader(copy)) Assert(r.Entries.Count>0,"the kept copy is empty");
                 Assert(LanKeepHash(copy)==_lanKeepProbeHash,"the kept copy differs from the recording");
                 GD.Print("LANKEEPTEST: kept "+copy);
                 _lanKeepProbeStep=10;break;

@@ -60,6 +60,8 @@ public partial class RaceScene
     IEnumerable VwRecordingsKeep()
     {
         foreach (var x in VwWaitReady()) yield return x;
+        // a driver in use (a file with no name, medal or tutorial is not one since 0.926: the archive's R would do nothing)
+        { var cfg = new ConfigFile(); cfg.Load(FileDir + "settings.cfg"); cfg.SetValue("driver", "name", "TESTER"); cfg.Save(FileDir + "settings.cfg"); }
         foreach (var x in VrUntil(() => _state == State.Racing && _lapClock > 3f, 60 * 40, "the race is running")) yield return x;
         VwCheck(_run == RunMode.Training, "Stakhanov laps");
         foreach (float t in new[] { 65.5f, 71.25f, 60.75f })
@@ -148,9 +150,18 @@ public partial class RaceScene
         string shared = VlArg("--vw-hashes");
         var prior = new Dictionary<string, string>();
         if (shared != null && File.Exists(shared)) foreach (var line in File.ReadAllLines(shared)) { var p = line.Split('\t'); if (p.Length == 2) prior[p[0]] = p[1]; }
+        // a LAN recording this personnel file kept (the real file is a journal of megabytes; the list reads its name only)
+        string lanDir = WorldTapeFile.Real(Net.LanKeptList.DirOf(FileDir)); Directory.CreateDirectory(lanDir);
+        File.WriteAllBytes(Path.Combine(lanDir, "ZZ-20261205-120000.lanreplay"), new byte[2048]);
         var filesBefore = VrFiles();
         foreach (var x in VrToOfficeRecordings()) yield return x;
         var rows = _hud.ReplayList.Rows;
+        VwCheck(rows.Length == _replayInfos.Count + 1 && rows[^1].Title == "LAN  ZZ" && rows[^1].Selectable && rows[^1].Detail.Contains("2026-12-05 12:00") && rows[^1].Detail.Contains("2 KB"),
+            $"the kept LAN recording is the last row of the personnel file's list ({rows[^1].Title} / {rows[^1].Detail})");
+        _hud.ReplayList.Selected = rows.Length - 1;
+        foreach (var x in VrTap(Key.K)) yield return x;
+        VwCheck(!_keepNameOpen && _hud.ReplayList.Notice.Contains("KEPT ALREADY"), "K on a LAN row opens no name field and says it is kept already");
+        _hud.ReplayList.Selected = 0;
         VwLog("restart-rows", ("rows", string.Join(" | ", rows.Select(r => r.Title + " / " + r.Detail + " / " + r.Flag))));
         VwCheck(rows.Count(r => r.Detail.Contains("KEPT")) >= 3 && rows.All(r => !r.Detail.Contains("THIS SESSION")), $"after a restart the kept laps are listed as KEPT and no session laps ({rows.Length} rows)");
         VwCheck(rows.Any(r => r.Detail.Contains("MY BEST 1")), "the kept names are there");

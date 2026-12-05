@@ -149,7 +149,8 @@ public partial class RaceScene
         {
             var n = new int[PlayerFiles.Count];
             for (int i = 0; i < n.Length; i++)
-                n[i] = PlayerFiles.Read(root, i + 1).Used ? Replay.LapArchive.For(WorldTapeFile.Real(PlayerFiles.Dir(root, i + 1) + "laps")).List().Count : 0;
+                n[i] = PlayerFiles.Read(root, i + 1).Used ? Replay.LapArchive.For(WorldTapeFile.Real(PlayerFiles.Dir(root, i + 1) + "laps")).List().Count
+                    + Net.LanKeptList.Count(WorldTapeFile.Real(Net.LanKeptList.DirOf(PlayerFiles.Dir(root, i + 1)))) : 0;      // (the kept LAN recordings count too)
             return n;
         });
     }

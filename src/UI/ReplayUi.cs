@@ -33,6 +33,8 @@ public sealed class ReplayOverlayView
     public float Clock, Duration;             // seconds
     public bool Paused, Ended;
     public float Speed = 1f;                   // 0.25, 0.5, 1, 2
+    /// <summary>A LAN race: the name of the car followed (Tab changes it); empty for a lap of one car.</summary>
+    public string Car = "";
     public string Camera = "GAMEPLAY";       // "GAMEPLAY", "BONNET", "TV BROADCAST", ...
     public bool FreeCamera, FreeFollow, FreeLook;
     /// <summary>The free camera's decision line, always one of: "K · USE THIS SHOT" (the view in hand is not on the timeline yet), "SHOT ADDED AT m:ss.hh" (it is) or "KEEP FIRST TO USE THIS SHOT" (a recording not yet kept cannot take camera keys). Shown under FREE CAMERA.</summary>

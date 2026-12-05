@@ -166,6 +166,8 @@ public partial class RaceScene
             "edits-save" => live.VwEditsSave(),
             "edits-reload" => live.VwEditsReload(),
             "recordings-keep" => live.VwRecordingsKeep(),
+            "lanrace" => live.VwLanRace(),
+            "lanrace-list" => live.VwLanRaceList(),
             "recordings-restart" => live.VwRecordingsRestart(),
             "stakhanov-start" => live.VwStakhanovStart(),
             "stakhanov-fuel-reload" => live.VwStakhanovFuelReload(),

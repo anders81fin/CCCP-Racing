@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CCCPRacing.Net;
 using System.Threading.Tasks;
 using CCCPRacing.Replay;
 using CCCPRacing.UI;
@@ -51,9 +52,14 @@ public partial class RaceScene
         var archive = LapArchiveBox;
         bool office = _replayOrigin == ReplayOrigin.Office;
         var session = _sessionLapArchives.ToArray();
-        _replayListTask = Task.Run(() => office ? archive.List().ToList() :
-            session.Select(x => x.Value).Distinct().SelectMany(a => a.List())
-                .Where(i => session.Any(x => x.Key == i.Id)).ToList());
+        string lanDir = office ? WorldTapeFile.Real(LanKeptList.DirOf(RecordingsFileDir)) : null;      // (the LAN recordings this personnel file kept: listed under the laps)
+        _replayListTask = Task.Run(() =>
+        {
+            _replayLanFound = office ? LanKeptList.List(lanDir) : new();
+            return office ? archive.List().ToList() :
+                session.Select(x => x.Value).Distinct().SelectMany(a => a.List())
+                    .Where(i => session.Any(x => x.Key == i.Id)).ToList();
+        });
         _replayListAge = 0;
     }
 
@@ -61,6 +67,7 @@ public partial class RaceScene
     {
         if (_replayListTask is not { IsCompleted: true } t) return;
         _replayListTask = null;
+        _replayLan = _replayOrigin == ReplayOrigin.Office ? _replayLanFound ?? new() : new();
         if (t.IsFaulted) { _replayKnownLaps = 0; _replayInfos = new(); GD.PushWarning("Replay: listing the laps failed: " + t.Exception?.GetBaseException().Message); }
         else
         {
@@ -105,6 +112,18 @@ public partial class RaceScene
 
     static string LapTimeText(float s) { int m = (int)(s / 60f); return $"{m}:{s - m * 60f:00.00}"; }
 
+    List<LanKeptList.Entry> _replayLan = new();      // the LAN recordings under the laps (the Office list only)
+    volatile List<LanKeptList.Entry> _replayLanFound;      // the listing worker's find, taken over when the lap listing completes
+
+    /// <summary>The personnel file whose recordings are listed: the one looked at from the KGB ARCHIVE, or the one in use.</summary>
+    string RecordingsFileDir => _recFileView > 0 ? PlayerFiles.Dir(_records.Dir, _recFileView) : FileDir;
+
+    ReplayRowView LanRowOf(LanKeptList.Entry e)
+    {
+        string when = e.Stamp is DateTime d ? d.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
+        return new ReplayRowView { Title = "LAN  " + (e.Name.Length > 0 ? e.Name : "RACE"), Detail = string.Join("  ", new[] { "KEPT", when, LanKeptList.SizeText(e.Bytes) }.Where(x => x.Length > 0)) };
+    }
+
     ReplayRowView RowOf(LapEntryInfo i)
     {
         var m = i.Meta;
@@ -125,7 +144,7 @@ public partial class RaceScene
     void BuildReplayRows(bool keepSelection)
     {
         var old = _hud.ReplayList;
-        var rows = _replayInfos.Select(RowOf).ToArray();
+        var rows = _replayInfos.Select(RowOf).Concat(_replayLan.Select(LanRowOf)).ToArray();      // (the laps, then the LAN recordings that were kept)
         string notice = keepSelection && old != null && !_replayLooking ? old.Notice : "";
         _replayLooking = false;
         bool err = keepSelection && old != null && old.NoticeIsError;
@@ -156,6 +175,7 @@ public partial class RaceScene
 
     void ChooseReplayRow(int row)
     {
+        if (row >= _replayInfos.Count && row < _replayInfos.Count + _replayLan.Count) { LanKeptOpen(row - _replayInfos.Count); return; }
         if (row < 0 || row >= _replayInfos.Count || _replayOpenTask != null) return;
         var info = _replayInfos[row];
         if (!info.Openable) { ReplayNotice(info.State == LapEntryState.Incompatible ? "THIS LAP IS FROM ANOTHER VERSION" : info.State == LapEntryState.Failed ? "THIS LAP IS DAMAGED" : "THIS LAP IS STILL BEING PREPARED", true); return; }
