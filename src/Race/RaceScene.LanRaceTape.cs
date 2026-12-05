@@ -39,10 +39,11 @@ public partial class RaceScene
     internal static bool LanWorldAttachBusy => _lanWorldAttach is { IsCompleted: false };
 
     /// <summary>
-    /// PROTOTYPE, off by default: CCCP_LAN_RACE_TAPE=1 records the ghost-and-tape file instead of the packet journal. Not the default until a joined player's recording
-    /// has the moving world too (only the host has the actors the tape records: a joiner's file is the cars alone, "NO WORLD TAPE: CAR ONLY").
+    /// The default recording of a LAN race (2026-12-05, owner's order): the ghost-and-tape file, played in the game's own replay viewer like a solo lap. A joiner's file gets the host's moving world
+    /// after the results (LanSession.WorldTape.cs); where that fails it stays the cars alone ("NO WORLD TAPE: CAR ONLY"). CCCP_LAN_RACE_TAPE=0 (or the --lan-journal argument) records the old packet journal instead.
     /// </summary>
-    static bool LanRaceTapeOn => OS.GetEnvironment("CCCP_LAN_RACE_TAPE") == "1";
+    static bool LanRaceTapeOn => OS.GetEnvironment("CCCP_LAN_RACE_TAPE") != "0"
+        && !OS.GetCmdlineUserArgs().Any(a => a is "--lan-journal" or "--lan-replay-auto-check" || a.StartsWith("--lan-replay-capture-at="));      // (the journal's own probes need the journal)
 
     void LanRaceTapeBegin()
     {

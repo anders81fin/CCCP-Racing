@@ -3,6 +3,10 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.932
+
+- LAN RACE: a recording of a LAN race is now a small file that opens in the replay window of the game, like a lap of your own. Tab (a pad: R3) changes the car that you follow. The tractors, buses and the rest of the moving world are recorded once, by the host, and each comrade gets them for the own recording after the results, when nobody is driving any more. A comrade that does not get them still has the cars (NO WORLD TAPE: CAR ONLY). Recordings from before open in their own LAN REPLAY window as before
+
 ## 0.931
 
 - LAN RACE: there is no fuel consumption any more. The ballot has no fuel rule, the tank is never used, and there are no depots or cans in a LAN race
