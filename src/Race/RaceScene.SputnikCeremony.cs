@@ -77,12 +77,14 @@ public partial class RaceScene
             if (_spFresh.Contains(SputnikAward.Chief) && _campaign.SputnikPaintedName.Length == 0) _campaign.PaintSputnikName(_spName);
         }
         else if (_spStage == SpStage.Paint && _hud.SpPaintDone) { foreach (var a in _spFresh) _campaign.PresentSputnik(a); _campaign.PaintSputnikName(_spName); }
+        bool chief = mark && _spFresh.Contains(SputnikAward.Chief);
         SputnikMechRemove();
         _liveryPaint = null;
         _spStage = SpStage.None;
         _hud.SpEnd();
         _overlayExitFrame = Engine.GetProcessFrames();
         if (mark) _ceremonyDue = true;      // (anything still new is shown when the title is clear again)
+        if (chief) PlayFinale();      // (RaceScene.Story.cs: the finale, then the credits)
     }
 
     // ------------------------------------------------------------------ the paint scene

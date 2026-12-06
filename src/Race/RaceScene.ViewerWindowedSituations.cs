@@ -660,6 +660,7 @@ public partial class RaceScene
                 if (track == "bonus")
                 {
                     _norms.Restore(2, 4, 3);
+                    _runMedal = NormPlan.Medal.Bronze;      // (a run can be saved only with a bronze or better earned in it)
                     _state = State.Paused;
                     _hud.Mode = HudMode.Paused;
                     PauseChooseId(PauseRowId.Exit);
@@ -693,12 +694,22 @@ public partial class RaceScene
             }
             else VwCheck(RallyResume.CleanRevenges("jet,tanks,slurry:3,bogus,slurry:0,jet") == "jet,tanks,slurry:3", "the checkpoint reads only the revenges the game knows");
         }
-        // the window's last lap: nothing is offered, the way out is straight to the track select
+        // the window's last lap with a medal: nothing is offered; the medal memo comes, then the track select
         _norms.Restore(2, 1, 8);
+        _runMedal = NormPlan.Medal.Bronze;
         AskLeaveRally();
         for (int i = 0; i < 10; i++) yield return null;
-        VwCheck(!_hud.RallyExitOpen && _state == State.Title, $"{track}: on the last lap of the window the save is not offered: out of the rally at once");
+        VwCheck(!_hud.RallyExitOpen && _gulag && _hud.GulagMedal == NormPlan.Medal.Bronze && !_hud.GulagAsk, $"{track}: on the last lap of the window the save is not offered: the medal memo comes at once, without TRY AGAIN?");
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 10; i++) yield return null;
+        VwCheck(_state == State.Title && !_gulag, $"{track}: any key goes on out of the rally");
         VwCheck(!RallyResume.Exists(FileDir, _trackId), $"{track}: and nothing was saved");
+        // no medal: the question warns (no save row), LEAVE ends the run in the gulag screen without TRY AGAIN?
+        _runMedal = NormPlan.Medal.None;
+        _norms.Restore(2, 4, 3);
+        AskLeaveRally();
+        VwCheck(_hud.RallyExitOpen && !_hud.RallyExitCanSave && _hud.RallyExitSelection == 2, $"{track}: a run without a medal cannot be saved: the question opens on CANCEL");
+        CloseRallyExit();
     }
 
     // ------------------------------------------------------------------ the lap that ends the run is in the archive

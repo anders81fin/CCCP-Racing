@@ -8,7 +8,7 @@ namespace CCCPRacing.UI;
 // stays until a key is pressed (RaceScene.FuelCeremony.cs): the fuel's name large in its colour, the rays, the engine's own numbers, and what opened it.
 public partial class Hud
 {
-    public string FuelCeremonyName, FuelCeremonyKeyLine, FuelCeremonySpec;
+    public string FuelCeremonyName, FuelCeremonyKeyLine, FuelCeremonySpec, FuelCeremonyNote;
     public float FuelCeremonyAge;
     public Color FuelCeremonyColor = Colors.White;
     public bool FuelCeremonyCanClose;
@@ -26,6 +26,7 @@ public partial class Hud
             _ => "SILVER ON ALL FOUR TRACKS ON JET FUEL",
         };
         FuelCeremonySpec = FuelGrades.CardLine((int)g);
+        FuelCeremonyNote = g switch { FuelGrade.Petrol => "THE DEPARTMENT TRUSTS YOU WITH THE REAL FUEL.", FuelGrade.Rocket => "THE AIRBASE WAS NOT CONSULTED.", _ => "THE TEST PILOTS WILL BE IN TOUCH." };
         FuelCeremonyAge = 0; FuelCeremonyCanClose = false;
         GoldRewardFanfare(false);
     }
@@ -67,6 +68,8 @@ public partial class Hud
         {
             PixelFont.DrawCentered(this, FuelCeremonySpec, cx, by + 6 + 7 * nameScale + 7, Paper);
             PixelFont.DrawCentered(this, FuelCeremonyKeyLine, cx, by + 6 + 7 * nameScale + 17, Gold);
+            float noteY = by + 6 + 7 * nameScale + 28;
+            if (noteY + 7 < panel.End.Y - 14) PixelFont.DrawCentered(this, FuelCeremonyNote, cx, noteY, Grey);      // (the Ministry's line on the fuel)
         }
         if (ready && (int)(_clock * 2) % 2 == 0) PixelFont.DrawCentered(this, AnyKey, cx, panel.End.Y - 12, Paper);
         // sparks fly up the two sides once the name has arrived

@@ -3,6 +3,15 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.935
+
+- SOCIALIST RALLY: the Ministry writes to you. A letter of four pages opens the first rally of a file, with the DIESEL INFO between the second and the third page and the KOLKHOZ tour after the last one. Every other track has a letter at its first start, followed by its tour, and PETROL, ROCKET FUEL and SPUTNIK have a page when you choose them for the first time, followed by their INFO. Any key turns a page, Esc or B skips the letter. Each letter is shown once for a file
+- SOCIALIST RALLY: GULAG only for a run that ends without a medal. A run that ends in death or out of laps with a bronze or better shows a medal memo with the Ministry note on the track instead. A run can be saved only with a bronze or better. A run without a medal that is left by the Party Meeting ends in the GULAG screen, without the question TRY AGAIN?
+- GULAG: the sentence is now "GULAG TRIP ORDERED TO FIND THE MISSING MOTIVATION". The 2nd, 3rd, 5th and 10th sentence of a file have lines of their own
+- PLAN FULFILLED: a note from the Ministry for each track
+- SPUTNIK: gold on all four tracks on SPUTNIK ends the story. The finale letter, the stamp CASE CLOSED and the credits follow the ceremony of the Chief Test Pilot, and the KGB archive marks the file. The ceremonies, the new fuel card and the new track message have lines from the Ministry
+- The bear of the traffic police sends his greetings to your file when he fines you for the first time
+
 ## 0.934
 
 - LAN RACE: JOIN GAME takes the keyboard and pad input again. In 0.933 the name, address and connecting cards did not react to any key or button

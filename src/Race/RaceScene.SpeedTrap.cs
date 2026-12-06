@@ -107,7 +107,10 @@ public partial class RaceScene
             if (was > AutographTime - 3.2f && _autographT <= AutographTime - 3.2f && _state == State.Racing)
             {
                 string name = _rallyBoard.LastName is { Length: > 0 } n ? n : Leaderboard.DefaultName;
-                _hud.Show($"SIGNED: {name}", "FOR LUDMILA, WITH SOCIALIST GREETINGS", 2.6f, Hud.Paper, Prio.Critical);
+                // The profile's first fine: the bear writes to the file as well (once, StoryScript's thread of Ludmila)
+                bool first = _campaign != null && !_campaign.StorySeen("bear_fine");
+                if (first) _campaign.MarkStorySeen("bear_fine");
+                _hud.Show($"SIGNED: {name}", first ? "FOR LUDMILA. THE BEAR GREETS YOUR FILE" : "FOR LUDMILA, WITH SOCIALIST GREETINGS", 2.6f, Hud.Paper, Prio.Critical);
             }
             if (_autographT <= 0) { _kozlik.EndAutograph(); Log($"autograph done at {_clock:F1} s"); }
         }

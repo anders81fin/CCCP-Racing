@@ -570,6 +570,7 @@ public partial class RaceScene : Node3D
         if (DroneCardInput(e)) return;                 // RaceScene.DroneTour.cs: any key starts the tour's flight
         if (CarTourRawInput(e)) return;                // RaceScene.CarTour.cs: any key starts a car's tour from its black card
         if (CheatCodeInput(e)) return;                 // RaceScene.Cheat.cs: the Konami code opens every fuel and track
+        if (StoryInput(e)) return;                     // RaceScene.Story.cs: the Ministry's letter takes every key
         if (SputnikCeremonyInput(e) || FuelCeremonyInput(e)) return;                // RaceScene.FuelCeremony.cs: a newly opened fuel's ceremony takes every key
         if (CardInput(e) || PadRawInput(e) || GulagInput(e) || PlanInput(e) || LanKeepRawInput(e) || LanRawInput(e)) return;      // LanKeep: the KEEP question after a LAN race (RaceScene.LanKeep.cs)
         if (e is InputEventKey labKey && LabKeyInput(labKey)) return;      // RaceScene.Lab.cs
@@ -1724,6 +1725,7 @@ public partial class RaceScene : Node3D
         FuelCeremonyFrame(dt);
         SputnikCeremonyFrame(dt);
         AfterCeremoniesFrame();      // (the cards a return from a run waits to open)
+        FinaleTestFrame();      // (--finale-test, RaceScene.Story.cs)
         GalleryFrame(dt);
         HandleInput();
         if (TrackLoadingScreen.Active != null)
@@ -1841,7 +1843,7 @@ public partial class RaceScene : Node3D
         // press that ended them is swallowed here (Enter/Esc would otherwise start, pause or quit).
         if (_watching || _showBoard || _showLog || _showFiles || _showLessons || _showKeys || CardShown || _gulag || _planScreen || _askName || _resignOut >= 0 || _recordingsOpen || _keepNameOpen || _lanKeep.OwnsInput || _hud.StakhanovBoardOpen) return;      // modal screens own the keys, including the paused Stakhanov board
         if (Engine.GetProcessFrames() <= _overlayExitFrame + 1) return;
-        if (FuelCeremonyActive || SputnikCeremonyActive) return;
+        if (FuelCeremonyActive || SputnikCeremonyActive || StoryActive) return;
         if(LanSession.Current?.LeavePrompt is {ConsumedFrame:>0} leave && Engine.GetProcessFrames()<=leave.ConsumedFrame+1) return;
         if (TitleHideInput()) return;      // RaceScene.TitleMusic.cs: Space hides or shows the main menu, over its rows and cards
         if (LanInput() || TitleCardInput() || SchoolInput()) return;

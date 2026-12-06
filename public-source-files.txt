@@ -1686,6 +1686,8 @@ src/Track/PoligonVegetation.cs.uid
 src/Track/SnowPloughs.ConcreteRevenge.cs
 src/Track/SnowPloughs.ConcreteRevenge.cs.uid
 src/UI/HudFuelUnlock.cs
+src/UI/HudMedalEnd.cs
+src/UI/HudStory.cs
 src/UI/HudFuelUnlock.cs.uid
 src/Net/LanKeptList.cs
 src/Net/LanKeptList.cs.uid
@@ -1694,14 +1696,17 @@ src/Net/LanSession.WorldTape.cs.uid
 src/Race/RaceScene.LanRaceTape.cs
 src/Race/RaceScene.LanRaceTape.cs.uid
 src/Race/RaceScene.LanRaceView.cs
+src/Race/RaceScene.Story.cs
 src/Race/RaceScene.LanRaceView.cs.uid
 src/Race/RaceScene.ViewerWindowedLanRace.cs
+src/Race/StoryScript.cs
 src/Race/RaceScene.ViewerWindowedLanRace.cs.uid
 src/Replay/LanRaceFile.cs
 src/Replay/LanRaceFile.cs.uid
 src/Tests/LanSession.WorldFixture.cs
 src/Tests/LanSession.WorldFixture.cs.uid
 src/Tests/PhysicsTest.LanWorld.cs
+src/Tests/PhysicsTest.Story.cs
 src/Tests/PhysicsTest.LanWorld.cs.uid
 src/Net/LanEventLog.cs
 src/Net/LanEventLog.cs.uid

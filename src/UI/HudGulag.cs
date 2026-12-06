@@ -16,6 +16,8 @@ public partial class Hud
     public bool GulagAsk, GulagYes = true;
     /// <summary>A bronze rally medal can unlock the next track for STAKHANOV LAPS.</summary>
     public string GulagAfter = "";
+    /// <summary>The Ministry's own line for this sentence (StoryScript.GulagLine); null: the usual one.</summary>
+    public string GulagVariant;
     public int GulagLaps;
     public float GulagRunTime, GulagLastLap = -1;
     /// <summary>Seconds until the new Pyatyorka while the wreck stands; 0 hides it.</summary>
@@ -70,6 +72,7 @@ public partial class Hud
     /// <summary>Game over: barbed wire, watchtowers, snow, the sentence and the stats.</summary>
     void DrawGulag()
     {
+        if (GulagMedal >= Race.NormPlan.Medal.Bronze) { DrawMedalEnd(); return; }      // HudMedalEnd.cs: a medal earned in the run: no gulag
         var s = Screen;
         float cx = s.X / 2;
         DrawRect(new Rect2(0, 0, s.X, s.Y), new Color(0.05f, 0.06f, 0.08f, 0.94f));
@@ -99,9 +102,10 @@ public partial class Hud
         int rs = PixelFont.Measure(reason, 2) < s.X - 40 ? 2 : 1;
         PixelFont.DrawCentered(this, reason, cx, y2, Paper, rs, new Color(0.3f, 0, 0));
         y2 += 7 * rs + 8;
-        string after = GulagDeath ? "DEATH DOES NOT CANCEL THE SENTENCE" : string.IsNullOrEmpty(GulagAfter) ? "10 YEARS IN KOLYMA" : GulagAfter;
+        string after = GulagDeath ? "DEATH DOES NOT CANCEL THE SENTENCE" : string.IsNullOrEmpty(GulagAfter) ? GulagVariant ?? "GULAG TRIP ORDERED TO FIND THE MISSING MOTIVATION" : GulagAfter;
         int afterScale = PixelFont.Measure(after, 2) < s.X - 24 ? 2 : 1;
-        PixelFont.DrawCentered(this, after, cx, y2, Gold, afterScale, new Color(0.3f, 0, 0));
+        if (afterScale == 1 && PixelFont.Measure(after, 1) > s.X - 16) y2 += DrawMinistryNote(after, cx, y2, Gold) - 7;      // (a long line wraps on a narrow screen, HudMedalEnd.cs)
+        else PixelFont.DrawCentered(this, after, cx, y2, Gold, afterScale, new Color(0.3f, 0, 0));
         if (GulagDeath)
         {
             y2 += 7 * afterScale + 8;

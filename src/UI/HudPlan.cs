@@ -22,6 +22,8 @@ public partial class Hud
     public float PlanLapTime = -1;
     /// <summary>PLAN FULFILLED screen: the medal line and the next track's sign.</summary>
     public string PlanMedal, PlanNext = "NEXT: KOLKHOZ NO.8";
+    /// <summary>PLAN FULFILLED screen: the Ministry's note on this track (StoryScript.MedalNote); null: none.</summary>
+    public string PlanNote;
     /// <summary>PLAN FULFILLED screen: the track's name over the title (null: none).</summary>
     public string PlanTrack;
 
@@ -123,6 +125,7 @@ public partial class Hud
         y += 7 * big + 6;
         PixelFont.DrawCentered(this, "ACCORDING TO PLAN", cx, y, Paper, 2, new Color(0.3f, 0, 0));
         y += 22;
+        if (!string.IsNullOrEmpty(PlanNote)) y += DrawMinistryNote(PlanNote, cx, y - 6, Gold) - 4;      // (the Ministry's note on the track)
 
         // The report to the ministry.
         int rows = 3 + (EndWrecks > 0 ? 1 : 0) + (PlanMedal != null ? 1 : 0) + (PlanFuel != "" ? 1 : 0);

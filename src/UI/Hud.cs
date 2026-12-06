@@ -168,6 +168,12 @@ public partial class Hud : Control
 
     void DrawHud()
     {
+        DrawHudScreens();
+        if (StoryOn) DrawStory();      // HudStory.cs: the Ministry's letter over whatever the title shows
+    }
+
+    void DrawHudScreens()
+    {
         if (LoadingTrack) { DrawLoadingTrack(); return; }
         // The launch replay gets an uninterrupted video-only lead-in after the cover closes.
         if (StartupVideoOnly) return;

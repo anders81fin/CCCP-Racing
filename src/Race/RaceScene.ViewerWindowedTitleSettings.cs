@@ -23,6 +23,7 @@ public partial class RaceScene
 
         // ---- SINGLE PLAYER > SOCIALIST RALLY with its goal line
         foreach (var t in Tracks) _campaign.MarkTourSeen(t.id);      // (a track first start plays its tour: VwRallyDirect)
+        foreach (var id in StoryScript.Ids) _campaign.MarkStorySeen(id);      // (the Ministry's letters: VwRallyDirect)
         foreach (FuelGrade g in Enum.GetValues<FuelGrade>()) _campaign.MarkFuelInfoSeen(g);      // (a fuel's first INFO goes straight on to the run, no track card: VwRallyDirect)
         SetCheatUnlock(true);      // (a fresh profile has no cards to choose from in the rally: RaceScene.ViewerWindowedRallyStart.cs VwRallyDirect; the code opens them for the card tests)
         foreach (var x in VrTap(Key.Enter)) yield return x;

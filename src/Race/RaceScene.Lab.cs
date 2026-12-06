@@ -134,7 +134,7 @@ public partial class RaceScene
                 p.Assign(value);
                 _labPreset.Add((p, value));
             }
-            if (first && _labPreset.Count > 0) _hud.ShowAlways(fuel == FuelGrade.Sputnik ? "SPUTNIK PRESET" : fuel == FuelGrade.Rocket ? "JET FUEL PRESET" : "DIESEL PRESET", fuel == FuelGrade.Sputnik ? "900 KG, 4WD 40-60, CENTRE LOCK, GROUP B TURBO" : fuel == FuelGrade.Rocket ? "1000 KG, 280 NM, 400 NM ON TURBO" : "5000 RPM, 200 NM LOW AND WIDE, 1050 KG, FOUR CLOSE GEARS", 3f, Hud.Gold);
+            if (first && _labPreset.Count > 0) _hud.ShowAlways(fuel == FuelGrade.Sputnik ? "SPUTNIK PRESET" : fuel == FuelGrade.Rocket ? "JET FUEL PRESET" : "DIESEL PRESET", fuel == FuelGrade.Sputnik ? "900 KG, 4WD 40-60, CENTRE LOCK, GROUP B TURBO" : fuel == FuelGrade.Rocket ? $"{FuelGrades.JetMass} KG, {FuelGrades.JetTorqueText()}" : "5000 RPM, 200 NM LOW AND WIDE, 1050 KG, FOUR CLOSE GEARS", 3f, Hud.Gold);
         }
         else if (!want && _labPreset.Count > 0)
         {

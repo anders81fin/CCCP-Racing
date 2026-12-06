@@ -93,6 +93,14 @@ public partial class Hud
         PixelFont.DrawCentered(this, text, cx, y, c, scale, onPaper ? new Color(0, 0, 0, 0) : null);
     }
 
+    /// <summary>The programme's own line (owner's order, 2026-12-06): wrapped to the width, centred, small; the height it took.</summary>
+    float SpNote(string text, float cx, float y, float maxW, Color c)
+    {
+        float used = 0;
+        foreach (var part in SpWrap(text, maxW)) { PixelFont.DrawCentered(this, part, cx, y + used, c); used += 9; }
+        return used;
+    }
+
     /// <summary>A satellite pin: the ball with four antennae.</summary>
     void SpPin(Vector2 c, float r, Color col)
     {
@@ -193,11 +201,12 @@ public partial class Hud
         else PixelFont.Draw(this, classText, new Vector2(tx, card.Position.Y + 63 + (cs == 1 ? 3 : 0)), SpInk, cs, new Color(0, 0, 0, 0));
         if (card.Size.X >= 250) SpPin(new Vector2(card.End.X - 22, card.Position.Y + 36), 8f, SpSilver);
         SpStamps(new Rect2(card.Position.X + 8, card.Position.Y + 86, card.Size.X - 16, card.Size.Y - 92), 3, 1.0f, true);
-        float y = card.End.Y + 14;
+        float y = card.End.Y + 4;
         if (SpAge > 2.6f)
         {
             PixelFont.DrawCentered(this, "CLEARED FOR FLIGHT.", cx, y, Gold, 1, HeadingShadow);
             PixelFont.DrawCentered(this, "ROAD USE PERMITTED.", cx, y + 10, Paper);
+            if (y + 20 + 9 < panel.End.Y - 14) SpNote("THE PROGRAMME THANKS THE TRACTOR.", cx, y + 20, panel.Size.X - 24, Grey);
         }
     }
 
@@ -233,6 +242,7 @@ public partial class Hud
             var silver = SputnikStanding.AllTracks.Select((t, i) => (t, i)).Where(p => SpMedals[p.i] == NormPlan.Medal.Silver).Select(p => SpTrackNames[p.i]).ToArray();
             if (silver.Length > 0) lines.Add(("STILL SILVER: " + string.Join(", ", silver), SpSilver));
         }
+        lines.Add((SpAward switch { SputnikAward.Third => "THE PROGRAMME HAS NOTICED YOU.", SputnikAward.Second => "THE PROGRAMME IS IMPRESSED. IT HIDES IT.", _ => "THE PROGRAMME WOULD LIKE TO KEEP YOU." }, Gold));
         foreach (var (text, col) in lines)
         {
             foreach (var part in SpWrap(text, rw)) { PixelFont.Draw(this, part, new Vector2(rx, y), col); y += 10; }
@@ -301,6 +311,7 @@ public partial class Hud
         if (SpAge > 2.4f)
         {
             PixelFont.DrawCentered(this, "ALL THREE FIRST TRACKS ON GOLD, ON SPUTNIK", cx, panel.End.Y - 36, Gold, 1, HeadingShadow);
+            SpNote("THE DUTY OFFICER SALUTES. LUDMILA WANTS A PHOTO.", cx, panel.End.Y - 26, panel.Size.X - 24, Paper);
         }
     }
 
@@ -334,6 +345,7 @@ public partial class Hud
             string name = "COMRADE " + (SpName.Length == 0 ? "PILOT" : SpName);
             SpLine(name, cx, panel.End.Y - 38, Gold, panel.Size.X - 24);
             PixelFont.DrawCentered(this, "ALL FOUR TRACKS ON GOLD, ON SPUTNIK", cx, panel.End.Y - 27, Paper);
+            SpNote("THE PROGRAMME HAS NO HIGHER RANK. IT CHECKED.", cx, top + 31, panel.Size.X - 24, Gold);
         }
     }
 

@@ -438,6 +438,10 @@ public partial class RaceScene
         _hud.Mode = HudMode.Gulag;
         _hud.GulagReason = _failReason;
         _hud.GulagAfter = BronzeStakhanovNote() ?? "";
+        _hud.GulagMedal = _norms.Enabled && !InLanRace && !InSchool && _lastPlayed == MenuItem.Race ? _runMedal : NormPlan.Medal.None;      // (a bronze or better earned in this run: the medal memo instead of the gulag, HudMedalEnd.cs; owner 2026-12-06)
+        _hud.GulagNote = StoryScript.MedalNote(_trackId, _hud.GulagMedal);
+        // The Nth sentence of this profile has its own line on the GULAG screen (a medal memo is no sentence)
+        _hud.GulagVariant = _hud.GulagMedal == NormPlan.Medal.None && _campaign != null && _norms.Enabled && !InLanRace && _lastPlayed == MenuItem.Race ? StoryScript.GulagLine(_campaign.AddSentence()) : null;
         _hud.GulagDeath = _deathEnd;      // the screen's third line: the body is taken to the gulag all the same
         _hud.GulagLaps = _timer.LapsDone;
         _hud.GulagRunTime = _runClock;

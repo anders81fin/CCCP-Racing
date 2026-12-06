@@ -47,6 +47,7 @@ public partial class RaceScene
 
     void OpenRallyStart(int highlightTrack = -1)
     {
+        if (PlayRallyIntro(() => OpenRallyStart(highlightTrack))) return;      // (the Ministry's opening letter, once a profile: RaceScene.Story.cs)
         _trackFor = MenuItem.Race;
         _rallyTrackHighlight = highlightTrack;
         _rallyFuelFirst = true; _rallyFuelPicked = false; _rallyFuelNew = false;
@@ -69,6 +70,7 @@ public partial class RaceScene
         if (_campaign == null || !OnlyDieselOpen()) return false;
         _rallyFuel = FuelGrade.Diesel;
         if (!OnlyFirstRallyTrackOpen()) return false;
+        if (PlayRallyIntro(() => TryRallyDirectStart())) return true;      // (the letter first; its end starts the rally as the Enter would have)
         OpenRallyStart();
         _cardSel = (int)FuelGrade.Diesel;
         ChooseTitleCard();
@@ -197,11 +199,10 @@ public partial class RaceScene
             {
                 // The first time this fuel is chosen on this profile its INFO plays before CHOOSE TRACK; Esc skips it and the track card follows either way.
                 _campaign.MarkFuelInfoSeen(_rallyFuel);
-                _rallyFuelNew = true;      // (a fuel chosen for the first time starts on the Kolkhoz: no CHOOSE TRACK after its INFO)
+                _rallyFuelNew = true;      // (a fuel chosen for the first time starts on the Kolkhoz: no CHOOSE TRACK after its page)
                 _card = c;
-                _ctThenChoose = true;
-                OpenCarTour();
-                if (!_carTourOpen) { _ctThenChoose = false; ChooseTitleCard(); }      // (the tour could not open: straight on)
+                // (the Ministry's page on the fuel, then its INFO, owner's order of 2026-12-06; DIESEL's page and INFO are in the opening letter.)
+                if (!PlayStory(StoryScript.FuelOf(_rallyFuel), FuelInfoThenChoose)) FuelInfoThenChoose();
                 return;
             }
             if (_rallyFuelFirst)
@@ -348,7 +349,10 @@ public partial class RaceScene
     void StartRun(MenuItem mode)
     {
         if (TrackLoadingScreen.Active != null || _replayViewer is { State: not ReplayViewerState.Closed }) return;      // (a run cannot start under an open replay viewer)
-        if (FirstTourDue(mode)) { BeginFirstTour(mode); return; }      // (a track's first start on this profile: its T TOUR first, RaceScene.TrackPreview.cs)
+        // A track's first start on this profile in the rally: the Ministry's posting letter (the old automatic T TOUR is on request, T on the track card). A saved run on the track has seen its letter.
+        if (mode == MenuItem.Race && !_labMode && !RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId) && PlayStory(StoryScript.PostingOf(_chosenRunTrack ?? _trackId), () => StartRun(mode))) return;
+        // (after the posting letter, or at once where the opening letter is the track's letter: the Kolkhoz): the track's T TOUR, once per profile
+        if (mode == MenuItem.Race && FirstTourDue(mode)) { BeginFirstTour(mode); return; }
         var screen = TrackLoadingScreen.Show(GetTree(), _padMode);
         screen.AdoptMusic(_radio);      // the title music goes on over the card
         ProcessMode = ProcessModeEnum.Disabled;

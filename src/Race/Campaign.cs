@@ -87,6 +87,24 @@ public class Campaign
         if (_path != null) _cfg.Save(_path);
     }
 
+    /// <summary>How many times this profile has been sentenced to the gulag (the GULAG screen in the rally).</summary>
+    public int Sentences => (int)_cfg.GetValue("gulag", "sentences", 0);
+    public int AddSentence()
+    {
+        int n = Sentences + 1;
+        _cfg.SetValue("gulag", "sentences", n);
+        if (_path != null) _cfg.Save(_path);
+        return n;
+    }
+
+    /// <summary>A beat of the Ministry's letters (StoryScript.cs) was shown on this profile.</summary>
+    public bool StorySeen(string id) => (bool)_cfg.GetValue("story_seen", id, false);
+    public void MarkStorySeen(string id)
+    {
+        _cfg.SetValue("story_seen", id, true);
+        if (_path != null) _cfg.Save(_path);
+    }
+
     /// <summary>The fuel's INFO (its car tour) was shown on this profile: the first time a fuel is chosen in the Socialist Rally it plays by itself before CHOOSE TRACK.</summary>
     public bool FuelInfoSeen(FuelGrade fuel) => (bool)_cfg.GetValue("fuel_info_seen", fuel.ToString(), false);
 

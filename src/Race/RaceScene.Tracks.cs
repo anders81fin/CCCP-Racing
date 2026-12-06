@@ -359,7 +359,8 @@ public partial class RaceScene
         {
             string names = string.Join(" + ", rally.Length > 0 ? rally : laps);
             string where = rally.Length > 0 ? (laps.Length > 0 ? "OPEN IN THE SOCIALIST RALLY AND THE STAKHANOV LAPS" : "OPEN IN THE SOCIALIST RALLY") : "OPEN IN THE STAKHANOV LAPS";
-            _hud.ShowAlways("NEW TRACK: " + names, $"{Campaign.Name(medal)} MEDAL - {where}", 6f, Hud.Gold);
+            // (the Department's voice: the transfer is authorized; where the track is open stays in the line, it is what the player needs to know)
+            _hud.ShowAlways("NEW TRACK: " + names, $"THE DEPARTMENT AUTHORIZES YOUR TRANSFER. {where}", 6f, Hud.Gold);
         }
         string unlock = "GLORY TO YOUR GOOD WORK!";
         _hud.CelebrateMedal(medal, unlock);

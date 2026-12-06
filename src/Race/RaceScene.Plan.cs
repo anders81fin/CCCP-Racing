@@ -327,6 +327,7 @@ public partial class RaceScene
         _hud.PlanTarget = _norms.Norm;
         _hud.PlanLapTime = _planLap;
         _hud.PlanTrack = TrackName(_trackId);
+        _hud.PlanNote = StoryScript.MedalNote(_trackId, NormPlan.Medal.Gold);
         _hud.PlanMedal = Campaign.Name(NormPlan.Medal.Gold);     // the track is named over the title
         _hud.PlanNext = _bonusOpened ? "POLIGON 17 OPEN"
             : NextTrack(_trackId) is { } nx ? $"NEXT: {TrackName(nx)} - NOW OPEN" : "NEXT: KOLKHOZ NO.8";

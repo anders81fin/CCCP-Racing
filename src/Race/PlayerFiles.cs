@@ -75,7 +75,7 @@ public static class PlayerFiles
     }
 
     /// <summary>What the files card shows of a file: in use at all, the name, each track's medal, last played.</summary>
-    public readonly record struct Summary(bool Used, string Name, Dictionary<string, NormPlan.Medal> Medals, long Played, int Cameras = 0);
+    public readonly record struct Summary(bool Used, string Name, Dictionary<string, NormPlan.Medal> Medals, long Played, int Cameras = 0, bool CaseClosed = false);
 
     public static Summary Read(string root, int n)
     {
@@ -83,8 +83,10 @@ public static class PlayerFiles
         var medals = new Dictionary<string, NormPlan.Medal>();
         bool used = false;
         var camp = new ConfigFile();
+        bool closed = false;
         if (camp.Load(dir + "campaign.cfg") == Error.Ok)
         {
+            closed = camp.HasSectionKey("story_seen", "finale") && (bool)camp.GetValue("story_seen", "finale", false);      // (the finale was shown: CASE CLOSED)
             if (camp.HasSection("medals"))
                 foreach (string track in camp.GetSectionKeys("medals"))
                     medals[track] = (NormPlan.Medal)(int)camp.GetValue("medals", track, 0);
@@ -103,7 +105,7 @@ public static class PlayerFiles
             used |= name.Length > 0 || cfg.HasSection("tutorial") || cfg.HasSection("cameras");
         }
         used |= medals.Values.Any(m => m > NormPlan.Medal.None);      // (a campaign file with nothing in it - made by loading an erased file - is not a driver: the row stays empty until a profile is founded on it)
-        return new Summary(used, name, medals, played, cameras);
+        return new Summary(used, name, medals, played, cameras, closed);
     }
 
     /// <summary>Erases file n: its own files only (never the records).</summary>

@@ -6,7 +6,7 @@ namespace CCCPRacing.UI;
 public partial class Hud
 {
     /// <summary>A file's row: in use at all, the driver, each track's medal (0 none .. 3 gold), last played, the file in use.</summary>
-    public readonly record struct FileRow(bool Used, string Name, int[] Medals, string Played, bool InUse, int Recordings = -1);
+    public readonly record struct FileRow(bool Used, string Name, int[] Medals, string Played, bool InUse, int Recordings = -1, bool CaseClosed = false);
 
     public FileRow[] Files = System.Array.Empty<FileRow>();
     public int FilesSelection;
@@ -48,7 +48,13 @@ public partial class Hud
             float mx = x0 + 16 + 13 * PixelFont.Advance;
             for (int k = 0; k < f.Medals.Length; k++)
                 DrawStar(new Vector2(mx + k * 10 + 3, y + 3), 1, f.Medals[k] switch { 3 => Gold, 2 => Silver, 1 => Bronze, _ => NoMedal });
-            if (f.Recordings > 0) PixelFont.Draw(this, "R:" + f.Recordings, new Vector2(mx + 48, y), sel ? Gold : Grey);      // (how many recordings the driver has)
+            if (f.Recordings > 0) PixelFont.Draw(this, "R:" + f.Recordings, new Vector2(mx + 48, y), sel ? Gold : Grey);
+            if (f.CaseClosed)      // the finale's stamp on the file
+            {
+                float sx = mx + 74;
+                DrawRect(new Rect2(sx - 3, y - 2, PixelFont.Measure("CASE CLOSED") + 6, 11), new Color(0.85f, 0.1f, 0.08f), false, 1);
+                PixelFont.Draw(this, "CASE CLOSED", new Vector2(sx, y), new Color(0.95f, 0.25f, 0.2f));
+            }      // (how many recordings the driver has)
             PixelFont.Draw(this, f.Played, new Vector2(r.End.X - 14 - PixelFont.Measure(f.Played), y), sel ? Gold : Grey);
             if (f.InUse) PixelFont.Draw(this, "<", new Vector2(r.End.X - 10, y), Gold);
         }

@@ -16,6 +16,7 @@ public partial class RaceScene
 {
     bool _carTourOpen, _ctWait, _ctDamageWas;
     FuelGrade _carTourFuel;
+    Action _ctAfter;      // what follows the tour instead of CHOOSE TRACK (the opening letter, RaceScene.Story.cs)
     bool _ctThenChoose;      // the tour opened by itself (a fuel chosen for the first time on this profile): its end or Esc goes on to CHOOSE TRACK
     CarTourScript _ct;
     float _ctVolumeWas, _ctT, _ctWaitT, _ctPowerWas, _ctTurboWas, _ctFov, _ctNear, _ctFar;
@@ -81,6 +82,8 @@ public partial class RaceScene
         _hud.CarSpecAlpha = 0; _hud.CarTourCaption = null; _hud.CarRedline = 0;
         _overlayExitFrame = Engine.GetProcessFrames();
         if (OS.HasEnvironment("CARTOURDBG")) GD.Print("car tour: closed");
+        var after = _ctAfter; _ctAfter = null;
+        if (after != null) { after(); return; }
         if (goOn && _card == TitleCard.RallyFuel && _state == State.Title) ChooseTitleCard();      // (the first INFO of a fuel: on to CHOOSE TRACK, as Enter on the card would)
     }
 
@@ -229,7 +232,7 @@ public partial class RaceScene
         _car.Brake = 1;
     }
 
-    /// <summary>The data card: what is told about the car, from the code and the loaded track's own norms (nothing measured by hand).</summary>
+    /// <summary>Technical data and unlock status for the selected fuel.</summary>
     string[] CarSpecRows(FuelGrade g)
     {
         var sp = FuelGrades.Spec(g);
@@ -244,8 +247,6 @@ public partial class RaceScene
             FuelGrade.Rocket => "TURBO WHISTLE + BANGS",
             _ => "FIVE-POT WARBLE + ANTI-LAG",
         };
-        var ladder = NormPlan.LadderFor(TrackSource.NormsOf(_trackId), g);
-        var medal = _campaign.BestOn(_trackId, g);
         return new[]
         {
             "ENGINE|" + engine,
@@ -255,8 +256,6 @@ public partial class RaceScene
             "WEIGHT|" + sp.Kg + " KG",
             "VOICE|" + voice,
             "FUEL USE|" + (FuelGrades.Burn[(int)g] / FuelGrades.Burn[(int)FuelGrade.Petrol]).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " X PETROL",
-            "NORMS|" + LapTimer.Format(ladder[0]) + " - " + LapTimer.Format(ladder[^1]),
-            "MEDAL|" + (medal > NormPlan.Medal.None ? Campaign.Name(medal) : "NONE YET") + " ON " + TrackName(_trackId),
             "STATUS|" + (FuelLocked(g) ? "LOCKED" : "OPEN"),
         };
     }

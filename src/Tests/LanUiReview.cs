@@ -29,6 +29,61 @@ public partial class LanUiReview : Node
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Sputnik-locked.png"));
+            // The Ministry's letters (StoryScript.cs): the opening letter's three pages and the Atomgrad posting.
+            foreach(var (id,pageNo) in new[]{("intro",0),("intro",1),("intro_posting",0),("intro_posting",1),("post_atomgrad",1),("fuel_sputnik",0),("finale",0),("finale",2)})
+            {
+                var pages=CCCPRacing.Race.StoryScript.For(id);var pg=pages[pageNo];
+                h.StoryTitle=pg.Title.Replace("{NAME}","AJK 928");h.StoryBody=pg.Body.Select(l=>l.Replace("{NAME}","AJK 928")).ToArray();h.StoryPage=pageNo;h.StoryPages=pages.Length;h.StoryOn=true;h.StoryStamp=pg.Stamp;h.StoryPageShown();
+                if(pg.Stamp!=null)await ToSignal(GetTree().CreateTimer(1.3),"timeout");
+                h.QueueRedraw();
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Story-{id}-{pageNo}.png"));
+            }
+            h.StoryOn=false;
+            h.GalleryOn=false;
+            // The medal memo instead of the gulag (HudMedalEnd.cs): bronze out of laps, silver by death.
+            foreach(var (medal,death,reason) in new[]{(CCCPRacing.Race.NormPlan.Medal.Bronze,false,"PLAN NOT FULFILLED"),(CCCPRacing.Race.NormPlan.Medal.Silver,true,"THE ENGINE HAS SEIZED")})
+            {
+                h.Mode=HudMode.Gulag;h.GulagMedal=medal;h.GulagDeath=death;h.GulagReason=reason;h.GulagAfter=medal==CCCPRacing.Race.NormPlan.Medal.Bronze?"BRONZE: ATOMGRAD-4 OPEN IN STAKHANOV LAPS":"";
+                h.GulagNote=CCCPRacing.Race.StoryScript.MedalNote("bonus",medal);h.GulagLaps=3;h.GulagRunTime=312.4f;h.GulagLastLap=71.2f;h.EndWrecks=1;h.GulagAsk=true;
+                h.QueueRedraw();
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-MedalEnd-{medal}.png"));
+            }
+            h.GulagMedal=CCCPRacing.Race.NormPlan.Medal.None;h.GulagAsk=false;
+            h.Mode=HudMode.Gulag;h.GulagMedal=CCCPRacing.Race.NormPlan.Medal.None;h.GulagDeath=false;h.GulagReason="PLAN NOT FULFILLED";h.GulagAfter="";h.GulagVariant=null;h.GulagNote=null;h.GulagAsk=true;
+            h.QueueRedraw();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Gulag.png"));
+            h.GulagAsk=false;
+            // The Sputnik ceremonies with the programme's lines, and the new fuel's ceremony (HudSputnik.cs, HudFuelCeremony.cs)
+            h.Mode=HudMode.Race;
+            foreach(var award in new[]{CCCPRacing.Race.SputnikAward.TestPilot,CCCPRacing.Race.SputnikAward.Third,CCCPRacing.Race.SputnikAward.First,CCCPRacing.Race.SputnikAward.Champion,CCCPRacing.Race.SputnikAward.Chief})
+            {
+                var gold=new[]{CCCPRacing.Race.NormPlan.Medal.Gold,CCCPRacing.Race.NormPlan.Medal.Gold,CCCPRacing.Race.NormPlan.Medal.Gold,CCCPRacing.Race.NormPlan.Medal.Gold};
+                h.SpBegin(award,new[]{award},System.Array.Empty<CCCPRacing.Race.SputnikAward>(),"AJK 928",gold,new[]{"ILYICH","ATOMGRAD-4","SIBERIA","POLIGON 17"});
+                for(int i=0;i<60;i++)h.SpTick(0.1f);
+                h.QueueRedraw();
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-SpCeremony-{award}.png"));
+                h.SpEnd();
+            }
+            h.BeginFuelCeremony(CCCPRacing.Race.FuelGrade.Rocket);
+            for(int i=0;i<60;i++)h.FuelCeremonyTick(0.1f);
+            h.QueueRedraw();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-FuelCeremony.png"));
+            h.EndFuelCeremony();
+            h.Mode=HudMode.Plan;h.PlanUsed=4;h.PlanTarget=57.5f;h.PlanLapTime=56.9f;h.PlanTrack="POLIGON 17";h.PlanMedal="GOLD";h.PlanNext="POLIGON 17 OPEN";h.PlanNote=CCCPRacing.Race.StoryScript.MedalNote("bonus",CCCPRacing.Race.NormPlan.Medal.Gold);
+            h.QueueRedraw();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-PlanNote.png"));
             h.GalleryOn=false;
             h.Lan.IsHost=true;
             h.Lan.Laps=5;h.Lan.Power=100;h.Lan.Choice=4;

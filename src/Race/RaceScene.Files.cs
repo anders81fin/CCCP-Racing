@@ -173,7 +173,7 @@ public partial class RaceScene
             var f = PlayerFiles.Read(_records.Dir, i + 1);
             var medals = Array.ConvertAll(Tracks, t => f.Medals.TryGetValue(t.id, out var m) ? (int)m : 0);
             string played = f.Played > 0 ? Time.GetDatetimeStringFromUnixTime(f.Played, true)[..10] : "";
-            rows[i] = new Hud.FileRow(f.Used, f.Name, medals, played, i + 1 == _file, _fileRecordings[i]);
+            rows[i] = new Hud.FileRow(f.Used, f.Name, medals, played, i + 1 == _file, _fileRecordings[i], f.CaseClosed);
         }
         _hud.Files = rows;
         _hud.FilesAtLaunch = _filesAtLaunch;

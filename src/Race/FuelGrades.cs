@@ -25,6 +25,12 @@ public static class FuelGrades
         return ((int)MathF.Round(nm), (int)MathF.Round(nm * (1f + TurboGainFor(g))), (int)MathF.Round(p.Mass), (int)MathF.Round(p.Redline), p.Gears.Length);
     }
 
+    public static string JetTorqueText()
+    {
+        var spec = Spec(FuelGrade.Rocket);
+        return $"{spec.Nm} NM, {spec.TurboNm} NM ON TURBO";
+    }
+
     /// <summary>The engine's cylinders: the Diesel a tractor four, the Petrol and the Jet fuel the Pyatyorka's four, the Sputnik the five of its warble.</summary>
     public static int Cylinders(FuelGrade g) => g == FuelGrade.Sputnik ? 5 : 4;
 
