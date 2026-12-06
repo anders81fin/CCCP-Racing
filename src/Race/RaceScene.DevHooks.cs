@@ -22,7 +22,6 @@ public partial class RaceScene
     partial void LanKeepProbeTick();
     partial void LanKeepProbeOff();
     partial void LanLeaveProbeTick();
-    partial void LanRecordProbeTick();
     partial void LanExportUiProbe();
     partial void LanWorldCheck();
     // LAN motion authority (RaceScene.LanMotionTest.cs, --lan-motion-probe / --lan-contact-probe)
@@ -37,5 +36,5 @@ public partial class RaceScene
     partial void TrackChainTick(float dt);      // --track-chain=a,b,c: the track changes of a play session, driven through the game's own menu functions (RaceScene.ViewerWindowedTrackChain.cs)
 
     // Set by the test flags (parsed in production code); read only by the test files.
-    bool _lanBoardProbe, _lanLeaveProbe, _lanRecordProbe, _lanMotionProbe;
+    bool _lanBoardProbe, _lanLeaveProbe, _lanMotionProbe;
 }

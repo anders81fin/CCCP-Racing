@@ -67,17 +67,24 @@ public partial class RaceScene
     /// </summary>
     bool LanBoardsReadyForAutostart => _lanBoardExpect <= 0 || _net.BoardSharersOffered(_lanBoardExpect);
 
-    /// <summary>Up/Down chooses laps or sync, Left/Right sets sync OFF/ON. B/Y keeps the consent question shortcut; R/X resyncs or cancels.</summary>
+    /// <summary>Up/Down chooses laps, record or sync, Left/Right sets the record or the sync OFF/ON. B/Y keeps the consent question shortcut; R/X resyncs or cancels.</summary>
     bool LanBoardsLobbyKey(Key key, bool first)
     {
-        bool sync = _lanSel == 1 || !_net.IsHost;
+        int row = LanLobbyRow;      // 0 laps (host), 1 RECORD LAN RACES, 2 SYNC LEADERBOARDS
+        bool sync = row == 2, record = row == 1;
         bool horizontal = key is Key.Left or Key.Right or Key.A or Key.D;
         bool vertical = key is Key.Up or Key.Down or Key.W or Key.S;
         if (_net.State != LanSession.Phase.Lobby) return key is Key.B or Key.R || horizontal || vertical;
-        if (!first) return key is Key.B or Key.R || vertical || sync && horizontal;
+        if (!first) return key is Key.B or Key.R || vertical || (sync || record) && horizontal;
         if (key is Key.Up or Key.Down or Key.W or Key.S)
         {
-            _lanSel = _net.IsHost ? 1 - Math.Clamp(_lanSel, 0, 1) : 1;
+            bool up = key is Key.Up or Key.W;
+            _lanSel = _net.IsHost ? (row + (up ? 2 : 1)) % 3 : 3 - row;      // (a comrade: only the two switches)
+            return true;
+        }
+        if (record && horizontal)
+        {
+            SetLanRecord(key is Key.Right or Key.D);
             return true;
         }
         if (sync && horizontal)
@@ -89,6 +96,9 @@ public partial class RaceScene
         if (key == Key.R) { LanBoardsAction(); return true; }
         return false;
     }
+
+    /// <summary>The lobby's selected row: 0 laps (the host only), 1 RECORD LAN RACES, 2 SYNC LEADERBOARDS (a comrade starts on SYNC, as before).</summary>
+    int LanLobbyRow => _net.IsHost ? Math.Clamp(_lanSel, 0, 2) : _lanSel == 1 ? 1 : 2;
 
     void LanBoardsSetSwitch(bool on)
     {
@@ -146,9 +156,15 @@ public partial class RaceScene
         }
         if (_lanPage == LanPage.Lobby && click && _net.State == LanSession.Phase.Lobby)
         {
-            if (_hud.LanBoardsSwitchValueAt(at) is bool on)
+            if (_hud.LanRecordSwitchValueAt(at) is bool rec)
             {
                 _lanSel = 1;
+                SetLanRecord(rec);
+                return;
+            }
+            if (_hud.LanBoardsSwitchValueAt(at) is bool on)
+            {
+                _lanSel = 2;
                 LanBoardsSetSwitch(on);
                 return;
             }
@@ -173,7 +189,8 @@ public partial class RaceScene
         var b = _hud.LanBoards;
         b.Ask = _lanBoardAskYes;
         b.On = _net.BoardShareMine; b.Busy = _net.BoardBusyLocal;
-        b.Focused = _lanSel == 1 || !_net.IsHost;
+        b.Focused = LanLobbyRow == 2;
+        b.RecordFocused = LanLobbyRow == 1; b.RecordOn = _lanRecordSaved == true;
         var (done, total, failed, bytes, of) = _net.BoardProgress;
         b.Progress = b.Busy && total > 0 ? $"RECORDINGS {Math.Min(done + 1, total)}/{total}" + (of > 0 ? $"  {bytes / 1048576.0:F1}/{of / 1048576.0:F1} MB" : "") : null;
         double now = LanSession.Now;

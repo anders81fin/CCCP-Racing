@@ -19,6 +19,8 @@ public partial class LanSession
         return n;
     }
     /// <summary>A client's Vote packet through the production receive handler.</summary>
+    internal void FixturePeerGone(long id) => OnPeerDisconnected(id);
+    internal void FixtureHeard(long id) => NoteHeard(id);
     internal void FixtureVote(long peer,int fuel,bool damage,bool fuelCons,string track,bool obstacles=true)
     {
         using var m=new MemoryStream();using(var w=new BinaryWriter(m,System.Text.Encoding.UTF8,true))

@@ -391,8 +391,6 @@ src/Race/RaceScene.LanPlayback.cs
 src/Race/RaceScene.LanPlayback.cs.uid
 src/Race/RaceScene.LanRecord.cs
 src/Race/RaceScene.LanRecord.cs.uid
-src/Race/RaceScene.LanRecordTest.cs
-src/Race/RaceScene.LanRecordTest.cs.uid
 src/Race/RaceScene.LanReplay.cs
 src/Race/RaceScene.LanReplay.cs.uid
 src/Race/RaceScene.LanReplayAccess.cs
@@ -1406,8 +1404,6 @@ src/UI/HudLanBoards.cs
 src/UI/HudLanBoards.cs.uid
 src/UI/HudLanKeep.cs
 src/UI/HudLanKeep.cs.uid
-src/UI/HudLanRecord.cs
-src/UI/HudLanRecord.cs.uid
 src/UI/HudLapsReward.cs
 src/UI/HudLapsReward.cs.uid
 src/UI/HudLens.cs
@@ -1704,3 +1700,5 @@ src/Tests/LanSession.WorldFixture.cs
 src/Tests/LanSession.WorldFixture.cs.uid
 src/Tests/PhysicsTest.LanWorld.cs
 src/Tests/PhysicsTest.LanWorld.cs.uid
+src/Net/LanEventLog.cs
+src/Net/LanEventLog.cs.uid

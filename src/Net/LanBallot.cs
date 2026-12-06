@@ -29,9 +29,9 @@ public static class LanBallot
     /// <summary>The fuels a ballot offers; when nobody voted the drum draws among all of them.</summary>
     public static IReadOnlyList<int> AllFuels => Enumerable.Range(1, LanRace.FuelCount).Select(Race.Training.PercentForKey).ToList();
     public const float Step = 0.8f;          // s between two ballots shown
-    public const float TallyHold = 1.4f;     // s the tally stays up before the drum or the result
-    public const float DrumSpin = 3f, DrumHold = 1.2f;
-    public const float AnnounceHold = 2.6f, GridHold = 2.6f;
+    public const float TallyHold = 4.2f;     // s the tally stays up before the drum or the result (x3 on the owner's order of 2026-12-06: it was too short to read)
+    public const float DrumSpin = 3f, DrumHold = 3.6f;      // (the hold x3)
+    public const float AnnounceHold = 7.8f, GridHold = 7.8f;      // (x3: the winner card and the grid card)
     public const float Countdown = 3f;
 
     /// <summary>
@@ -94,16 +94,23 @@ public static class LanBallot
     /// <summary>The option the drum shows at reel position p.</summary>
     public static int DrumIndex(int n, float p) => n <= 1 ? 0 : ((int)MathF.Floor(p) % n + n) % n;
 
+    /// <summary>One drawn decision of the count: the title, the options on the reel, the winner and the seed of its reel.</summary>
+    public sealed record DrumDraw(string Title, IReadOnlyList<string> Options, int Winner, int Seed);
+
     /// <summary>When each part of the count starts, seconds from the opening of the box.</summary>
     public readonly struct Timeline
     {
         public readonly float Tally, Drum, Announce, Grid, End;
+        /// <summary>The first drum starts at <see cref="Drum"/>; every further drum (a tied fuel, track, damage or obstacle vote) follows after this long.</summary>
+        public const float DrumSlot = DrumSpin + DrumHold;
 
-        public Timeline(int ballots, bool drum)
+        public Timeline(int ballots, bool drum) : this(ballots, drum ? 1 : 0) { }
+
+        public Timeline(int ballots, int drums)
         {
             Tally = Step * (ballots + 1);
             Drum = Tally + TallyHold;
-            Announce = Drum + (drum ? DrumSpin + DrumHold : 0f);
+            Announce = Drum + drums * DrumSlot;
             Grid = Announce + AnnounceHold;
             End = Grid + GridHold;
         }

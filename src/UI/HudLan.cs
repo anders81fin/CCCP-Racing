@@ -5,7 +5,7 @@ using Godot;
 namespace CCCPRacing.UI;
 
 /// <summary>The LAN RACE pages (menu, join, lobby, the secret ballot and its count, results) and the LAN race HUD.</summary>
-public enum LanPage { None, Menu, Name, Join, Ip, Connecting, Message, Lobby, Ballot, Reveal, Results, Loading, SessionResults, SessionDecision, SessionFinal, Record, Boards }
+public enum LanPage { None, Menu, Name, Join, Ip, Connecting, Message, Lobby, Ballot, Reveal, Results, Loading, SessionResults, SessionDecision, SessionFinal, Boards }
 
 public partial class Hud
 {
@@ -55,6 +55,8 @@ public partial class Hud
         public readonly List<(string name, Color color, int pct)> Ballots = new();
         public readonly SortedDictionary<int, int> Counts = new();
         public readonly List<int> Tied = new();
+        /// <summary>Every decision drawn by lot, in the order the drums turn (LanReveal.Draws).</summary>
+        public readonly List<Net.LanBallot.DrumDraw> Draws = new();
         public readonly List<(string name, Color color)> Grid = new();
         public int Winner, Seed, Power;
         public string Track;
@@ -114,7 +116,6 @@ public partial class Hud
         switch (v.Page)
         {
             case LanPage.Menu: DrawLanMenu(); break;
-            case LanPage.Record: DrawLanRecord(); break;
             case LanPage.Boards: DrawLanBoardsAsk(); break;
             case LanPage.Name: DrawLanField("YOUR NAME, TOVARISH?", "FOR THE COMRADES ON THE NETWORK", Race.Leaderboard.MaxName, P("ENTER OK  ESC BACK", WheelKeys)); break;
             case LanPage.Ip: DrawLanField("ENTER IP ADDRESS", "OF THE HOST'S MACHINE", 15, P("ENTER CONNECT  ESC BACK", WheelKeys)); break;
@@ -138,7 +139,7 @@ public partial class Hud
             $"JOINERS: ALLOW UDP {Net.LanDiscovery.Port} (GAME LIST)."
         };
         var r = LanPanel(250, 40 + v.Items.Count * 13 + 22 + 21 + help.Length * 9);
-        LanHeading(r, LanLabel, "COMRADE: " + v.Text + " / " + v.Track);
+        LanHeading(r, LanLabel, "COMRADE: " + v.Text);
         float cx = r.Position.X + r.Size.X / 2;
         for (int i = 0; i < v.Items.Count; i++) MenuItem(v.Items[i], v.Sel == i, cx, r.Position.Y + 42 + i * 13);
         float y = r.Position.Y + 48 + v.Items.Count * 13;
@@ -217,11 +218,12 @@ public partial class Hud
         LanPlayerRows(r, r.Position.Y + 44, false);
         float cx = r.Position.X + r.Size.X / 2, y = r.Position.Y + 40 + Math.Max(4,v.Players.Count) * 11 + 6;
         string laps = v.IsHost ? $"LAPS  < {v.Laps} >" : $"LAPS  {v.Laps}";
-        PixelFont.DrawCentered(this, laps, cx, y, v.IsHost && !LanBoards.Focused ? Gold : Paper);
+        PixelFont.DrawCentered(this, laps, cx, y, v.IsHost && !LanBoards.Focused && !LanBoards.RecordFocused ? Gold : Paper);
         string go = v.IsHost ?  (v.Players.Count >= 2 ? P("ENTER", "A") + " - TO THE BALLOT BOX" : "WAITING FOR COMRADES...") : "WAITING FOR THE HOST...";
         if (v.IsHost && v.Players.Count >= 2 || (int)(_clock * 2) % 2 == 0)
             PixelFont.DrawCentered(this, go, cx, y + 14, v.IsHost && v.Players.Count >= 2 ? Gold : Grey);
-        DrawLanLobbyBoards(r, y + 28);      // SHARE BOARDS (HudLanBoards.cs)
+        DrawLanLobbyRecord(r, y + 28);      // RECORD LAN RACES (HudLanBoards.cs)
+        DrawLanLobbyBoards(r, y + 42);      // SHARE BOARDS (HudLanBoards.cs)
         LanFooter(r, P("UP/DOWN SELECT  < > CHANGE  ", "D-PAD SELECT/CHANGE  ") + P("ESC", "B") + (v.IsHost ? " CLOSE" : " LEAVE"));
     }
 
@@ -357,10 +359,14 @@ public partial class Hud
                 }
                 if (c.NoVotes)
                     PixelFont.DrawCentered(this, compact ? "NO VOTES! THE DRUM DECIDES" : "NO VOTES CAST! THE LOTTERY DRUM DECIDES", cx, y, Red);
-                else if (c.Tied.Count > 1)
+                else if (c.Draws.Count > 0)
                     PixelFont.DrawCentered(this, "A TIE! THE LOTTERY DRUM DECIDES", cx, y, Red);
             }
-            if (c.Tied.Count > 1 && t >= tl.Drum) DrawDrum(c, t - tl.Drum, cx, y + 16);
+            if (c.Draws.Count > 0 && t >= tl.Drum)
+            {
+                int d = Math.Min(c.Draws.Count - 1, (int)((t - tl.Drum) / Net.LanBallot.Timeline.DrumSlot));
+                DrawDrum(c.Draws[d], t - tl.Drum - d * Net.LanBallot.Timeline.DrumSlot, cx, y + 24, c.Draws.Count > 1 ? $"{d + 1}/{c.Draws.Count}" : null);
+            }
         }
         else if (t < tl.Grid)
         {
@@ -420,11 +426,12 @@ public partial class Hud
     }
 
     /// <summary>The lottery drum: a reel of the tied powers spinning down onto the winner.</summary>
-    void DrawDrum(LanBallotShow c, float t, float cx, float y)
+    void DrawDrum(Net.LanBallot.DrumDraw d, float t, float cx, float y, string count)
     {
-        int n = c.Tied.Count;
-        float p = Net.LanBallot.DrumPosition(n, c.Winner, c.Seed, t);
-        const float H = 22, W = 110;
+        int n = d.Options.Count;
+        float p = Net.LanBallot.DrumPosition(n, d.Winner, d.Seed, t);
+        const float H = 22, W = 150;
+        PixelFont.DrawCentered(this, d.Title + (count != null ? "  " + count : ""), cx, y - 9, Gold);
         var box = new Rect2(Mathf.Floor(cx - W / 2), y, W, H * 2);
         DrawRect(box, new Color(0.08f, 0.02f, 0.02f, 0.95f));
         float mid = box.Position.Y + H - 7;
@@ -436,7 +443,7 @@ public partial class Hud
             if (yy < box.Position.Y + 1 || yy > box.End.Y - 15) continue;
             int idx = Net.LanBallot.DrumIndex(n, MathF.Floor(p) + k);
             bool done = t >= Net.LanBallot.DrumSpin;
-            PixelFont.DrawCentered(this, Race.Training.FuelName(c.Tied[idx]), cx, Mathf.Floor(yy), done ? Gold : Paper, 2);
+            PixelFont.DrawCentered(this, d.Options[idx], cx, Mathf.Floor(yy), done ? Gold : Paper, 2);
         }
         DrawRect(box, Gold, false, 1f);
         DrawRect(new Rect2(box.Position.X - 6, mid + 3, 4, 7), Red);

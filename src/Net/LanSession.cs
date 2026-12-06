@@ -49,7 +49,26 @@ public class LanReveal
     public bool NoVotes => Ballots.All(b => !LanBallot.Voted(b.pct));
     public int Power => Tied[Math.Clamp(WinnerIndex, 0, Tied.Count - 1)];
     public bool Drum => Tied.Count > 1;
-    public LanBallot.Timeline Timeline => new(Ballots.Count, Drum);
+    static bool RuleDrawn(IEnumerable<bool?> votes)
+    {
+        int yes = 0, no = 0;
+        foreach (var v in votes) if (v == true) yes++; else if (v == false) no++;
+        return yes == no;      // (no submitted vote at all counts too: LanBallot.Rule draws both)
+    }
+    /// <summary>Every decision of this count that was drawn by lot, in the order the drums turn: the fuel, the track, the damage rule, the moving obstacles.</summary>
+    public List<LanBallot.DrumDraw> Draws
+    {
+        get
+        {
+            var l = new List<LanBallot.DrumDraw>();
+            if (Tied.Count > 1) l.Add(new("FUEL", Tied.Select(Race.Training.FuelName).ToList(), Math.Clamp(WinnerIndex, 0, Tied.Count - 1), Seed));
+            if (TrackTied.Count > 1) l.Add(new("TRACK", TrackTied.Select(CCCPRacing.Track.TrackIds.Label).ToList(), Math.Max(0, TrackTied.IndexOf(Track)), Seed ^ 0x54524b));
+            if (RuleDrawn(RuleVotes.Select(v => v.damage))) l.Add(new("DAMAGE", new[] { "ON", "OFF" }, Damage ? 0 : 1, Seed ^ 0x44414d));
+            if (RuleDrawn(ObstacleVotes)) l.Add(new("MOVING OBSTACLES", new[] { "ON", "OFF" }, Obstacles ? 0 : 1, Seed ^ 0x4f4253));
+            return l;
+        }
+    }
+    public LanBallot.Timeline Timeline => new(Ballots.Count, Draws.Count);
 }
 
 public class LanResult
@@ -165,8 +184,11 @@ public partial class LanSession : Node
 
     void Log(string s)
     {
+        LanEventLog.Write(string.IsNullOrEmpty(MyName) ? "lan" : (IsHost ? "host " : "") + MyName, s);      // always: the file to read when a comrade was thrown out (LanEventLog.cs)
         if (Debug) GD.Print($"lan[{MyName}] {HostNow:F3} {s}");
     }
+    /// <summary>The state in a few words, for the lines that end or break a session.</summary>
+    string Where => $"{(IsHost ? "host" : "comrade")}, {State}, round {RoundNumber}, {Players.Count} in the game";
 
     // ------------------------------------------------------------ start and end
 
@@ -184,7 +206,8 @@ public partial class LanSession : Node
         Players[1] = new LanPlayer { Id = 1, Name = name, Slot = 0, PingMs = 0, Unlocks = MyUnlocks };
         RefreshOptions();
         Players[1].SessionToken=_identity; RegisterScore(1,_identity,Players[1]);
-        Log($"hosting on UDP {Port} as {name}, version {Version}");
+        _heard.Clear();
+        Log($"hosting on UDP {Port} as {name}, version {Version}/lan{Protocol}");
         Changed?.Invoke();
         return Error.Ok;
     }
@@ -199,21 +222,22 @@ public partial class LanSession : Node
         _mp.MultiplayerPeer = p;
         IsHost = InLobby = false;
         MyName = name;
-        Log($"joining {ip}:{Port} as {name}");
+        _heard.Clear();
+        Log($"joining {ip}:{Port} as {name}, version {Version}/lan{Protocol}");
         return Error.Ok;
     }
 
     /// <summary>Leave (a host leaving ends the game for everyone). No event.</summary>
     public void Leave()
     {
-        Log("leaving");
+        Log($"leaving: this machine closes the session ({Where})");
         Close();
     }
 
     void End(string why)
     {
         if (!Active) return;
-        Log($"closed: {why}");
+        Log($"closed: {why} ({Where})");
         Close();
         LastCloseReason=why;
         Closed?.Invoke(why);
@@ -246,7 +270,12 @@ public partial class LanSession : Node
     }
 
     void OnConnectionFailed() => End("NO ANSWER FROM THE HOST");
-    void OnServerDisconnected() => End(InLobby ? "THE HOST HAS LEFT THE KOLKHOZ" : "THE HOST CLOSED THE DOOR");
+    void OnServerDisconnected()
+    {
+        double silent = SilentFor(1);
+        Log($"the connection to the host ended: silent for {(silent < 0 ? "?" : silent.ToString("F1"))} s{(silent > 1.5 ? " (timeout: no packets from the host)" : " (the host closed it)")}; {Where}");
+        End(InLobby ? "THE HOST HAS LEFT THE KOLKHOZ" : "THE HOST CLOSED THE DOOR");
+    }
     public override void _ExitTree()
     {
         Close();
@@ -297,7 +326,12 @@ public partial class LanSession : Node
         if (!Players.Remove(id, out var p)) return;
         DisconnectScore(id);
         BoardPeerGone(id); WorldPeerGone(id);
-        Log($"{p.Name} left (peer {id})");
+        double silent = SilentFor(id);
+        var enet = _peer?.GetPeer((int)id);
+        string net = "";
+        try { if (enet != null) net = $", enet {enet.GetState()}, rtt {enet.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime):F0} ms, loss {enet.GetStatistic(ENetPacketPeer.PeerStatistic.PacketLoss):F0}"; } catch (Exception) { }
+        Log($"{p.Name} left (peer {id}): silent for {(silent < 0 ? "?" : silent.ToString("F1"))} s before the connection ended{(silent > 1.5 ? " (timeout: no packets, not a clean leave)" : " (clean leave or a reset)")}, ping {p.PingMs} ms{net}; {Where}");
+        _heard.Remove(id);
         Broadcast(Msg.Left, w => { w.Write(id); w.Write(p.Name); });
         PlayerLeft?.Invoke(id, p.Name);
         RefreshOptions();
@@ -336,8 +370,26 @@ public partial class LanSession : Node
 
     // ------------------------------------------------------------ per frame
 
+    // Who was heard when: a gap in the packets is the first sign of a comrade about to be dropped (ENet drops after 2 to 4 s of silence).
+    readonly Dictionary<long, double> _heard = new();
+    double _lastFrameLogged;
+    void NoteHeard(long from)
+    {
+        double now = Now;
+        if (_heard.TryGetValue(from, out double was) && now - was > 1.0 && Active)
+            Log($"gap: nothing from {(from == 1 ? "the host" : Players.TryGetValue(from, out var gp) ? gp.Name : "peer " + from)} for {now - was:F1} s ({Where})");
+        _heard[from] = now;
+    }
+    /// <summary>Seconds since the last packet of this peer, or -1.</summary>
+    double SilentFor(long id) => _heard.TryGetValue(id, out double was) ? Now - was : -1;
+
     public override void _Process(double delta)
     {
+        if (Active && delta > 0.5 && Now - _lastFrameLogged > 1)
+        {
+            _lastFrameLogged = Now;
+            Log($"stall: this machine's frame took {delta:F2} s ({Where}); its peers hear nothing meanwhile");
+        }
         BoardFrame();      // LanSession.Boards.cs (also finishes a closed session's worker jobs)
         WorldFrame();      // LanSession.WorldTape.cs
         if(!Active) return;
@@ -349,7 +401,7 @@ public partial class LanSession : Node
         float dt = (float)delta;
         double now = Now;
         foreach (var (id, since) in _pending.ToList())
-            if (now - since > HelloTimeout) { _pending.Remove(id); _peer.DisconnectPeer((int)id); }
+            if (now - since > HelloTimeout) { _pending.Remove(id); Log($"peer {id} connected but sent no hello for {HelloTimeout:F0} s: dropped"); _peer.DisconnectPeer((int)id); }
         for (int i = _kick.Count - 1; i >= 0; i--)
             if (now >= _kick[i].at) { long id=_kick[i].id; _kick.RemoveAt(i); _peer.DisconnectPeer((int)id); }
         _pingAcc += dt;
@@ -411,6 +463,7 @@ public partial class LanSession : Node
     internal void OnPacket(long from, byte[] data)
     {
         if (data.Length == 0) return;
+        NoteHeard(from);
         try
         {
             using var r = new BinaryReader(new MemoryStream(data));
@@ -421,6 +474,7 @@ public partial class LanSession : Node
         catch (Exception e) when (e is EndOfStreamException or InvalidDataException or ArgumentException)
         {
             GD.PushWarning($"lan: bad packet from {from}: {e.Message}");
+            Log($"bad packet from {from} ({data.Length} bytes, type {data[0]}): {e.GetType().Name} {e.Message}");
         }
     }
 

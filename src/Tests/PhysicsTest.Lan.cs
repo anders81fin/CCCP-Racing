@@ -142,6 +142,33 @@ public partial class PhysicsTest
         var tl = new LanBallot.Timeline(3, true);
         Check(tl.Tally > 3 * LanBallot.Step && tl.Drum > tl.Tally && tl.Announce >= tl.Drum + LanBallot.DrumSpin && tl.End > tl.Grid,
             $"count timeline: ballots, tally {tl.Tally:F1} s, drum {tl.Drum:F1} s, chosen {tl.Announce:F1} s, grid {tl.Grid:F1} s, end {tl.End:F1} s");
+        // Every decision that is drawn by lot has its own drum, one after the other (fuel, track, damage, moving obstacles).
+        var none = LanSession.AbstentionFixture(3, "ilyich", "siberia", "atomgrad", "bonus"); none.TestSeed = 123; none.StartBallot(); none.BallotDeadline(none.BallotEndsHost);
+        var nd = none.Reveal.Draws;
+        Check(nd.Select(d => d.Title).SequenceEqual(new[] { "FUEL", "TRACK", "DAMAGE", "MOVING OBSTACLES" }) && nd[0].Options.Count == LanBallot.AllFuels.Count && nd[1].Options.Count == none.Reveal.TrackTied.Count
+              && nd[1].Options[nd[1].Winner] == CCCPRacing.Track.TrackIds.Label(none.Reveal.Track) && nd[2].Winner == (none.Reveal.Damage ? 0 : 1) && nd[3].Winner == (none.Reveal.Obstacles ? 0 : 1),
+            "count drums: with no votes the fuel, track, damage and obstacles are each drawn on a drum and the reels stop on the real result");
+        Check(none.Reveal.Timeline.Announce - none.Reveal.Timeline.Drum >= 4 * LanBallot.Timeline.DrumSlot - 0.001f, "count drums: the timeline has a slot for every drum");
+        var clear = LanSession.AbstentionFixture(3, "siberia"); clear.TestSeed = 5; clear.StartBallot();
+        clear.Vote(100, true, false, "siberia", true); clear.FixtureVote(2, 100, true, false, "siberia", true); clear.FixtureVote(3, 100, true, false, "siberia", true);
+        Check(clear.Reveal != null && clear.Reveal.Draws.Count == 0 && Math.Abs(clear.Reveal.Timeline.Announce - clear.Reveal.Timeline.Drum) < 0.001f, "count drums: a clear vote on everything has no drum");
+        var tie = LanSession.AbstentionFixture(2, "siberia"); tie.TestSeed = 5; tie.StartBallot();
+        tie.Vote(100, true, false, "siberia", true); tie.FixtureVote(2, 100, false, false, "siberia", true);
+        Check(tie.Reveal != null && tie.Reveal.Draws.Select(d => d.Title).SequenceEqual(new[] { "DAMAGE" }) && tie.Reveal.Draws[0].Winner == (tie.Reveal.Damage ? 0 : 1),
+            "count drums: a one-against-one damage vote is drawn on its own drum, and the others are clear");
+        none.Free(); clear.Free(); tie.Free();
+        // The event log (LanEventLog.cs): a comrade who vanishes leaves a line with the silence before it, the state and the game it was in.
+        string logPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cccp-lan-events-test-" + Guid.NewGuid().ToString("N") + ".log");
+        LanEventLog.PathOverride = logPath;
+        try
+        {
+            var lg = LanSession.AbstentionFixture(3, "siberia"); lg.StartBallot(); lg.FixtureHeard(2); lg.FixturePeerGone(2);
+            string text = System.IO.File.Exists(logPath) ? System.IO.File.ReadAllText(logPath) : "";
+            Check(text.Contains("ballot opened") && text.Contains("left (peer 2): silent for") && text.Contains("Ballot") && text.Contains("round"),
+                "LAN event log: a comrade who leaves writes who, how long it was silent, the state and the round to the always-on log");
+            lg.Free();
+        }
+        finally { LanEventLog.PathOverride = null; try { System.IO.File.Delete(logPath); } catch { } }
     }
 
     void LanRankingTest()

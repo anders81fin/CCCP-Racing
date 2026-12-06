@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using CCCPRacing.UI;
 using CCCPRacing.Net;
 using Godot;
@@ -19,7 +20,7 @@ public partial class LanUiReview : Node
             var h=new Hud{Mode=HudMode.Lan};vp.AddChild(h);
             h.Lan.IsHost=true;
             h.Lan.Laps=5;h.Lan.Power=100;h.Lan.Choice=4;
-            h.Lan.Items.AddRange(new[]{"HOST GAME","JOIN GAME","CHANGE NAME","RECORD LAN RACES: ASK"});h.Lan.Text="COMRADE";
+            h.Lan.Items.AddRange(new[]{"HOST GAME","JOIN GAME","CHANGE NAME"});h.Lan.Text="COMRADE";
             h.Lan.Sub="HOST: COMRADE 1";h.Lan.Track="ILYICH";h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};
             h.Lan.Sel=3;h.Lan.BallotLeft=60;
             h.Lan.WinnerName="COMRADE 1";
@@ -52,23 +53,7 @@ public partial class LanUiReview : Node
                 await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Ballot-{b.name}.png"));
             }
-            // RECORD LAN RACES? (HudLanRecord.cs): the question on YES and on NO, the menu's row (keys and pad prompts), mouse rows.
-            foreach(var (tag,sel,pad,items3) in new[]{("Record-yes",0,false,""),("Record-no",1,false,""),("Record-pad",0,true,""),
-                ("Menu-record-ask",3,false,"RECORD LAN RACES: ASK"),("Menu-record-yes",3,false,"RECORD LAN RACES: YES"),("Menu-record-no-pad",3,true,"RECORD LAN RACES: NO")})
-            {
-                h.Lan.Page=items3==""?LanPage.Record:LanPage.Menu;h.Lan.Sel=sel;h.Pad=pad;if(items3!="") h.Lan.Items[3]=items3;
-                h.QueueRedraw();
-                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-                vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-{tag}.png"));
-                if(tag=="Record-yes")
-                {
-                    float top=Mathf.Floor((270-122)/2f),cx=width/2f;
-                    int y0=h.LanRecordRowAt(new Vector2(cx,top+71)),y1=h.LanRecordRowAt(new Vector2(cx,top+85)),off=h.LanRecordRowAt(new Vector2(cx,top+20));
-                    GD.Print($"lan-record {width}: mouse rows YES={y0} NO={y1} outside={off} -> {(y0==0 && y1==1 && off==-1?"PASS":"FAIL")}");
-                }
-            }
-            h.Pad=false;h.Lan.Items[3]="RECORD LAN RACES: ASK";
+            h.Pad=false;
             h.Lan.TrackOptions=new[]{"KOLKHOZ","SIBERIA"};h.Lan.TrackChoice=0;h.Lan.Sel=3;h.Lan.Damage=true;h.Lan.Voted=false;h.Lan.Choice=4;
             foreach(var page in new[]{LanPage.Menu,LanPage.Ballot,LanPage.Lobby,LanPage.Reveal,LanPage.Results,LanPage.SessionResults,LanPage.SessionDecision,LanPage.SessionFinal})
             {
@@ -134,11 +119,13 @@ public partial class LanUiReview : Node
                 }
                 if(!none) ab.Counts[50]=2;
                 ab.Tied.AddRange(none?LanBallot.AllFuels:new[]{50});
-                ab.Times=new LanBallot.Timeline(6,ab.Tied.Count>1);
+                if(ab.Tied.Count>1) ab.Draws.Add(new("FUEL",ab.Tied.Select(Race.Training.FuelName).ToList(),2,7));
+                if(none){ab.Draws.Add(new("TRACK",new[]{"KOLKHOZ","ATOMGRAD-4","SIBERIA","POLIGON 17"},3,8));ab.Draws.Add(new("DAMAGE",new[]{"ON","OFF"},1,9));ab.Draws.Add(new("MOVING OBSTACLES",new[]{"ON","OFF"},0,10));}
+                ab.Times=new LanBallot.Timeline(6,ab.Draws.Count);
                 h.Lan.Count=ab;h.Lan.Page=LanPage.Reveal;
                 string tag=none?"novotes":"mixed";
                 var times=new System.Collections.Generic.List<(string,float)>{("rows",ab.Times.Tally-.1f),("tally",ab.Times.Tally+.3f)};
-                if(ab.Tied.Count>1) times.Add(("drum",ab.Times.Drum+LanBallot.DrumSpin+.4f));
+                for(int d=0;d<ab.Draws.Count;d++) times.Add(("drum"+d,ab.Times.Drum+d*LanBallot.Timeline.DrumSlot+LanBallot.DrumSpin+.4f));
                 times.Add(("chosen",ab.Times.Announce+2));times.Add(("grid",ab.Times.Grid+3));
                 foreach(var (stage,at) in times)
                 {

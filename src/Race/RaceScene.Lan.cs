@@ -13,7 +13,7 @@ namespace CCCPRacing.Race;
 public partial class RaceScene
 {
     static readonly int[] LanLapChoices = { 3, 5, 10 };
-    static readonly string[] LanMenuItems = { "HOST GAME", "JOIN GAME", "CHANGE NAME", "" };     // [3]: RECORD LAN RACES (RaceScene.LanRecord.cs)
+    static readonly string[] LanMenuItems = { "HOST GAME", "JOIN GAME", "CHANGE NAME" };
     static bool? _lanTrackHosting;
     static (string track, string ip, string name)? _lanJoinResume;
 
@@ -109,7 +109,6 @@ public partial class RaceScene
             else if (a=="--lan-motion-probe") _lanMotionProbe=true;      // test: RaceScene.LanMotionTest.cs
             else if (a=="--lan-leave-probe") _lanLeaveProbe=true;
             else if (a.StartsWith("--lan-board-")) LanBoardsArgs(a);           // test: SHARE BOARDS (RaceScene.LanBoards.cs)
-            else if (a == "--lan-record-probe") _lanRecordProbe = true;           // test: the RECORD LAN RACES? question and menu row (RaceScene.LanRecordTest.cs)
             else if (a.StartsWith("--lan-keep-probe")) _lanKeepProbe=a.Contains('=')?a[(a.IndexOf('=')+1)..]:"keep";  // test: answer and check the KEEP question (RaceScene.LanKeepTest.cs)
             else if(a.StartsWith("--lan-test-tracks=")) _lanTestTracks=a["--lan-test-tracks=".Length..].Split(',');
             else if(a.StartsWith("--lan-track-vote=")) _lanTrackVoteFlag=a["--lan-track-vote=".Length..];
@@ -140,6 +139,7 @@ public partial class RaceScene
 
     void LanLog(string s)
     {
+        LanEventLog.Write(string.IsNullOrEmpty(_lanName) ? "lan" : _lanName, s);      // always (LanEventLog.cs)
         if (LanDbg) GD.Print($"lan[{_lanName}] {LanNow:F3} {s}");
     }
 
@@ -326,6 +326,7 @@ public partial class RaceScene
         LanBallot.Tally(rv.Ballots.Select(b => b.pct), out var counts);      // NOT VOTED ballots are skipped, never Petrol
         foreach (var (k, n) in counts) show.Counts[k] = n;
         show.Tied.AddRange(rv.Tied);
+        show.Draws.AddRange(rv.Draws);
         foreach (long id in rv.Grid)
         {
             var b = rv.Ballots.Find(x => x.id == id);
@@ -337,10 +338,10 @@ public partial class RaceScene
         var tl = rv.Timeline;
         double at = rv.StartHost - LanNow;    // host clock to "from now"
         LanShotIn(at + tl.Tally + 0.3, "tally");
-        if (rv.Drum) { LanShotIn(at + tl.Drum + 1.3, "drum_spin"); LanShotIn(at + tl.Drum + LanBallot.DrumSpin + 0.4, "drum_stop"); }
+        for (int d = 0; d < show.Draws.Count; d++) { double dt = at + tl.Drum + d * LanBallot.Timeline.DrumSlot; LanShotIn(dt + 1.3, "drum_spin" + d); LanShotIn(dt + LanBallot.DrumSpin + 0.4, "drum_stop" + d); }
         LanShotIn(at + tl.Announce + 1.6, "chosen");
         LanShotIn(at + tl.Grid + 2f, "grid");
-        LanLog($"reveal: {string.Join(", ", rv.Ballots.Select(b => LanBallot.Voted(b.pct) ? $"{b.name} {b.pct}%" : $"{b.name} NOT VOTED"))} -> {rv.Power}%{(rv.NoVotes ? " (NO VOTES: ALL DRAWN BY LOT)" : "")}{(rv.Drum ? $" by the drum among [{string.Join(",", rv.Tied)}]" : "")}; grid {string.Join(" ", show.Grid.Select(g => g.name))}");
+        LanLog($"reveal: {string.Join(", ", rv.Ballots.Select(b => LanBallot.Voted(b.pct) ? $"{b.name} {b.pct}%" : $"{b.name} NOT VOTED"))} -> {rv.Power}%{(rv.NoVotes ? " (NO VOTES: ALL DRAWN BY LOT)" : "")}{(rv.Drum ? $" by the drum among [{string.Join(",", rv.Tied)}]" : "")}; drums: {string.Join(", ", show.Draws.Select(x => x.Title + "=" + x.Options[x.Winner]))}; grid {string.Join(" ", show.Grid.Select(g => g.name))}");
     }
 
     void OnLanWinner(long id, float time)
@@ -421,7 +422,6 @@ public partial class RaceScene
             return false;
         }
         if (_lanPage == LanPage.None) return false;
-        if (_lanPage == LanPage.Record && LanRecordMouse(e)) return true;
         if (_lanPage is LanPage.Lobby or LanPage.Boards && LanBoardsMouse(e)) return true;      // RaceScene.LanBoards.cs
         if (e is not InputEventKey { Pressed: true } k || k.AltPressed) return true;
         bool first = !k.Echo;
@@ -437,51 +437,13 @@ public partial class RaceScene
             case LanPage.Menu:
                 if (esc) { _lanWasIn = false; SetLanPage(LanPage.None); }
                 else if (up || down) _lanSel = (_lanSel + (up ? -1 : 1) + LanMenuItems.Length) % LanMenuItems.Length;
-                else if (_lanSel == LanRecordMenuRow && (left || right)) SetLanRecord(left);      // YES is on the left
                 else if (enter)
                 {
                     int sel = _lanSel;
-                    if (sel == 0) { if (!LanRecordAskFirst(LanRecordNext.Host)) LanHost(); }
-                    else if (sel == 1) { if (!LanRecordAskFirst(LanRecordNext.Join)) LanChooseTrack(false); }
-                    else if (sel == LanRecordMenuRow) OpenLanRecord(LanRecordNext.Menu);
+                    if (sel == 0) LanHost();
+                    else if (sel == 1) LanChooseTrack(false);
                     else { _lanText = _lanName; SetLanPage(LanPage.Name); }
                 }
-                break;
-            case LanPage.Record:
-                LanRecordKey(up || left, down || right, enter, esc);
-                break;
-            case LanPage.Name:
-                if (enter)
-                {
-                    _lanName = Leaderboard.CleanName(_lanText);
-                    if (_lanName == "") _lanName = Leaderboard.DefaultName;
-                    SetLanPage(LanPage.Menu);
-                }
-                else if (esc) SetLanPage(_lanName == "" ? LanPage.None : LanPage.Menu);
-                else Type(k, Leaderboard.MaxName, c => Leaderboard.IsNameChar(c) && !(c == ' ' && (_lanText.Length == 0 || _lanText[^1] == ' ')));
-                break;
-            case LanPage.Join:
-            {
-                int n = _find.Games.Count + 1;
-                if (esc) SetLanPage(LanPage.Menu);
-                else if (up || down) _lanSel = (_lanSel + (up ? -1 : 1) + n) % n;
-                else if (enter)
-                {
-                    if (_lanSel < _find.Games.Count) LanConnect(_find.Games[_lanSel].Ip);
-                    else { _lanText = _lanIp; SetLanPage(LanPage.Ip); }
-                }
-                break;
-            }
-            case LanPage.Ip:
-                if (enter && _lanText.Length > 0) LanConnect(_lanText.ToLowerInvariant());
-                else if (esc) SetLanPage(LanPage.Join);
-                else Type(k, 15, c => c is >= '0' and <= '9' or '.' or '-' or ':' or >= 'A' and <= 'Z');
-                break;
-            case LanPage.Connecting:
-                if (esc) { _net.Leave(); _lanConnectAt = -1; SetLanPage(LanPage.Join); }
-                break;
-            case LanPage.Message:
-                if (first) SetLanPage(_lanBack);
                 break;
             case LanPage.Boards:
                 LanBoardsAskKey(up || left, down || right, enter, esc);
@@ -739,7 +701,6 @@ public partial class RaceScene
     void LanFrame(float dt)
     {
         LanLeaveProbeTick();
-        LanRecordProbeTick();      // --lan-record-probe (RaceScene.LanRecordTest.cs)
         LanBoardsFrame();          // SHARE BOARDS (RaceScene.LanBoards.cs)
         if(_lanReadyAt>0 && LanSession.Now>=_lanReadyAt) {_lanReadyAt=-1;ReportLanWorldReady();}
         if(InLanRace && !_net.IsHost) {_lanWorld?.Frame(dt);LanSootTick(dt);}
@@ -886,10 +847,6 @@ public partial class RaceScene
                 v.Text = _lanName;
                 v.Items.Clear();
                 v.Items.AddRange(LanMenuItems);
-                v.Items[LanRecordMenuRow] = LanRecordRowLabel;
-                break;
-            case LanPage.Record:
-                v.Sel = _lanRecordSel ? 0 : 1;
                 break;
             case LanPage.Name or LanPage.Ip:
                 v.Text = _lanText;

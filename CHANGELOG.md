@@ -3,6 +3,13 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.933
+
+- LAN RACE: RECORD LAN RACES is now a switch on THE LOBBY card, above SYNC LEADERBOARDS. The row in the LAN menu and the question before the first game are gone. A machine that has never switched it on does not record
+- LAN RACE: the secret ballot stays on the screen three times as long, so the cards can be read. Every decision that is drawn by lot has its own lottery drum: the fuel, the track, the damage rule and the moving obstacles. A decision with a clear majority needs no drum
+- LAN RACE: the name card no longer shows the name of a track in its top line
+- LAN RACE: a log of the game session is always written to the file lan-events.log in the logs folder of the game. It tells who joined and left, how long a comrade had been silent before the connection ended, and why a game closed
+
 ## 0.932
 
 - LAN RACE: a recording of a LAN race is now a small file that opens in the replay window of the game, like a lap of your own. Tab (a pad: R3) changes the car that you follow. The tractors, buses and the rest of the moving world are recorded once, by the host, and each comrade gets them for the own recording after the results, when nobody is driving any more. A comrade that does not get them still has the cars (NO WORLD TAPE: CAR ONLY). Recordings from before open in their own LAN REPLAY window as before

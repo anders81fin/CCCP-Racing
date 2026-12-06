@@ -8,13 +8,13 @@ public partial class Hud
 {
     public class LanBoardView
     {
-        public bool On, Busy, Ask, NoteBad, Waiting, Focused;
+        public bool On, Busy, Ask, NoteBad, Waiting, Focused, RecordOn, RecordFocused;
         public string Progress, Note;
     }
     public readonly LanBoardView LanBoards = new();
 
     /// <summary>Height the board lines add to the lobby card.</summary>
-    public const float LanBoardsLobbyHeight = 26;
+    public const float LanBoardsLobbyHeight = 40;      // (the RECORD LAN RACES line, 14, and the SYNC line with its second line, 26)
 
     Rect2 LanBoardsAskRect()
     {
@@ -52,6 +52,10 @@ public partial class Hud
     /// <summary>Where the lobby's share line was last drawn (tests click it), -1 before.</summary>
     public float LanBoardsShareLineY => _lanBoardsLineY;
     public Rect2 LanBoardsSwitchRect { get; private set; }
+    public Rect2 LanRecordSwitchRect { get; private set; }
+
+    public bool? LanRecordSwitchValueAt(Vector2 p) => Lan.Page == LanPage.Lobby && LanRecordSwitchRect.HasPoint(p)
+        ? p.X >= LanRecordSwitchRect.GetCenter().X : null;
 
     public bool? LanBoardsSwitchValueAt(Vector2 p) => Lan.Page == LanPage.Lobby && LanBoardsSwitchRect.HasPoint(p)
         ? p.X >= LanBoardsSwitchRect.GetCenter().X : null;
@@ -66,6 +70,17 @@ public partial class Hud
             return LanBoards.On && p.X >= _lanBoardsActionX && p.X <= _lanBoardsActionEnd ? 1 : 0;
         if (p.Y >= _lanBoardsLineY + 9 && p.Y < _lanBoardsLineY + 20) return 1;
         return -1;
+    }
+
+    /// <summary>RECORD LAN RACES: the label and an OFF/ON switch, centred as the sync line below it.</summary>
+    void DrawLanLobbyRecord(Rect2 r, float y)
+    {
+        var b = LanBoards;
+        const string label = "RECORD LAN RACES";
+        const float gap = 8;
+        float labelW = PixelFont.Measure(label), left = Mathf.Floor(r.GetCenter().X - (labelW + gap + OnOffSwitchWidth) / 2);
+        PixelFont.Draw(this, label, new Vector2(left, y), b.RecordFocused ? Gold : Paper);
+        LanRecordSwitchRect = DrawOnOffSwitch(new Vector2(left + labelW + gap, y - 1), b.RecordOn, b.RecordFocused);
     }
 
     /// <summary>A segmented OFF/ON sync switch, the resync/cancel action and progress.</summary>
