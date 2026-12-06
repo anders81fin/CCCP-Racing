@@ -71,14 +71,21 @@ public partial class Hud
         else
         {
             PixelFont.DrawCentered(this, GalleryNames[page], cx, panel.Position.Y + 12, Grey, PixelFont.Measure(GalleryNames[page], 2) < panel.Size.X - 24 ? 2 : 1, HeadingShadow);
-            var card = new Rect2(panel.Position.X + 40, panel.Position.Y + 44, panel.Size.X - 80, panel.Size.Y * 0.5f);
+            // (2026-12-06, a Steam Deck photo: the small text under the lock was nearly unreadable) the lock window is shorter, the text under it is double size and bright
+            var card = new Rect2(panel.Position.X + 40, panel.Position.Y + 40, panel.Size.X - 80, panel.Size.Y * 0.3f);
             DrawRect(card, new Color(0.08f, 0.07f, 0.06f)); DrawRect(card, new Color(Grey, 0.7f), false, 1);
             var c = card.GetCenter();
-            DrawRect(new Rect2(c.X - 7, c.Y - 4, 14, 11), Grey); DrawArc(c + new Vector2(0, -4), 6, MathF.PI, MathF.Tau, 12, Grey, 2);      // a padlock
-            PixelFont.DrawCentered(this, "NOT EARNED YET", cx, c.Y + 16, Paper);
+            DrawRect(new Rect2(c.X - 7, c.Y - 12, 14, 11), Grey); DrawArc(c + new Vector2(0, -12), 6, MathF.PI, MathF.Tau, 12, Grey, 2);      // a padlock
+            PixelFont.DrawCentered(this, "NOT EARNED YET", cx, c.Y + 6, Paper, 2);
             float y = card.End.Y + 10;
-            foreach (var part in SpWrap(GalleryHow[page], panel.Size.X - 48)) { PixelFont.DrawCentered(this, part, cx, y, Gold); y += 10; }
-            if (GalleryTrackLine.Length > 0) PixelFont.DrawCentered(this, GalleryTrackLine, cx, y + 4, Grey);
+            const int hs = 2;
+            float room = panel.Size.X - 32;
+            foreach (var part in SpWrap(GalleryHow[page], room, hs)) { PixelFont.DrawCentered(this, part, cx, y, Gold, hs, HeadingShadow); y += 16; }
+            if (GalleryTrackLine.Length > 0)
+            {
+                y += 4;
+                foreach (var part in SpWrap(GalleryTrackLine, room, hs)) { PixelFont.DrawCentered(this, part, cx, y, Paper, hs, HeadingShadow); y += 16; }
+            }
         }
         PixelFont.DrawCentered(this, $"{page + 1}/{GalleryPages}   " + foot, cx, panel.End.Y - 12, Grey);
     }

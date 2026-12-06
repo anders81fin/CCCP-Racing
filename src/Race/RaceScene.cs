@@ -885,13 +885,18 @@ public partial class RaceScene : Node3D
         _scRescued = true;       // the driving school's R lesson
         if (InLanRace)
         {
+            // (the host counts and refuses for real; this machine counts the same asks, with the host's three-second pause, to say how many are left)
+            bool pause = LanRaceClock - _lanRescueAsked < 3;
+            if (!pause && !TakeRescue()) return;
+            if (!pause) _lanRescueAsked = LanRaceClock;
             _net.RequestRescue();         // host retains the validated checkpoint progress
-            _hud.Show("BACK ON THE ROAD", "THE CLOCK KEEPS RUNNING", 2.5f, Hud.Red, plain: "BACK ON THE ROAD");
+            _hud.Show("BACK ON THE ROAD", RescuesLeftText() + " - THE CLOCK KEEPS RUNNING", 2.5f, Hud.Red, plain: "BACK ON THE ROAD");
             return;
         }
+        if (!TakeRescue()) return;
         Rescue(0);
         _timer.Void();
-        _hud.Show("LAP VOID", "BACK ON THE ROAD", 2.5f, Hud.Red, Prio.Critical);
+        _hud.Show("LAP VOID", "BACK ON THE ROAD" + (RescuesLeftText() is { } left ? " - " + left : ""), 2.5f, Hud.Red, Prio.Critical);
     }
 
     float _wrongWay;      // seconds the car has been driving the course backwards (>0) or forwards again (<0)
@@ -1794,6 +1799,8 @@ public partial class RaceScene : Node3D
             var tp = _tractor.Position2D;
             _cam.Follow(new Vector3(tp.X, _track.MeshHeight(tp.X, tp.Y), tp.Y), Vector3.Zero, dt * 20f);
         }
+        else if (LanSpectated() is { } spectated)
+            _cam.FollowDrive(spectated.Puppet.Pos, spectated.Puppet.Vel, dt);      // the wrecked driver watches the others (RaceScene.RescueLimit.cs)
         else if (!SchoolCamera(dt) && !FateCamera(dt) && !PlanCamera(dt) && !ReplayCamera(dt) && !GameplayCamera(dt))
         {
             // The Party Meeting (pause) holds the view still: the frozen car keeps its last velocity, which the look-ahead would go on following, so the picture behind the menu drifted and jerked.
@@ -1887,7 +1894,7 @@ public partial class RaceScene : Node3D
         if (Input.IsActionJustPressed("norms_board")) PauseShortcut(PauseRowList(_norms.Enabled, 0, StakhanovBoardAvailable).Contains(PauseRowId.Leaderboards) ? PauseRowId.Leaderboards : PauseRowId.Norms);
         if (Input.IsActionJustPressed("debug")) _hud.ShowDebug = !_hud.ShowDebug;
         if (_state is State.Countdown or State.Racing or State.Paused && Input.IsActionJustPressed("minimap") && !InSchool) ToggleMinimap();
-        if (_state is State.Countdown or State.Racing or State.Paused && Input.IsActionJustPressed("comments"))
+        if (_state is State.Countdown or State.Racing or State.Paused && _hud.LanSpectate == null && Input.IsActionJustPressed("comments"))      // (Tab changes the watched car while out of a LAN race)
             _hud.SetComments(!_hud.Comments, confirm: true);
 
         // Car radio: in the car only (the title screen has its own music), not while typing a name.

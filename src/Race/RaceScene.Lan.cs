@@ -108,6 +108,7 @@ public partial class RaceScene
             else if (a=="--lan-contact-probe") _lanContactProbe=true;
             else if (a=="--lan-motion-probe") _lanMotionProbe=true;      // test: RaceScene.LanMotionTest.cs
             else if (a=="--lan-leave-probe") _lanLeaveProbe=true;
+            else if (a=="--lan-menu-probe") _lanMenuProbe=true;      // test: the LAN menu, JOIN GAME and the IP page through the keys and the pad (RaceScene.LanMenuTest.cs)
             else if (a.StartsWith("--lan-board-")) LanBoardsArgs(a);           // test: SHARE BOARDS (RaceScene.LanBoards.cs)
             else if (a.StartsWith("--lan-keep-probe")) _lanKeepProbe=a.Contains('=')?a[(a.IndexOf('=')+1)..]:"keep";  // test: answer and check the KEEP question (RaceScene.LanKeepTest.cs)
             else if(a.StartsWith("--lan-test-tracks=")) _lanTestTracks=a["--lan-test-tracks=".Length..].Split(',');
@@ -445,6 +446,39 @@ public partial class RaceScene
                     else { _lanText = _lanName; SetLanPage(LanPage.Name); }
                 }
                 break;
+            case LanPage.Name:
+                if (enter)
+                {
+                    _lanName = Leaderboard.CleanName(_lanText);
+                    if (_lanName == "") _lanName = Leaderboard.DefaultName;
+                    SetLanPage(LanPage.Menu);
+                }
+                else if (esc) SetLanPage(_lanName == "" ? LanPage.None : LanPage.Menu);
+                else Type(k, Leaderboard.MaxName, c => Leaderboard.IsNameChar(c) && !(c == ' ' && (_lanText.Length == 0 || _lanText[^1] == ' ')));
+                break;
+            case LanPage.Join:
+            {
+                int n = _find.Games.Count + 1;
+                if (esc) SetLanPage(LanPage.Menu);
+                else if (up || down) _lanSel = (_lanSel + (up ? -1 : 1) + n) % n;
+                else if (enter)
+                {
+                    if (_lanSel < _find.Games.Count) LanConnect(_find.Games[_lanSel].Ip);
+                    else { _lanText = _lanIp; SetLanPage(LanPage.Ip); }
+                }
+                break;
+            }
+            case LanPage.Ip:
+                if (enter && _lanText.Length > 0) LanConnect(_lanText.ToLowerInvariant());
+                else if (esc) SetLanPage(LanPage.Join);
+                else Type(k, 15, c => c is >= '0' and <= '9' or '.' or '-' or ':' or >= 'A' and <= 'Z');
+                break;
+            case LanPage.Connecting:
+                if (esc) { _net.Leave(); _lanConnectAt = -1; SetLanPage(LanPage.Join); }
+                break;
+            case LanPage.Message:
+                if (first) SetLanPage(_lanBack);
+                break;
             case LanPage.Boards:
                 LanBoardsAskKey(up || left, down || right, enter, esc);
                 break;
@@ -701,6 +735,7 @@ public partial class RaceScene
     void LanFrame(float dt)
     {
         LanLeaveProbeTick();
+        LanMenuProbeTick();
         LanBoardsFrame();          // SHARE BOARDS (RaceScene.LanBoards.cs)
         if(_lanReadyAt>0 && LanSession.Now>=_lanReadyAt) {_lanReadyAt=-1;ReportLanWorldReady();}
         if(InLanRace && !_net.IsHost) {_lanWorld?.Frame(dt);LanSootTick(dt);}

@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.933**: [v0.933](https://github.com/anders81fin/CCCP-Racing/tree/v0.933).
+Source for version **0.934**: [v0.934](https://github.com/anders81fin/CCCP-Racing/tree/v0.934).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track
@@ -55,7 +55,7 @@ Game controllers (Xbox layout, any SDL pad; Steam Controller / Steam Deck throug
 LT brake (and reverse), left stick or D-pad steer, A handbrake, LB clutch, Y horn, B rescue, X comments, Start pause,
 Back radio, D-pad up/down power (Stakhanov). Rumble on/off: LB in the pause menu.
 
-Controls: arrows/WASD drive, Space handbrake, Shift clutch, Ctrl horn, R rescue (voids the lap), Esc pause, Enter start,
+Controls: arrows/WASD drive, Space handbrake, Shift clutch, Ctrl horn, R rescue (voids the lap; three a run in the Socialist Rally and in LAN races), Esc pause, Enter start,
 Alt+Enter / F11 fullscreen toggle, F9 engineer's view (wheel loads, roll, resolution), F2 watch the lap you just drove (a pad: Start, Down, A for WATCH LAST LAP). In the Party Meeting (Esc): F1 watch the current lap, F2 the last lap, F3 browse laps, F4 norms and medals (the Stakhanov laps: the leaderboards).
 Horn: hold Ctrl. It wakes the mechanic asleep on the first bus stop's bench (within ~60 m). Park by the
 shelter with a damaged car and he comes over and beats it with a sledgehammer for 10 seconds (the race

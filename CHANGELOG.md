@@ -3,6 +3,14 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.934
+
+- LAN RACE: JOIN GAME takes the keyboard and pad input again. In 0.933 the name, address and connecting cards did not react to any key or button
+- LAN RACE and SOCIALIST RALLY: R, back on the road, can be used three times a run. The fourth time the game says NO RESCUES LEFT. The message after each rescue tells how many are left
+- LAN RACE: a wrecked car is not replaced any more. The driver is out of the race with DNF at once, and the race ends when the others have finished. A driver who is out watches the others: TAB or SHIFT+TAB, LEFT and RIGHT or the d-pad change the car that is followed
+- ATOMGRAD-4: the bear of the traffic police no longer drives through the car and the dosimetrist during the dosimetric check. His chase ends and he waits until the car is free again. The car on its way to the wash waits for the goods train at the level crossing instead of driving through it
+- SPUTNIK: the text of the test pilot licence and of the cards that are not earned yet is larger and brighter, so that it can be read on the Steam Deck
+
 ## 0.933
 
 - LAN RACE: RECORD LAN RACES is now a switch on THE LOBBY card, above SYNC LEADERBOARDS. The row in the LAN menu and the question before the first game are gone. A machine that has never switched it on does not record

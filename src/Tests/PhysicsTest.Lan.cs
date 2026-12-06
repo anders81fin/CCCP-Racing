@@ -157,6 +157,17 @@ public partial class PhysicsTest
         Check(tie.Reveal != null && tie.Reveal.Draws.Select(d => d.Title).SequenceEqual(new[] { "DAMAGE" }) && tie.Reveal.Draws[0].Winner == (tie.Reveal.Damage ? 0 : 1),
             "count drums: a one-against-one damage vote is drawn on its own drum, and the others are clear");
         none.Free(); clear.Free(); tie.Free();
+        // A wreck in a LAN race is not replaced: the driver is DNF at once, and the race is over when the other one is in (RaceScene.LanAuthority.cs, LanSession.DnfFor).
+        {
+            var race = LanSession.LoadingFixture("ilyich");
+            race.FixtureRaceOn();
+            race.DnfFor(2);
+            Check(race.Players[2].Dnf && race.State == LanSession.Phase.Race, "LAN wreck: the wrecked driver is DNF at once and the race goes on for the other");
+            race.FinishFor(1, 95f, 90f);
+            var res = race.FixtureResults();
+            Check(race.State == LanSession.Phase.Results && res.Length == 2 && res[0].Id == 1 && res[0].Time > 0 && res[1].Id == 2 && res[1].Time < 0, "LAN wreck: the results list the finisher first and the wrecked driver as DNF");
+        }
+
         // The event log (LanEventLog.cs): a comrade who vanishes leaves a line with the silence before it, the state and the game it was in.
         string logPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cccp-lan-events-test-" + Guid.NewGuid().ToString("N") + ".log");
         LanEventLog.PathOverride = logPath;

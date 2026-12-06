@@ -112,20 +112,23 @@ public partial class Hud
     {
         if (reveal <= 0) return;
         var col = medal >= NormPlan.Medal.Gold ? Gold : medal >= NormPlan.Medal.Silver ? SpStampRed : Grey;
+        // On the paper of the licence the pale gold and the grey vanish (seen on the Steam Deck): darker ring colours, and the name in ink-dark of the same hue.
+        if (onPaper) col = medal >= NormPlan.Medal.Gold ? new Color(0.74f, 0.50f, 0.03f) : medal >= NormPlan.Medal.Silver ? SpStampRed : new Color(0.42f, 0.39f, 0.35f);
         float a = Math.Min(1f, reveal * 3f);
         var colour = new Color(col, a);
         float rr = r * (1 + 0.5f * MathF.Exp(-reveal * 6) * MathF.Cos(reveal * 18));
         DrawArc(c, rr, 0, MathF.Tau, 40, colour, 2);
         DrawArc(c, rr - 3.5f, 0, MathF.Tau, 40, new Color(col, a * 0.6f), 1);
         string label = name.Length > 8 ? name[..8] : name;
-        PixelFont.DrawCentered(this, label, c.X, c.Y - 3.5f, colour, 1, onPaper ? new Color(0, 0, 0, 0) : null);
+        var labelColour = onPaper ? new Color(col.R * 0.55f, col.G * 0.55f, col.B * 0.55f, a) : colour;
+        PixelFont.DrawCentered(this, label, c.X, c.Y - 3.5f, labelColour, 1, onPaper ? new Color(0, 0, 0, 0) : null);
         if (medal >= NormPlan.Medal.Gold) StarShape(c + new Vector2(0, -rr * 0.55f), 3.2f, colour);
     }
 
     /// <summary>The three (four) stamps in a row, one by one.</summary>
     void SpStamps(Rect2 area, int count, float startAge, bool onPaper = false)
     {
-        float w = area.Size.X / count, r = Math.Min(w * 0.42f, 27f);
+        float w = area.Size.X / count, r = Math.Min(Math.Min(w * 0.42f, area.Size.Y * 0.5f - 2), onPaper ? 34f : 27f);
         for (int i = 0; i < count; i++)
             SpStamp(new Vector2(area.Position.X + w * (i + 0.5f), area.Position.Y + area.Size.Y / 2), r, SpTrackNames[i], SpMedals[i], SpAge - startAge - i * 0.45f, onPaper);
     }
@@ -153,31 +156,43 @@ public partial class Hud
     {
         float cx = Screen.X / 2, top = panel.Position.Y;
         SpHeading(panel, "SPUTNIK TEST PILOT", SpSilver, top + 12);
-        float w = Math.Min(Screen.X - 40, 300), h = Math.Min(panel.Size.Y * 0.56f, 128);
-        var card = new Rect2(cx - w / 2, top + 34, w, h);
+        // Larger than before (2026-12-06, a Steam Deck photo: the small dim text was nearly unreadable and the stamps covered the class line): the card fills the page,
+        // the heading, the name and the class are at double size, the labels are dark, the stamps sit below the text.
+        float w = Math.Min(Screen.X - 40, 380), h = Math.Min(panel.Size.Y * 0.72f, 176);
+        var card = new Rect2(cx - w / 2, top + 32, w, h);
         float arrive = Math.Clamp(SpAge / 0.7f, 0f, 1f);
         card.Position += new Vector2(0, (1 - arrive) * 40);
         DrawRect(card, SpPaper);
         DrawRect(card, SpInk, false, 1);
-        DrawRect(new Rect2(card.Position, new Vector2(card.Size.X, 13)), new Color(0.16f, 0.2f, 0.34f));
-        PixelFont.Draw(this, "CCCP / SPUTNIK TEST PILOT'S LICENCE", card.Position + new Vector2(6, 3), SpPaper, 1, new Color(0, 0, 0, 0));
+        DrawRect(new Rect2(card.Position, new Vector2(card.Size.X, 18)), new Color(0.16f, 0.2f, 0.34f));
+        string headText = "SPUTNIK TEST PILOT'S LICENCE";
+        int hs = PixelFont.Measure(headText, 2) <= card.Size.X - 12 ? 2 : 1;
+        PixelFont.DrawCentered(this, headText, card.GetCenter().X, card.Position.Y + (hs == 2 ? 2 : 6), SpPaper, hs, new Color(0, 0, 0, 0));
         // the photograph: a pilot in a leather helmet and goggles
-        var photo = new Rect2(card.Position.X + 8, card.Position.Y + 20, 40, 46);
+        var photo = new Rect2(card.Position.X + 8, card.Position.Y + 26, 44, 52);
         DrawRect(photo, new Color(0.45f, 0.55f, 0.68f));
-        DrawCircle(photo.GetCenter() + new Vector2(0, 4), 12, new Color(0.87f, 0.66f, 0.52f));
-        DrawRect(new Rect2(photo.GetCenter().X - 13, photo.Position.Y + 8, 26, 10), new Color(0.35f, 0.22f, 0.12f));
-        DrawRect(new Rect2(photo.GetCenter().X - 10, photo.Position.Y + 16, 20, 5), new Color(0.15f, 0.15f, 0.18f));
-        DrawRect(new Rect2(photo.GetCenter().X - 14, photo.End.Y - 8, 28, 8), new Color(0.2f, 0.28f, 0.16f));
+        DrawCircle(photo.GetCenter() + new Vector2(0, 5), 13, new Color(0.87f, 0.66f, 0.52f));
+        DrawRect(new Rect2(photo.GetCenter().X - 14, photo.Position.Y + 9, 28, 11), new Color(0.35f, 0.22f, 0.12f));
+        DrawRect(new Rect2(photo.GetCenter().X - 11, photo.Position.Y + 18, 22, 5), new Color(0.15f, 0.15f, 0.18f));
+        DrawRect(new Rect2(photo.GetCenter().X - 15, photo.End.Y - 9, 30, 9), new Color(0.2f, 0.28f, 0.16f));
         DrawRect(photo, SpInk, false, 1);
-        float tx = photo.End.X + 10, maxW = card.End.X - tx - 6;
-        PixelFont.Draw(this, "NAME", new Vector2(tx, card.Position.Y + 20), new Color(0.4f, 0.35f, 0.3f), 1, new Color(0, 0, 0, 0));
+        float tx = photo.End.X + 10, maxW = card.End.X - tx - 8;
+        var label = new Color(0.27f, 0.22f, 0.17f);
+        PixelFont.Draw(this, "NAME", new Vector2(tx, card.Position.Y + 25), label, 1, new Color(0, 0, 0, 0));
         string name = SpName.Length == 0 ? "COMRADE" : SpName;
         int ns = PixelFont.Measure(name, 2) <= maxW ? 2 : 1;
-        PixelFont.Draw(this, name, new Vector2(tx, card.Position.Y + 30), SpInk, ns, new Color(0, 0, 0, 0));
-        PixelFont.Draw(this, "CLASS", new Vector2(tx, card.Position.Y + 48 + (ns - 1) * 7), new Color(0.4f, 0.35f, 0.3f), 1, new Color(0, 0, 0, 0));
-        PixelFont.Draw(this, "SPUTNIK / ROAD USE", new Vector2(tx, card.Position.Y + 57 + (ns - 1) * 7), SpInk, 1, new Color(0, 0, 0, 0));
-        SpPin(new Vector2(card.End.X - 22, card.Position.Y + 32), 7.5f, SpSilver);
-        SpStamps(new Rect2(card.Position.X + 8, card.Position.Y + 72, card.Size.X - 16, card.Size.Y - 78), 3, 1.0f, true);
+        PixelFont.Draw(this, name, new Vector2(tx, card.Position.Y + 35 + (ns == 1 ? 3 : 0)), SpInk, ns, new Color(0, 0, 0, 0));
+        PixelFont.Draw(this, "CLASS", new Vector2(tx, card.Position.Y + 53), label, 1, new Color(0, 0, 0, 0));
+        const string classText = "SPUTNIK / ROAD USE";
+        int cs = PixelFont.Measure(classText, 2) <= maxW ? 2 : 1;
+        if (cs == 1 && PixelFont.Measure(classText, 1) > maxW)      // (a very narrow screen: two lines)
+        {
+            PixelFont.Draw(this, "SPUTNIK", new Vector2(tx, card.Position.Y + 63), SpInk, 1, new Color(0, 0, 0, 0));
+            PixelFont.Draw(this, "ROAD USE", new Vector2(tx, card.Position.Y + 72), SpInk, 1, new Color(0, 0, 0, 0));
+        }
+        else PixelFont.Draw(this, classText, new Vector2(tx, card.Position.Y + 63 + (cs == 1 ? 3 : 0)), SpInk, cs, new Color(0, 0, 0, 0));
+        if (card.Size.X >= 250) SpPin(new Vector2(card.End.X - 22, card.Position.Y + 36), 8f, SpSilver);
+        SpStamps(new Rect2(card.Position.X + 8, card.Position.Y + 86, card.Size.X - 16, card.Size.Y - 92), 3, 1.0f, true);
         float y = card.End.Y + 14;
         if (SpAge > 2.6f)
         {
@@ -227,14 +242,14 @@ public partial class Hud
         SpStamps(new Rect2(panel.Position.X + 16, top + panel.Size.Y * 0.68f, panel.Size.X - 32, panel.Size.Y * 0.22f), 4, 1.4f);
     }
 
-    /// <summary>Breaks a line at spaces to the width (scale 1).</summary>
-    IEnumerable<string> SpWrap(string text, float width)
+    /// <summary>Breaks a line at spaces to the width (at the given pixel scale).</summary>
+    IEnumerable<string> SpWrap(string text, float width, int scale = 1)
     {
         var line = "";
         foreach (var word in text.Split(' '))
         {
             string next = line.Length == 0 ? word : line + " " + word;
-            if (PixelFont.Measure(next) > width && line.Length > 0) { yield return line; line = word; }
+            if (PixelFont.Measure(next, scale) > width && line.Length > 0) { yield return line; line = word; }
             else line = next;
         }
         if (line.Length > 0) yield return line;

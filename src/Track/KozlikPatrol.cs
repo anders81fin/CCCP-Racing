@@ -597,9 +597,16 @@ public partial class KozlikPatrol : Node3D
         if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik -> {m}{(_cur != null ? " (" + _cur.Name + ")" : "")} at {_clock:F1} s");
     }
 
+    /// <summary>
+    /// The car is out of the world's hands (the dosimetric check at Atomgrad's line: the car stands or is driven by the service, and nothing it touches is checked): he stands aside
+    /// at once, as after the autograph, and does not move until this is false again.
+    /// </summary>
+    public bool HoldStill { get; set; }
+
     void DriveRoad(float dt, int n)
     {
         int i = (int)_s % n;
+        if (HoldStill) _pause = Math.Max(_pause, 0.1f);
         if (_pause > 0)
         {
             // After the autograph: stand aside a moment and let the car get away first (and, at a level crossing, until its lamps stop blinking: WaitAtCrossing).

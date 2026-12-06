@@ -23,6 +23,8 @@ public partial class RaceScene
         public uint Ack;
         public double LastInput;
         public float Total, Best=-1, LastLap=-1, Impact, Wreck, RescueAt=-10;
+        public int Rescues;      // R used this race (RescueLimit)
+        public bool Out;         // wrecked: no replacement, DNF
         public ImpactMaterial Material;
         public bool ImpactBroke;
         public float RepairFrom=-1, DentsKept=1, DriveOff;
@@ -392,8 +394,8 @@ public partial class RaceScene
     }
     void LanRescueIn(long id)
     {
-        if(!InLanRace || !_net.IsHost || !_lanDrivers.TryGetValue(id,out var d) || _state!=State.Racing || d.Health.Dead || LanRaceClock-d.RescueAt<3) return;
-        d.RescueAt=LanRaceClock;LanPutOnRoad(d,false);
+        if(!InLanRace || !_net.IsHost || !_lanDrivers.TryGetValue(id,out var d) || _state!=State.Racing || d.Health.Dead || d.Finished || LanRaceClock-d.RescueAt<3 || d.Rescues>=RescueLimit) return;
+        d.Rescues++;d.RescueAt=LanRaceClock;LanPutOnRoad(d,false);
     }
     void LanPutOnRoad(LanDriver d,bool repair)
     {
@@ -559,12 +561,12 @@ public partial class RaceScene
                     d.Health.Impact(d.Impact,dt);
                     if(_lanReveal.Damage && d.Impact>4f) d.Dented=true;
                     if (!d.Finished && !d.Health.Dead) LanFuelTick(d, dt);
-                    if(d.Health.Dead) {d.Wreck+=dt;if(d.Wreck>=10) LanPutOnRoad(d,true);}
+                    if(d.Health.Dead && !d.Finished) {d.Wreck+=dt;if(!d.Out) {d.Out=true;_net.DnfFor(d.Id);LanLog($"driver {d.Id} wrecked: no new car, DNF");}}      // (no replacement: a wreck is DNF, 2026-12-06)
                     if(!d.Finished) d.Timer.Update(dt,new Vector2(d.Car.Pos.X,d.Car.Pos.Z));
                 }
             }
             _health.NetworkStatus(own.Health.Health,own.Health.Destroyed);
-            _lanWreckLeft=own.Health.Dead?Math.Max(0,10-own.Wreck):0;
+            _lanWreckLeft=0;
             _timer.CopyNetwork(own.Timer.LapsDone,own.Timer.NextGate,own.Timer.Progress,Math.Max(0,LanRaceClock-own.Total),own.LastLap,own.Best);
             if(racing)
             {
@@ -583,7 +585,7 @@ public partial class RaceScene
                 snap.GridReadyCount=_lanReadyCount;
                 snap.BrokenHeadlights=d.BrokenHeadlights;
                 snap.WorldLightProgress=_lanSharedLightProgress;
-                snap.FinishTime=d.Finished?d.Total:-1;snap.Ack=d.Ack;snap.RepairSerial=d.RepairSerial;snap.FuelPickupSerial=d.FuelPickupSerial;snap.MechanicRepairing=d==_lanMechanicTarget && _drunksAll is { Repairing:true };snap.State=d.Car.NetworkState();snap.Refuelling=LanRefuelling(d);snap.FuelLitres=d.Tank.Litres;snap.Health=d.Health.Health;snap.Destroyed=d.Health.Destroyed;snap.WreckLeft=d.Health.Dead?Math.Max(0,10-d.Wreck):0;
+                snap.FinishTime=d.Finished?d.Total:-1;snap.Ack=d.Ack;snap.RepairSerial=d.RepairSerial;snap.FuelPickupSerial=d.FuelPickupSerial;snap.MechanicRepairing=d==_lanMechanicTarget && _drunksAll is { Repairing:true };snap.State=d.Car.NetworkState();snap.Refuelling=LanRefuelling(d);snap.FuelLitres=d.Tank.Litres;snap.Health=d.Health.Health;snap.Destroyed=d.Health.Destroyed;snap.WreckLeft=0;
                 snap.LapTime=Math.Max(0,LanRaceClock-d.Total);snap.LastLap=d.LastLap;snap.BestLap=d.Best;
                 LanMotionProbeSnapshot(d,snap);
                 _net.SendSnapshot(id,snap);
@@ -656,7 +658,7 @@ public partial class RaceScene
         _carVis.Damage?.Hit(_maxImpact,_car.LastImpactLocal,_car.LastImpactDir,_car,_fx);
         if(_health.Dead && (!_lanWasDead || _health.Destroyed&&!_lanWasDestroyed)) {
             if(_health.Destroyed) _engineFx.Explode(_car,_carVis,_car.Pos);else _engineFx.Seize(_car);
-            _hud.Alert("CAR WRECKED", "A NEW PYATYORKA IN TEN SECONDS",3f,CCCPRacing.UI.Hud.Red);
+            _hud.Alert("CAR WRECKED - DNF", "THE STATE WILL NOT SEND ANOTHER PYATYORKA. WATCH THE OTHERS",4f,CCCPRacing.UI.Hud.Red);
         }
         if(!_health.Dead && _lanWasDead) {_engineFx.Reset();_carVis.Damage?.Reset();}
         _lanWasDead=_health.Dead;_lanWasDestroyed=_health.Destroyed;

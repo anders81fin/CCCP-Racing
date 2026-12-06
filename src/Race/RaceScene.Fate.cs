@@ -93,7 +93,7 @@ public partial class RaceScene
         if (!_planRestart) _runClock = 0;
         _wreck = _wreckOut = false;
         _wreckLeft = _grace = 0;
-        if (!_planRestart) _wrecks = 0;
+        if (!_planRestart) { _wrecks = 0; _rescuesUsed = 0; _lanRescueAsked = -1000; }
         _snd.EngineLevel = 1f;
         _snd.Misfire = 0;
         if (_carVis != null) _carVis.Flatten = 1f;

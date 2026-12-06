@@ -381,6 +381,7 @@ src/Race/RaceScene.LanKeep.cs
 src/Race/RaceScene.LanKeep.cs.uid
 src/Race/RaceScene.LanKeepTest.cs
 src/Race/RaceScene.LanKeepTest.cs.uid
+src/Race/RaceScene.LanMenuTest.cs
 src/Race/RaceScene.LanMotionTest.cs
 src/Race/RaceScene.LanMotionTest.cs.uid
 src/Race/RaceScene.LanLeave.cs
@@ -461,6 +462,7 @@ src/Race/RaceScene.ReplayViewerScreenshot.cs
 src/Race/RaceScene.ReplayViewerScreenshot.cs.uid
 src/Race/RaceScene.ReplayViewerUi.cs
 src/Race/RaceScene.ReplayViewerUi.cs.uid
+src/Race/RaceScene.RescueLimit.cs
 src/Race/RaceScene.Resign.cs
 src/Race/RaceScene.Resign.cs.uid
 src/Race/RaceScene.Revenge.cs
@@ -761,6 +763,7 @@ src/Tests/PhysicsTest.DayNight.cs
 src/Tests/PhysicsTest.DayNight.cs.uid
 src/Tests/PhysicsTest.DefaultTapeCamera.cs
 src/Tests/PhysicsTest.DefaultTapeCamera.cs.uid
+src/Tests/PhysicsTest.DoseRouteTrain.cs
 src/Tests/PhysicsTest.Drivetrain.cs
 src/Tests/PhysicsTest.Drivetrain.cs.uid
 src/Tests/PhysicsTest.DroneTour.cs

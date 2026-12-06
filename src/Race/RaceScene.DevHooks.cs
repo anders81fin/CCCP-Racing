@@ -19,6 +19,7 @@ public partial class RaceScene
     partial void ViewerLifecycleTick(float dt);
     partial void ViewerFidelityTick(float dt);
     partial void LanBoardsProbeTick();
+    partial void LanMenuProbeTick();      // --lan-menu-probe (RaceScene.LanMenuTest.cs)
     partial void LanKeepProbeTick();
     partial void LanKeepProbeOff();
     partial void LanLeaveProbeTick();
@@ -36,5 +37,5 @@ public partial class RaceScene
     partial void TrackChainTick(float dt);      // --track-chain=a,b,c: the track changes of a play session, driven through the game's own menu functions (RaceScene.ViewerWindowedTrackChain.cs)
 
     // Set by the test flags (parsed in production code); read only by the test files.
-    bool _lanBoardProbe, _lanLeaveProbe, _lanMotionProbe;
+    bool _lanBoardProbe, _lanLeaveProbe, _lanMotionProbe, _lanMenuProbe;
 }

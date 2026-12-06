@@ -90,6 +90,9 @@ public partial class RaceScene
     {
         if (_kozlik == null) return;
         _kozlik.WaitAtCrossing = KozlikWaitsAtCrossing(_zone, _kozlik);
+        // The dosimetric check (RaceScene.DoseService.cs) stops the car's own collisions: the chase ends and the bear stands still until the car is free again
+        // (before, he drove on through the car and the dosimetrist, 2026-12-06).
+        _kozlik.HoldStill = DoseServiceActive;
         // Never held on the rails (Atomgrad's level crossing, a ram right on it): the train keeps its timetable, so the car is the player's to drive off and the
         // autograph's clock waits until the car and the Kozlik behind it are both clear of the train's way.
         bool onRails = _autographT > 0 && _state == State.Racing && AutographOnRails();
@@ -108,11 +111,11 @@ public partial class RaceScene
             }
             if (_autographT <= 0) { _kozlik.EndAutograph(); Log($"autograph done at {_clock:F1} s"); }
         }
-        if (_kozlik.Chasing && (_state != State.Racing || FateHasCar || _rescue.Active || PlanHasCar))
+        if (_kozlik.Chasing && (_state != State.Racing || FateHasCar || _rescue.Active || PlanHasCar || DoseServiceActive))
         {
             _kozlik.StopChase();
             _autographT = 0;
-            Log($"stopped at {_clock:F1} s: the car is out of it (state {_state}, wreck/dead {FateHasCar}, rescue {_rescue.Active}, plan {PlanHasCar})");
+            Log($"stopped at {_clock:F1} s: the car is out of it (state {_state}, wreck/dead {FateHasCar}, rescue {_rescue.Active}, plan {PlanHasCar}, dose check {DoseServiceActive})");
         }
     }
 

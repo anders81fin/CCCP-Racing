@@ -20,6 +20,9 @@ public partial class LanSession
     }
     /// <summary>A client's Vote packet through the production receive handler.</summary>
     internal void FixturePeerGone(long id) => OnPeerDisconnected(id);
+    /// <summary>Test: a host race of the fixture's two drivers is on (the roster as the round started it).</summary>
+    internal void FixtureRaceOn(){State=Phase.Race;_roundRoster.Clear();foreach(var p in Players.Values)_roundRoster[p.Id]=p;}
+    internal LanResult[] FixtureResults()=>Results.ToArray();
     internal void FixtureHeard(long id) => NoteHeard(id);
     internal void FixtureVote(long peer,int fuel,bool damage,bool fuelCons,string track,bool obstacles=true)
     {

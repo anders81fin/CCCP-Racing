@@ -103,6 +103,7 @@ public partial class PhysicsTest
     /// </summary>
     void KozlikRamTest()
     {
+        KozlikDoseHoldTest();
         float mass = new CarParams().Mass;
 
         // 1. A hard rear-end: the car stands, he comes in 9.5 m/s faster than it. The fine is on the tick of the first contact, the response is the game's own, the car is thrown forward.
@@ -170,5 +171,42 @@ public partial class PhysicsTest
         Check(!KozlikPatrol.IsRearRam(C(2, 2, 3f, new Vector3(-1, 0, 0), new Vector2(-1, 0)), fwd, 8f) && !KozlikPatrol.IsRearRam(C(2, 2, 3f, new Vector3(0, 0, 1), -fwd), fwd, 8f), "Kozlik ram: a side or a head-on is not a rear-end");
         Check(!KozlikPatrol.IsRearRam(C(2, 2, 3f, behind, new Vector2(1, 0)), fwd, 8f), "Kozlik ram: his nose must point at the car");
         Check(!KozlikPatrol.IsRearRam(C(2, 2, .1f, behind, fwd), fwd, 8f) && !KozlikPatrol.IsRearRam(C(2, 2, 3f, behind, fwd), fwd, .1f) && !KozlikPatrol.IsRearRam(C(2, 2, 3f, behind, fwd), fwd, -4f), "Kozlik ram: a graze, a stand-still officer or a reversing one is not ramming");
+    }
+
+    /// <summary>
+    /// Atomgrad's dosimetric check (RaceScene.DoseService.cs) stops the car's own collisions: the car is not stepped. The chase must end and the bear must stand still behind it,
+    /// not drive on through the car (and the dosimetrist at its side), as he did before 2026-12-06.
+    /// </summary>
+    (float minAhead, float endSpeed, float side) DoseHoldRun(bool hold)
+    {
+        var track = TrackBuilder.Build(TrackDef.Load("res://tracks/bonus.json"));
+        var fx = new TyreEffects(); fx.Init(track); AddChild(fx);
+        var patrol = new KozlikPatrol(); AddChild(patrol);
+        patrol.Init(track, fx, null, null, 0);
+        var car = new CarSim(new CarParams(), track) { Obstacles = track.Obstacles };
+        int at = RamStraight(track);
+        SchoolScript.SetRolling(car, track, SchoolScript.RoadPoint(track, at, -3f), track.CenterDir(at), 0f);
+        patrol.TestStartChaseOnRoad(at - 60f, -3f, 25f, 3f);
+        Vector2 dir = track.CenterDir(at), carAt = new(car.Pos.X, car.Pos.Z);
+        float minAhead = 1e9f;
+        for (int tick = 0; tick < 60 * 14; tick++)
+        {
+            if (hold && tick >= 20) { patrol.StopChase(); patrol.HoldStill = true; }
+            patrol.Tick(RamDt, car, 0f);      // (the car is not stepped, as in the check)
+            minAhead = Math.Min(minAhead, (carAt - patrol.Position2D).Dot(dir));      // metres of road the car is ahead of him; negative: he is past it
+        }
+        float speed = patrol.Speed;
+        float side = MathF.Abs((patrol.Position2D - carAt).Dot(new Vector2(-dir.Y, dir.X)));      // how far beside the car's line he stands at the end
+        patrol.QueueFree(); fx.QueueFree();
+        return (minAhead, speed, side);
+    }
+
+    void KozlikDoseHoldTest()
+    {
+        var free = DoseHoldRun(false);
+        var held = DoseHoldRun(true);
+        Check(free.minAhead > 0f, $"dose check: the chasing bear alone keeps behind a standing car (closest {free.minAhead:F1} m), the check's trouble is the car driven away through him");
+        Check(held.minAhead > 1.5f && held.endSpeed < 0.1f, $"dose check: with the chase ended and the bear held he stays behind the car and stands still (closest {held.minAhead:F1} m, speed {held.endSpeed:F2})");
+        Check(held.side > 2.5f, $"dose check: held, he stands aside, out of the line the service drives the car along ({held.side:F1} m beside it)");
     }
 }

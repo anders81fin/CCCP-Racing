@@ -20,6 +20,8 @@ public partial class Hud
     public float GulagRunTime, GulagLastLap = -1;
     /// <summary>Seconds until the new Pyatyorka while the wreck stands; 0 hides it.</summary>
     public int WreckCountdown;
+    /// <summary>A LAN driver who is out (wrecked: DNF) watches this driver (upper case name); null: not watching.</summary>
+    public string LanSpectate;
     /// <summary>Wrecks in this run: a line in the plan panel (0 hides it).</summary>
     public int Wrecks;
     /// <summary>Wrecks for the end screens' stats (GULAG and PLAN FULFILLED; 0 leaves the row out).</summary>
@@ -49,6 +51,15 @@ public partial class Hud
     /// <summary>NEW PYATYORKA IN n, big, below the messages.</summary>
     void DrawWreckCountdown()
     {
+        if (LanSpectate != null)
+        {
+            string watch = "WATCHING: " + LanSpectate;
+            int ws = PixelFont.Measure(watch, 2) < Screen.X - 16 ? 2 : 1;
+            PixelFont.DrawCentered(this, "DNF", Screen.X / 2, Mathf.Floor(Screen.Y * 0.55f), Red, ws, new Color(0.1f, 0, 0));
+            PixelFont.DrawCentered(this, watch, Screen.X / 2, Mathf.Floor(Screen.Y * 0.55f) + 8 * ws + 2, Gold, ws, new Color(0.35f, 0, 0));
+            PixelFont.DrawCentered(this, P("TAB OR LEFT/RIGHT: ANOTHER CAR", "D-PAD: ANOTHER CAR"), Screen.X / 2, Mathf.Floor(Screen.Y * 0.55f) + 16 * ws + 6, Paper);
+            return;
+        }
         if (WreckCountdown <= 0) return;
         var s = Screen;
         string text = $"NEW PYATYORKA IN {WreckCountdown}";

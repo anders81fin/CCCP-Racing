@@ -164,6 +164,23 @@ public partial class RaceScene
         if (DoseDebug) GD.Print("dose service: inspector returned to post");
     }
 
+    /// <summary>How far ahead (m) the service car looks for the goods train's rails: it brakes at 5 m/s2 from 9 m/s, 8 m, and keeps the rest as margin.</summary>
+    const float DoseRailLook = 14f;
+
+    /// <summary>
+    /// The service car's collisions are off and the goods train yields to nothing, so the autopilot waits like a driver would: rails ahead within the look and the crossing warning
+    /// (the train comes, is on it) → stand still. A car already on the rails (it stopped there) does not wait: it drives off them.
+    /// </summary>
+    internal static bool DoseServiceMustWait(ZoneLife zone, Vector2 point, Vector2 heading)
+    {
+        if (zone is not { CrossingWarns: true }) return false;
+        float radius = Car.CarSim.CollisionRadius + 1.3f;
+        if (zone.OnRails(point, radius)) return false;
+        for (float d = 2f; d <= DoseRailLook; d += 2f)
+            if (zone.OnRails(point + heading * d, radius)) return true;
+        return false;
+    }
+
     void MoveDoseServiceCar(float dt)
     {
         Vector2 point = new(_car.Pos.X, _car.Pos.Z);
@@ -206,7 +223,9 @@ public partial class RaceScene
         float desired = washing ? 3f : 9f;
         desired *= 1f - .6f * Math.Abs(_car.SteerAngle) / maxSteer;      // (a bend is taken slower)
         if (_doseServiceNext >= _doseServicePath.Count - 2) desired = Math.Min(desired, 3f);
-        _doseServiceSpeed = Mathf.MoveToward(_doseServiceSpeed, Math.Max(desired, 1.2f), 5f * dt);
+        bool waitTrain = DoseServiceMustWait(_zone, point, heading);      // (the goods train at the level crossing, 2026-12-06)
+        _doseServiceSpeed = Mathf.MoveToward(_doseServiceSpeed, waitTrain ? 0f : Math.Max(desired, 1.2f), 5f * dt);
+        if (waitTrain) _doseServiceStuck = 0f;
         heading = heading.Rotated(_doseServiceSpeed * dt * MathF.Tan(_car.SteerAngle) / Math.Max(wheelbase, 1f));
         // A safety net: a car that circles without getting on (a waypoint it cannot reach) is turned towards the route at a fixed rate, as the old autopilot did.
         _doseServiceStuck += dt;

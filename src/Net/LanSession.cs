@@ -954,6 +954,8 @@ public partial class LanSession : Node
     }
     public void SendEffect(Vector3 p,int kind) {if(IsHost && Reveal!=null) {ReplayEffectOut?.Invoke(p,kind);Broadcast(Msg.Effect,w=>{w.Write(Reveal.Seed);WriteV(w,p);w.Write((byte)kind);});}}
     public void RequestRescue() { if(IsHost) RescueIn?.Invoke(1); else if(Reveal!=null) Send(1,Msg.Rescue,w=>w.Write(Reveal.Seed)); }
+    /// <summary>Host: this driver is out of the race for good (a wreck: no new car). The race is over when the others are in.</summary>
+    public void DnfFor(long id) { if(IsHost && State==Phase.Race && Players.TryGetValue(id,out var p) && !p.Finished && !p.Dnf) { p.Dnf=true; Log($"{p.Name} is out: DNF"); _dirty=true; CheckRaceOver(); } }
     public void FinishFor(long id,float time,float best,bool pad=false) { if(IsHost && Players.TryGetValue(id,out var p)) Finished(p,time,best,pad); }
 
     /// <summary>The own car broke a tree, pole or wall: it falls on every screen.</summary>

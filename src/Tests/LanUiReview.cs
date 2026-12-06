@@ -18,6 +18,18 @@ public partial class LanUiReview : Node
         {
             var vp=new SubViewport{Size=new Vector2I(width,270),RenderTargetUpdateMode=SubViewport.UpdateMode.Always};AddChild(vp);
             var h=new Hud{Mode=HudMode.Lan};vp.AddChild(h);
+            // The Sputnik test pilot's licence (HudSputnik.cs), as the gallery draws it: the legibility check of 2026-12-06.
+            h.GalleryOn=true;h.GalleryPage=0;h.GalleryEarned[0]=true;h.SpName="AJK 928";
+            h.SpMedals=new[]{CCCPRacing.Race.NormPlan.Medal.Gold,CCCPRacing.Race.NormPlan.Medal.Silver,CCCPRacing.Race.NormPlan.Medal.Silver,CCCPRacing.Race.NormPlan.Medal.None};
+            h.QueueRedraw();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Sputnik-licence.png"));
+            h.GalleryPage=2;h.GalleryEarned[2]=false;h.GalleryTrackLine="STILL WITHOUT A GOLD: ATOMGRAD-4, SIBERIA";h.QueueRedraw();      // a page not earned yet: the lock and its text
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Sputnik-locked.png"));
+            h.GalleryOn=false;
             h.Lan.IsHost=true;
             h.Lan.Laps=5;h.Lan.Power=100;h.Lan.Choice=4;
             h.Lan.Items.AddRange(new[]{"HOST GAME","JOIN GAME","CHANGE NAME"});h.Lan.Text="COMRADE";
