@@ -14,7 +14,7 @@ namespace CCCPRacing.Race;
 /// </summary>
 public partial class RaceScene
 {
-    bool _carTourOpen, _ctWait, _ctDamageWas;
+    bool _carTourOpen, _ctWait, _ctDamageWas, _ctKozlikWas;
     FuelGrade _carTourFuel;
     Action _ctAfter;      // what follows the tour instead of CHOOSE TRACK (the opening letter, RaceScene.Story.cs)
     bool _ctThenChoose;      // the tour opened by itself (a fuel chosen for the first time on this profile): its end or Esc goes on to CHOOSE TRACK
@@ -44,6 +44,7 @@ public partial class RaceScene
         var damage = _carVis.Damage;
         _ctDamageWas = damage?.Enabled ?? false;
         if (damage != null) { damage.Reset(); damage.Enabled = false; }      // the car stays as it left the factory
+        if (_kozlikAll != null) { _ctKozlikWas = _kozlikAll.Visible; _kozlikAll.Visible = false; }      // (the guard's UAZ parked beside the start line would stand in the shots)
         _radio.Stop();
         AudioMix.MuteSfx(false);
         _ctVolumeWas = _snd.Volume;
@@ -72,6 +73,8 @@ public partial class RaceScene
         _car.Brake = 0;
         if (_carVis.Damage != null) { _carVis.Damage.Reset(); _carVis.Damage.Enabled = _ctDamageWas; }
         _cam.Fov = _ctFov; _cam.Near = _ctNear; _cam.Far = _ctFar;
+        if (_kozlikAll != null) _kozlikAll.Visible = _ctKozlikWas;
+        _cam.Settle();      // (nothing of the tour's shaking goes on into the next screen)
         _snd.Volume = _ctVolumeWas;
         _fx.Clear(); ClearCarFeedback();
         _radio.Play();
@@ -127,6 +130,23 @@ public partial class RaceScene
         return _ct.Shots.Length - 1;
     }
 
+    /// <summary>
+    /// The scene of the shot at index idx (the shots from one caption up to the next): the caption, the time into the scene and its length. The engine's rev follows the scene, not
+    /// the cut, so a sweep of the throttle goes on across the quick cuts under one caption.
+    /// </summary>
+    (string caption, TourRev rev, float t, float dur) CarSceneOf(int idx, float u)
+    {
+        int first = idx;
+        while (first > 0 && _ct.Shots[first].Caption == null) first--;
+        float before = 0, dur = 0;
+        for (int i = first; i < _ct.Shots.Length && (i == first || _ct.Shots[i].Caption == null); i++)
+        {
+            if (i < idx) before += _ct.Shots[i].Dur;
+            dur += _ct.Shots[i].Dur;
+        }
+        return (_ct.Shots[first].Caption, _ct.Shots[first].Rev, before + u, dur);
+    }
+
     /// <summary>Per frame (after the track tour's): the film's clock, the HUD's captions, card and gauges.</summary>
     void CarTourFrame(float dt)
     {
@@ -143,6 +163,11 @@ public partial class RaceScene
             CloseCarTour();
             CCCPRacing.Audio.AudioMix.Quit(this);
             return;
+        }
+        if (_kozlikAll != null)
+        {
+            if (OS.HasEnvironment("CARTOURDBG") && _kozlikAll.Visible) GD.Print($"car tour: Kozlik was shown again at {_ctT:F1} s");
+            _kozlikAll.Visible = false;      // (kept hidden every frame: the world's own switching may put the actor back)
         }
         if (_ctWait)
         {
@@ -165,12 +190,14 @@ public partial class RaceScene
         _hud.CarTourLocked = FuelLocked(_carTourFuel);
         _hud.PreviewCardWaiting = _ctWait;
         // The black card: held while it waits, a slow fade at the start, a quick dip to black at each cut.
-        float alpha = _ctWait ? 1f : idx == 0 ? Math.Clamp(1f - u / 1.2f, 0f, 1f) : Math.Clamp(1f - u / 0.3f, 0f, 1f);
+        float alpha = _ctWait ? 1f : idx == 0 ? Math.Clamp(1f - u / 1.2f, 0f, 1f) : 0f;      // (the cuts are hard: no dip to black between the shots)
         bool dipOnly = !_ctWait;
         _hud.PreviewCardAlpha = alpha;
         _hud.PreviewCardBig = dipOnly ? Array.Empty<string>() : _ct.CardBig;
         _hud.PreviewCardSmall = dipOnly ? Array.Empty<string>() : _ct.CardSmall;
-        _hud.CarTourCaption = _ctWait ? null : shot.Caption;
+        var scene = CarSceneOf(idx, u);
+        _hud.CarTourCaption = _ctWait ? null : scene.caption;
+        _hud.CarTourCaptionAge = scene.t;
         _hud.CarSpecRows = _ctSpecs;
         _hud.CarSpecTitle = "TECHNICAL DATA";
         _hud.CarSpecAlpha = !_ctWait && shot.Specs ? Math.Clamp(u / 1.0f, 0f, 1f) * Math.Clamp((shot.Dur - u) / 0.5f, 0f, 1f) : 0f;
@@ -190,15 +217,33 @@ public partial class RaceScene
     {
         int idx = CarShotAt(_ctWait ? 0 : _ctT, out float u);
         var s = _ct.Shots[idx];
-        float k = Mathf.SmoothStep(0, 1, Math.Clamp(u / s.Dur, 0f, 1f));
-        Vector3 eye = _car.Pos + _car.Rot * s.Eye0.Lerp(s.Eye1, k);
+        float lin = Math.Clamp(u / s.Dur, 0f, 1f);
+        float k = s.Ease switch
+        {
+            TourEase.Linear => lin,
+            TourEase.Out => 1f - MathF.Pow(1f - lin, 2.5f),
+            TourEase.In => MathF.Pow(lin, 2.2f),
+            TourEase.Snap => 1f - MathF.Pow(1f - lin, 5f),
+            _ => Mathf.SmoothStep(0, 1, lin),
+        };
+        Vector3 local = s.Eye0.Lerp(s.Eye1, k);
+        if (s.Shake > 0 && !_ctWait)
+        {
+            // a hand-held shake that grows with the throttle (the engine shakes the camera)
+            float amp = s.Shake * (0.4f + 0.6f * CarTourThrottle()), t = _ctT * 23f;
+            local += new Vector3(MathF.Sin(t * 1.7f) + MathF.Sin(t * 3.1f) * 0.5f, MathF.Sin(t * 2.3f + 1f) + MathF.Sin(t * 4.3f) * 0.5f, MathF.Sin(t * 1.3f + 2f)) * amp;
+        }
+        Vector3 eye = _car.Pos + _car.Rot * local;
         Vector3 look = _car.Pos + _car.Rot * s.Look0.Lerp(s.Look1, k);
         Vector3 dir = (look - eye).Normalized();
         _cam.Scenic(_car.Pos, eye - _car.Pos, dt);
-        _cam.Fov = s.Fov;
+        _cam.Fov = float.IsNaN(s.Fov1) ? s.Fov : Mathf.Lerp(s.Fov, s.Fov1, k);
         _cam.Near = 0.15f;
         _cam.Far = 600f;
-        _cam.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), eye);
+        var basis = Basis.LookingAt(dir, Vector3.Up);
+        float roll = Mathf.Lerp(s.Roll0, s.Roll1, k);
+        if (roll != 0) basis = basis.Rotated(dir, Mathf.DegToRad(roll));      // (the horizon tilts: the angle of the chase films)
+        _cam.GlobalTransform = new Transform3D(basis, eye);
         _cam.ListenAt(eye, dir);
     }
 
@@ -206,14 +251,14 @@ public partial class RaceScene
     float CarTourThrottle()
     {
         if (_ctWait) return 0f;
-        int idx = CarShotAt(_ctT, out float u);
-        var s = _ct.Shots[idx];
-        switch (s.Rev)
+        int idx = CarShotAt(_ctT, out float shotU);
+        var (_, rev, u, dur) = CarSceneOf(idx, shotU);
+        switch (rev)
         {
             case TourRev.Blip:
                 return u is >= 1.0f and < 1.5f ? 0.6f : u is >= 2.6f and < 3.2f ? 0.85f : 0f;
             case TourRev.Sweep:
-                if (u < 0.6f || u > s.Dur - 1.3f) return 0f;
+                if (u < 0.6f || u > dur - 1.3f) return 0f;
                 return Math.Clamp((u - 0.6f) / 1.8f, 0f, 1f);
             case TourRev.Lift:
                 return u is >= 0.3f and < 2.2f ? 1f : u is >= 3.4f and < 4.2f ? 1f : 0f;

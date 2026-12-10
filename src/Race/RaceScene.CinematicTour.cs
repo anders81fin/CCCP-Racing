@@ -43,9 +43,42 @@ public partial class RaceScene
         new(1250, 1700, 20, -14, 12, 12, -8, 7, 62),           // home along the snowy road
     };
 
-    void CinematicTourCamera(float dt)
+    static readonly LapShot[] AtomgradLapShots =
     {
-        var shots = _trackId == "ilyich" ? IlyichLapShots : SiberiaLapShots;
+        new(0, 60, 20, -12, 15, 12, -7, 6, 56),               // crane down from the checkpoint
+        new(60, 150, 12, -6, 4, 9, -5, 3.2f, 66),             // low chase over the rails
+        new(150, 260, -15, 14, 8, -10, 17, 9, 60),            // the zone's forest, front three-quarter
+        new(260, 350, 8, -22, 8, -6, -24, 6, 56),             // the road along the wrecks in profile
+        new(350, 440, 14, -10, 5, 10, -12, 4, 64),            // under the pipe bridge
+        new(440, 560, -16, 16, 9, -12, 20, 12, 58),           // the channel straight, from ahead
+        new(560, 650, 12, -8, 4, 8, -9, 3.5f, 66),            // behind the mixers
+        new(650, 780, 20, 4, 10, 14, 3, 6, 60),               // the town's canyon, chasing high
+        new(780, 840, -14, -10, 6, -9, -12, 5, 62),           // the culture house bend
+        new(840, 925, 16, 10, 9, 10, 8, 6, 58),               // down to the wash
+        new(925, 1300, 14, 10, 12, 4, 9, 16, 54),             // the dosimetrist's line
+    };
+
+    static readonly LapShot[] BonusLapShots =
+    {
+        new(0, 60, 18, -12, 14, 12, -8, 5, 56),               // crane down at the start, beside the field track sign
+        new(60, 130, 12, -6, 4, 9, -5, 3.2f, 66),             // low chase along the western start straight
+        new(130, 230, -15, 14, 8, -10, 17, 9, 60),            // the climbing hairpin, front three-quarter
+        new(230, 330, 8, -18, 7, -6, -20, 6, 56),             // the tanks' crossing in profile
+        new(330, 430, 14, -10, 5, 10, -12, 4, 64),            // the inner loop on concrete
+        new(430, 540, 16, 6, 12, 10, 5, 8, 60),               // through the hall, chasing high
+        new(540, 660, 12, -8, 4, 8, -9, 3.5f, 66),            // the old fields' mud
+        new(660, 780, 20, 4, 10, 14, 3, 6, 60),               // gravel on the east ridge
+        new(780, 870, -14, -10, 6, -9, -12, 5, 62),           // over the crests
+        new(870, 960, 16, 10, 9, 10, 8, 6, 58),               // past the field camp
+        new(960, 1300, 14, 10, 12, 4, 9, 16, 54),             // home to the sign
+    };
+
+    /// <summary>The road-based lap shots of a track (null: it has none).</summary>
+    LapShot[] DroneLapShots() => _trackId == "ilyich" ? IlyichLapShots : _trackId == "siberia" ? SiberiaLapShots : _trackId == "atomgrad" ? AtomgradLapShots : _trackId == "bonus" ? BonusLapShots : null;
+
+    /// <summary>The camera of the lap shot at the car's road metre: hard cut at a shot's start, a quick settle inside it.</summary>
+    void LapShotPose(LapShot[] shots, float dt, out Vector3 eyeOut, out Vector3 targetOut, out float fovOut)
+    {
         int metre = TourMetre(_scRoad);
         // The Ilyich car starts just before the line, inside the barn.
         if (!_tourHalf && metre > _track.Center.Length * 4 / 5) metre = 0;
@@ -67,13 +100,20 @@ public partial class RaceScene
         _cinematicEye = _cinematicEye.Lerp(eye, blend);
         _cinematicTarget = _cinematicTarget.Lerp(target, blend);
         _cinematicShot = index;
+        eyeOut = _cinematicEye; targetOut = _cinematicTarget; fovOut = shot.Fov;
+    }
+
+    void CinematicTourCamera(float dt)
+    {
+        var shots = _trackId == "ilyich" ? IlyichLapShots : SiberiaLapShots;
+        LapShotPose(shots, dt, out Vector3 eye, out Vector3 target, out float fov);
         _cam.ShakeEnabled = false;
         // Scenic updates the car's spatial-audio listener before the movie's precise camera pose.
-        _cam.Scenic(_car.Pos, _cinematicEye - _car.Pos, dt);
-        _cam.Fov = shot.Fov;
+        _cam.Scenic(_car.Pos, eye - _car.Pos, dt);
+        _cam.Fov = fov;
         _cam.Near = 0.2f;
         _cam.Far = 600f;
-        _cam.GlobalTransform = new Transform3D(Basis.LookingAt(_cinematicTarget - _cinematicEye, Vector3.Up), _cinematicEye);
+        _cam.GlobalTransform = new Transform3D(Basis.LookingAt(target - eye, Vector3.Up), eye);
         _scLightClock = _trackId == "ilyich" ? 2.7f : 1.2f;
     }
 }

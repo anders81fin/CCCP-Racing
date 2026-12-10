@@ -292,6 +292,8 @@ src/Race/DayNight.cs
 src/Race/DayNight.cs.uid
 src/Race/DriverInput.cs
 src/Race/DriverInput.cs.uid
+src/Race/DroneCuts.cs
+src/Race/DroneCuts.cs.uid
 src/Race/DroneFilm.cs
 src/Race/DroneFilm.cs.uid
 src/Race/DroneTourData.Atomgrad.cs

@@ -55,9 +55,9 @@ static partial class DroneTourData
         /// <summary>(from road metre, to road metre, text): shown while the car drives the lap.</summary>
         public static readonly (int from, int to, string text)[] LapCaptions =
         {
-            (20, 120, "WESTERN START STRAIGHT - GAI LIMIT 100"),
+            (20, 120, "THE START STRAIGHT - THE FIRST BEND COMES FAST"),
             (130, 215, "BRAKE FOR THE CLIMBING HAIRPIN"),
-            (230, 290, "WATCH FOR CROSSING TANKS"),
+            (230, 290, "THE BUK BATTERY WATCHES THE ROAD"),
             (330, 405, "THE INNER LOOP TURNS ON CONCRETE"),
             (435, 525, "THROUGH THE HALL - WATCH FOR OIL"),
             (555, 635, "THE OLD FIELDS STILL HOLD THEIR MUD"),

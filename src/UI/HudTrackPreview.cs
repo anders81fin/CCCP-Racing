@@ -60,7 +60,7 @@ public partial class Hud
         if (PreviewTitle != null) DrawLessonHeading(r, PreviewTitle, PreviewSubtitle);
         else if (PreviewTell is { Length: > 0 })
             DrawLessonTell(r, PreviewTell, Array.Empty<SchoolKey>());
-        else if (!string.IsNullOrEmpty(PreviewCaption)) DrawLessonCaption(PreviewCaption, r);
+        else if (!string.IsNullOrEmpty(PreviewCaption)) { if (PreviewCaptionTyped) DrawTourCaption(PreviewCaption, r); else DrawLessonCaption(PreviewCaption, r); }
         if (CarTour) DrawCarTourExtras(r);
         if (PreviewCardAlpha > 0) DrawPreviewCard(r);
         if (PreviewFullscreen && !PreviewMovie)

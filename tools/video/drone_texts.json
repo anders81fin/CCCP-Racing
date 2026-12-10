@@ -5,9 +5,9 @@
       "ILYICH´S LAMP"
     ],
     "card_small": [
-      "ILYICH IS LENIN: VLADIMIR ILYICH ULYANOV.",
-      "AFTER THE REVOLUTION HE PLANNED TO ELECTRIFY THE WHOLE COUNTRY,",
-      "AND VILLAGERS CALLED THE FIRST ELECTRIC BULBS \"ILYICH´S LAMPS\".",
+      "AFTER THE REVOLUTION, VLADIMIR ILYICH ULYANOV AKA LENIN",
+      "PLANNED TO ELECTRIFY THE WHOLE COUNTRY.",
+      "VILLAGERS CALLED THE FIRST ELECTRIC BULBS \"ILYICH´S LAMPS\".",
       "THIS COLLECTIVE FARM (KOLKHOZ) IS NAMED AFTER THAT LAMP."
     ],
     "captions": [
@@ -15,13 +15,13 @@
         "statue",
         5.0,
         10.0,
-        "THE GREATEST DEED OF COMRADE ILYICH: ELECTRICITY"
+        "ELECTRIFICATION WAS THE GREATEST DEED OF COMRADE ILYICH"
       ],
       [
         "statue",
         15.4,
         10.0,
-        "NIGHT HAS BEEN ABOLISHED BY ILYICH´S LAMP"
+        "ILYICH´S LAMP HAS ABOLISHED THE NIGHT"
       ],
       [
         "transformer",
@@ -45,13 +45,13 @@
         "pond",
         -5.0,
         5.2,
-        "THE HARVEST BUILT THE PARTY A DACHA"
+        "THE PARTY BUILT A DACHA TO WITNESS THE HARVEST"
       ],
       [
         "pond",
         0.8,
         5.6,
-        "FRIENDLY GUESTS COME TO HUNT DUCKS"
+        "FRIENDLY GUESTS COME TO HUNT THE DUCK"
       ],
       [
         "fishermen",
@@ -63,13 +63,13 @@
         "orbit_end",
         0.5,
         6.0,
-        "EVERYONE IS EQUAL - THE DACHA ONLY HAS MORE ROOM"
+        "EVERYONE IS EQUAL - THE DACHA ONLY HAS MORE ELECTRICITY"
       ],
       [
         "orbit_end",
         7.4,
         6.2,
-        "BE HAPPY OR DISAPPEAR - EVERYONE CHOOSES FREELY"
+        "EVERYONE IS HAPPY HERE - THE OTHERS HAVE BEEN TRANSFERRED"
       ],
       [
         "homeward",
@@ -208,13 +208,13 @@
         "airbase",
         0.4,
         4.0,
-        "THE AIR FORCE IS READY."
+        "FULL AFTERBURNER. FOR THE PARTY."
       ],
       [
         "runway",
         2.1,
         5.0,
-        "FULL AFTERBURNER. FOR THE PARTY."
+        "THE AIR FORCE IS READY."
       ],
       [
         "west",
@@ -233,6 +233,48 @@
         3.2,
         4.8,
         "LEAVING REQUIRES AUTHORISATION."
+      ]
+    ],
+    "lap_captions": [
+      [
+        40,
+        160,
+        "DEEP SNOW AND SOFT SNOWBANKS - STAY ON THE ROAD"
+      ],
+      [
+        230,
+        330,
+        "THE HAIRPIN IS SNOW-COVERED - BRAKE EARLY, TURN SMOOTHLY"
+      ],
+      [
+        380,
+        470,
+        "THE RADAR WATCHES THE ROAD. THE ROAD DOES NOT MIND."
+      ],
+      [
+        520,
+        630,
+        "A MIK TAXIS OUT - GIVE IT THE ROAD"
+      ],
+      [
+        680,
+        790,
+        "THE RUNWAY IS THE ROAD - FLAT AND FAST"
+      ],
+      [
+        830,
+        950,
+        "THE ROAD NARROWS BETWEEN SNOW WALLS - KEEP IT CLEAN"
+      ],
+      [
+        1040,
+        1130,
+        "THE FROZEN RIVER - THE ICE HOLDS. PROBABLY."
+      ],
+      [
+        1180,
+        1300,
+        "THE CAMP GATE IS OPEN. NOBODY USES IT."
       ]
     ]
   },
@@ -348,27 +390,22 @@
       [
         440,
         525,
-        "GAI ON THE CHANNEL STRAIGHT - LIMIT 90"
+        "WATCH OUT FOR POTHOLES ON THE CHANNEL STRAIGHT"
       ],
       [
-        560,
-        640,
-        "CONCRETE MIXERS AHEAD - STAY BEHIND THEM"
+        590,
+        740,
+        "THREE 90-DEGREE CORNERS - THE HANDBRAKE IS YOUR FRIEND"
       ],
       [
-        840,
-        915,
-        "WASH IT OFF AT THE STATION"
+        790,
+        890,
+        "WASH CONTAMINATION OFF AT THE STATION"
       ],
       [
-        915,
-        960,
-        "OVER THE NORM? THE DOSIMETRIST"
-      ],
-      [
-        960,
-        1010,
-        "STOPS YOU AT THE LINE"
+        890,
+        954,
+        "OVER THE NORM? THE DOSIMETRIST STOPS YOU AT THE LINE"
       ]
     ]
   },
@@ -462,7 +499,7 @@
       [
         20,
         120,
-        "WESTERN START STRAIGHT - GAI LIMIT 100"
+        "THE START STRAIGHT - THE FIRST BEND COMES FAST"
       ],
       [
         130,
@@ -472,7 +509,7 @@
       [
         230,
         290,
-        "WATCH FOR CROSSING TANKS"
+        "THE BUK BATTERY WATCHES THE ROAD"
       ],
       [
         330,

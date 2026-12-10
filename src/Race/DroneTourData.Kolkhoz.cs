@@ -30,24 +30,24 @@ static partial class DroneTourData
         public static readonly string[] CardBig = { "KOLKHOZ NO.3", "ILYICH´S LAMP" };
         public static readonly string[] CardSmall =
         {
-            "ILYICH IS LENIN: VLADIMIR ILYICH ULYANOV.",
-            "AFTER THE REVOLUTION HE PLANNED TO ELECTRIFY THE WHOLE COUNTRY,",
-            "AND VILLAGERS CALLED THE FIRST ELECTRIC BULBS \"ILYICH´S LAMPS\".",
+            "AFTER THE REVOLUTION, VLADIMIR ILYICH ULYANOV AKA LENIN",
+            "PLANNED TO ELECTRIFY THE WHOLE COUNTRY.",
+            "VILLAGERS CALLED THE FIRST ELECTRIC BULBS \"ILYICH´S LAMPS\".",
             "THIS COLLECTIVE FARM (KOLKHOZ) IS NAMED AFTER THAT LAMP.",
         };
         /// <summary>(waypoint mark, seconds after it, seconds shown, text).</summary>
         public static readonly (string mark, float after, float length, string text)[] Captions =
         {
-            ("statue", 5.0f, 10.0f, "THE GREATEST DEED OF COMRADE ILYICH: ELECTRICITY"),
-            ("statue", 15.4f, 10.0f, "NIGHT HAS BEEN ABOLISHED BY ILYICH´S LAMP"),
+            ("statue", 5.0f, 10.0f, "ELECTRIFICATION WAS THE GREATEST DEED OF COMRADE ILYICH"),
+            ("statue", 15.4f, 10.0f, "ILYICH´S LAMP HAS ABOLISHED THE NIGHT"),
             ("transformer", 1.0f, 5.2f, "SO THE KOLKHOZ NEVER SLEEPS"),
             ("barns", 2.6f, 5.0f, "THE NIGHT SHIFT HEADS OUT TO WORK"),
             ("fields", -1.9f, 10.0f, "WORKING HARD OR HARDLY WORKING - SAME PAY"),
-            ("pond", -5.0f, 5.2f, "THE HARVEST BUILT THE PARTY A DACHA"),
-            ("pond", 0.8f, 5.6f, "FRIENDLY GUESTS COME TO HUNT DUCKS"),
+            ("pond", -5.0f, 5.2f, "THE PARTY BUILT A DACHA TO WITNESS THE HARVEST"),
+            ("pond", 0.8f, 5.6f, "FRIENDLY GUESTS COME TO HUNT THE DUCK"),
             ("fishermen", 2.0f, 5.4f, "BUT KALEV THE DUCK IS UNTOUCHABLE"),
-            ("orbit_end", 0.5f, 6.0f, "EVERYONE IS EQUAL - THE DACHA ONLY HAS MORE ROOM"),
-            ("orbit_end", 7.4f, 6.2f, "BE HAPPY OR DISAPPEAR - EVERYONE CHOOSES FREELY"),
+            ("orbit_end", 0.5f, 6.0f, "EVERYONE IS EQUAL - THE DACHA ONLY HAS MORE ELECTRICITY"),
+            ("orbit_end", 7.4f, 6.2f, "EVERYONE IS HAPPY HERE - THE OTHERS HAVE BEEN TRANSFERRED"),
             ("homeward", 1.0f, 3.2f, "WELCOME TO THE KOLKHOZ"),
             ("homeward", 4.4f, 3.9f, "OUR SHIFT STARTS NOW"),
         };

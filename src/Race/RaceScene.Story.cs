@@ -106,6 +106,7 @@ public partial class RaceScene
         if (e is InputEventKey { Keycode: Key.Alt }) return true;
         if (Time.GetTicksMsec() - _storyShownMsec < StoryGuardMsec) return true;      // (swallowed: the page has not been up long enough to be read)
         bool skip = e is InputEventKey { Keycode: Key.Escape } or InputEventJoypadButton { ButtonIndex: JoyButton.B };
+        if (!skip && _hud.StoryTyping) { _hud.StoryFinish(); return true; }      // (the first key shows the page whole, the next turns it)
         if (!skip && ++_storyPage < _story.Length) { ShowStoryPage(); return true; }
         EndStory();
         return true;

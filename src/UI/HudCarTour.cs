@@ -8,6 +8,9 @@ public partial class Hud
     /// <summary>A car's tour is up (T on the FUEL card): the track tour's full screen frame with the car's own captions, gauges and data card.</summary>
     public bool CarTour, CarTourLocked;
     public string CarTourCaption;
+    /// <summary>Seconds since the caption's scene began: the caption types itself out (CarCaptionRate letters a second), the box has its whole size from the start.</summary>
+    public float CarTourCaptionAge;
+    const float CarCaptionRate = 26f;
     /// <summary>The data card's rows, "LABEL|VALUE", and how much of it shows (0..1).</summary>
     public string[] CarSpecRows = Array.Empty<string>();
     public string CarSpecTitle = "";
@@ -24,6 +27,52 @@ public partial class Hud
         return best < 0 ? new[] { text } : new[] { text[..best], text[(best + 1)..] };
     }
 
+    /// <summary>The caption's lines typing out letter by letter, as the menus' headings do: every line is anchored by its whole width so the letters already there stay where they are; the key sound follows the letters.</summary>
+    void DrawCaptionTyped(string[] lines, float cx, float y, float alpha) => DrawTypedLines(lines, cx, y, alpha, CarTourCaptionAge, CarCaptionRate, 1);
+
+    void DrawTypedLines(string[] lines, float cx, float y, float alpha, float age, float rate, int scale)
+    {
+        int left = Math.Max(0, (int)(age * rate));
+        float step = 11 * scale;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            int n = Math.Clamp(left, 0, lines[i].Length);      // (not below 0: the second line has not begun while the first types)
+            left -= lines[i].Length + 1;      // (the space the line was broken at)
+            _typewriterSound.Letters(lines[i], n);
+            if (n <= 0) continue;
+            float x = Mathf.Floor(cx - PixelFont.Measure(lines[i], scale) * 0.5f);
+            PixelFont.Draw(this, lines[i][..n], new Vector2(x, y + step * i), new Color(Gold, alpha), scale, new Color(0.3f, 0, 0, alpha));
+            if (n < lines[i].Length && (int)(_clock * 3) % 2 == 0)
+                DrawRect(new Rect2(x + PixelFont.Measure(lines[i][..n], scale) + scale, y, 3 * scale, 7 * scale), new Color(Gold, alpha));      // (the cursor)
+        }
+    }
+
+    /// <summary>A track tour's caption (set by the preview): types itself out in one line or two, in the large letters whenever the halves fit the screen.</summary>
+    public bool PreviewCaptionTyped;
+    string _tourCaption = ""; float _tourCaptionSince;
+    const float TourCaptionRate = 22f;
+
+    void DrawTourCaption(string text, Rect2 area)
+    {
+        if (text != _tourCaption) { _tourCaption = text; _tourCaptionSince = _clock; }
+        float width = area.Size.X - 16;
+        int scale = 2;
+        string[] lines;
+        if (PixelFont.Measure(text, 2) <= width) lines = new[] { text };
+        else
+        {
+            lines = CaptionLines(text, 0f);      // (always broken in two at the middle space)
+            if (lines.Length < 2 || PixelFont.Measure(lines[0], 2) > width || PixelFont.Measure(lines[1], 2) > width)
+            {
+                scale = 1;
+                lines = CaptionLines(text, width);
+            }
+        }
+        float inset = area.Size == Screen ? 84 : Math.Min(84, Mathf.Floor(area.Size.Y * 0.31f));
+        float y = Mathf.Floor(area.End.Y - inset) - 11 * scale * (lines.Length - 1);
+        DrawTypedLines(lines, area.GetCenter().X, y, 1f, _clock - _tourCaptionSince, TourCaptionRate, scale);
+    }
+
     void DrawCarTourExtras(Rect2 r)
     {
         if (Clean) return;
@@ -35,8 +84,7 @@ public partial class Hud
             float w = 0;
             foreach (var l in lines) w = Math.Max(w, PixelFont.Measure(l, 1));
             DrawRect(new Rect2(Mathf.Floor(cx - w / 2 - 8), y - 5, Mathf.Ceil(w) + 16, 11 * lines.Length + 8), new Color(0, 0, 0, 0.62f));
-            for (int i = 0; i < lines.Length; i++)
-                PixelFont.DrawCentered(this, lines[i], cx, y + 11 * i, Gold, 1, new Color(0.3f, 0, 0));
+            DrawCaptionTyped(lines, cx, y, 1f);
         }
         // The gauges: the revs and the boost, small, at the bottom left (the dashboard of a car that stands still).
         if (CarRedline > 0)
@@ -71,7 +119,7 @@ public partial class Hud
                 PixelFont.Draw(this, kv.Length > 1 ? kv[1] : "", new Vector2(box.Position.X + 96, y), new Color(Paper, a), 1, new Color(0, 0, 0, a));
             }
             if (!string.IsNullOrEmpty(CarTourCaption))
-                PixelFont.DrawCentered(this, CarTourCaption, cx, box.End.Y + 12, new Color(Gold, a), 1, new Color(0.3f, 0, 0, a));
+                DrawCaptionTyped(new[] { CarTourCaption }, cx, box.End.Y + 12, a);
         }
     }
 }

@@ -130,6 +130,17 @@ public partial class Weather : Node3D
         _pb = GeneratorOwnership.Playback(_hiss);
     }
 
+    /// <summary>A strike now: the flash, the thunder a moment after it, and the tape's event.</summary>
+    void Strike()
+    {
+        _flashT = 0;
+        _thunderIn = _rng.RandfRange(0.4f, 2.2f);
+        TapeFx?.Fx(new CCCPRacing.Race.TapeEvent(0f, CCCPRacing.Race.TapeEventType.Effect, Kind: CCCPRacing.Race.TapeFxKind.Lightning, Effect: CCCPRacing.Race.TapeEffect.Smoke, Param: _thunderIn, Life: _thunderIn + 3.2f));
+    }
+
+    /// <summary>A film's cue: a strike now, storm or not (the drone tour's caption says the lightning is part of the plan, and the camera is at the reactors).</summary>
+    public void CueStrike() { if (!TapeDriven) Strike(); }
+
     /// <summary>Per frame: the weather at this time of day (laps). The road's wetness goes to the tyres.</summary>
     public void Tick(float clock, float dt)
     {
@@ -163,9 +174,7 @@ public partial class Weather : Node3D
             if (_nextStrike <= 0)
             {
                 _nextStrike = _rng.RandfRange(6f, 14f);
-                _flashT = 0;
-                _thunderIn = _rng.RandfRange(0.4f, 2.2f);
-                TapeFx?.Fx(new CCCPRacing.Race.TapeEvent(0f, CCCPRacing.Race.TapeEventType.Effect, Kind: CCCPRacing.Race.TapeFxKind.Lightning, Effect: CCCPRacing.Race.TapeEffect.Smoke, Param: _thunderIn, Life: _thunderIn + 3.2f));
+                Strike();
                 if (OS.HasEnvironment("WEATHERDBG")) GD.Print($"weather: lightning at clock {clock:F2}");
             }
         }

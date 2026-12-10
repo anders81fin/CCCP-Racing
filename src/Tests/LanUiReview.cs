@@ -33,7 +33,7 @@ public partial class LanUiReview : Node
             foreach(var (id,pageNo) in new[]{("intro",0),("intro",1),("intro_posting",0),("intro_posting",1),("post_atomgrad",1),("fuel_sputnik",0),("finale",0),("finale",2)})
             {
                 var pages=CCCPRacing.Race.StoryScript.For(id);var pg=pages[pageNo];
-                h.StoryTitle=pg.Title.Replace("{NAME}","AJK 928");h.StoryBody=pg.Body.Select(l=>l.Replace("{NAME}","AJK 928")).ToArray();h.StoryPage=pageNo;h.StoryPages=pages.Length;h.StoryOn=true;h.StoryStamp=pg.Stamp;h.StoryPageShown();
+                h.StoryTitle=pg.Title.Replace("{NAME}","AJK 928");h.StoryBody=pg.Body.Select(l=>l.Replace("{NAME}","AJK 928")).ToArray();h.StoryPage=pageNo;h.StoryPages=pages.Length;h.StoryOn=true;h.StoryStamp=pg.Stamp;h.StoryPageShown();h.StoryFinish();
                 if(pg.Stamp!=null)await ToSignal(GetTree().CreateTimer(1.3),"timeout");
                 h.QueueRedraw();
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

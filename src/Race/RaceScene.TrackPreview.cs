@@ -166,6 +166,7 @@ public partial class RaceScene
         // The officer's card already presents these lines; keep only distinct scene captions.
         _hud.PreviewCaption = _previewTitle || (_sc.Steps.Length > 0
             && Array.IndexOf(_sc.Current.step.Tell, _sc.Caption) >= 0) ? null : _sc.Caption;
+        _hud.PreviewCaptionTyped = DroneFilm.For(_trackId) is { Ready: true };      // (a track's drone tour types its captions out; the environment tours and school scenes do not)
         // Restore the original two-line introduction cards over the moving video.
         if (!_previewTitle && _sc.Steps.Length > 0 && !string.IsNullOrEmpty(_sc.Caption) && _previewTellFrom < 0)
             _previewTellFrom = _sc.Total;

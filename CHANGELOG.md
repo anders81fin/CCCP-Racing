@@ -3,6 +3,16 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.936
+
+- TRACK TOURS (T): the tours of KOLKHOZ, SIBERIA, ATOMGRAD-4 and POLIGON are now filmed as quick camera cuts, like the car tours. The camera looks at the road and the landmarks from outside the loop and stays high above the forest
+- TRACK TOURS: the lap of the tour is driven by the recorded lap of the title screen, with diesel from the start, instead of the autopilot. The tour ends as soon as the car crosses the finish line
+- TRACK TOURS: the captions are typed out with the key sound, on one or two lines so that the letters stay large. The captions of the lap tell only about things that are on the road during the tour
+- KOLKHOZ tour: the whole statue of Ilyich with its plinth, the pond with the boat and the close-up of Kalev the duck, and after them the dacha, the water mill, the well, the church and the village
+- ATOMGRAD-4 tour: the survey robot is filmed on its real place, the catfish jumps in front of the camera, the ferris wheel is seen from the open road and the lightning strikes at the reactors. The red plaque of the robot sits on a flat plate
+- CAR TOUR: quick cuts with eases, tilts and shake, at a pace of its own for each car
+- The letters of the Ministry: the telegram cards are typed out with pauses between the sentences and the key sound. The letters of SIBERIA, ATOMGRAD-4 and POLIGON have no lines about the bear or Ludmila, and the SIBLAG letter tells that the ploughs have the right of way
+
 ## 0.935
 
 - SOCIALIST RALLY: the Ministry writes to you. A letter of four pages opens the first rally of a file, with the DIESEL INFO between the second and the third page and the KOLKHOZ tour after the last one. Every other track has a letter at its first start, followed by its tour, and PETROL, ROCKET FUEL and SPUTNIK have a page when you choose them for the first time, followed by their INFO. Any key turns a page, Esc or B skips the letter. Each letter is shown once for a file

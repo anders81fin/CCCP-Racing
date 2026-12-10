@@ -18,7 +18,7 @@ public partial class TypewriterSound : Node
     }
 
     public void BeginFrame() => _visible.Clear();
-    public void Letters(string text, int count) => _visible[text] = count;
+    public void Letters(string text, int count) => _visible[text] = Math.Clamp(count, 0, text.Length);
 
     public void EndFrame(string context)
     {

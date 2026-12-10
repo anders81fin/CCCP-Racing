@@ -435,9 +435,9 @@ public partial class Hud
     };
 
     /// <summary>The instructor's head (32x34), top-left at at; a speech bubble to his right when he says something.</summary>
-    void Instructor(Vector2 at, string says, int scale = 2)
+    void Instructor(Vector2 at, string says, int scale = 2, string[] sprite = null)
     {
-        DrawSprite(Officer, at, scale, false, ch => ch switch
+        DrawSprite(sprite ?? Officer, at, scale, false, ch => ch switch
         {
             'C' => new Color(0.3f, 0.36f, 0.22f), 'R' => new Color(0.75f, 0.12f, 0.08f), 'G' => Gold, 'V' => new Color(0.08f, 0.07f, 0.06f),
             'K' => new Color(0.9f, 0.7f, 0.6f), 'k' => new Color(0.78f, 0.55f, 0.47f), 'E' => new Color(0.12f, 0.06f, 0.05f),

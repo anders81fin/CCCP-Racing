@@ -54,11 +54,14 @@ public partial class RaceScene
     /// <summary>The bundled lap's car at the replay clock (its fuel list), or null (the record set tells, as before).</summary>
     FuelGrade? BundledFuelNow()
     {
-        if (!BundledTitleReplay || _bundledTitleFuels == null) return null;
+        if (!(BundledTitleReplay || _droneGhostLap) || _bundledTitleFuels == null) return null;
         int at = 0;
         for (int i = 0; i < _bundledTitleFuels.Length; i++) if (_bundledTitleFuels[i].T <= _replayClock) at = i;
         return (FuelGrade)_bundledTitleFuels[at].Grade;
     }
+
+    /// <summary>The car the in-game track tour shows before its lap: the one the bundled take starts on (the lap's first fuel, the diesel), so the car does not change as the lap begins.</summary>
+    FuelGrade TourStartFuel => _bundledTitleFuels is { Length: > 0 } f ? (FuelGrade)f[0].Grade : FuelGrade.Diesel;
 
     /// <summary>The recorded background lap of the track built now (assets/replays/TRACK-title-rally.*).</summary>
     string BundledRallyTake => $"res://assets/replays/{_track.Id}-title-rally";

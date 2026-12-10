@@ -35,6 +35,41 @@ public partial class RaceScene
     float[] _droneEyeAlt = Array.Empty<float>(), _droneTargetAlt = Array.Empty<float>();   // absolute heights per path row
     float _droneCarY, _droneCarYVel, _droneBaseY, _droneBaseYVel, _droneLift, _droneLiftVel, _droneYaw, _dronePitch, _droneYawVel, _dronePitchVel;
     bool _droneAnglesReady;
+    // The in-game tour's lap can be the owner's own recorded lap (the title's bundled take, assets/replays) instead of the instructions' autopilot: the ghost poses the car, the world ticks beside it.
+    bool _droneGhostLap;
+    int _droneLastMetre;
+    float _droneGhostClock;
+    /// <summary>Whether the lap about to start is flown by the bundled take: only with the cut list (the in-game tour), a take for this track, and no --drone-autopilot.</summary>
+    void DroneGhostLapBegin()
+    {
+        _droneGhostLap = _droneCuts != null && _bundledTitleGhost != null && _bundledTitleGhost.Count > 30
+            && !Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--drone-autopilot");
+        _droneGhostClock = 0f;
+        if (_droneGhostLap) _bundledTitleGhost.Rewind();
+    }
+
+    /// <summary>One physics tick of the tour lap flown by the take: the car is posed as it was driven; the world's own ticks run beside it.</summary>
+    void DroneGhostLapTick(float dt)
+    {
+        SchoolDrive(dt);      // (the tour's beat: the captions, the cues, the film's clocks; it leaves the car to the take now)
+        var ghost = _bundledTitleGhost;
+        _droneGhostClock += dt;
+        _replayClock = Math.Min(_droneGhostClock, ghost.Duration);
+        var ev = ghost.Apply(_replayClock, _car, dt);
+        _wood.Tick(dt);
+        _scenery.Tick(dt, _car, false);
+        _cones?.Tick(dt, _car);
+        TickActors(dt, replay: false, afterCar: false);
+        _maxImpact = ev.Impact; _impactMaterial = ev.ImpactMaterial; _impactBroke = ev.ImpactBroke; _impactBirch = false;
+        TickActors(dt, replay: false, afterCar: true);
+        _vegetation.Tick(dt, _car);
+        HitFeedback(dt, ev.Pothole, ev.Suspension);
+        UpdateBackfire(dt);
+        _fx.Emit(_car, dt);
+        if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
+    }
+
+    DroneCut[] _droneCuts;      // the in-game tour's cut list (DroneCuts.cs); null: the baked drone flight and the chase drone, as the film and the capture have them
     Vector3 _droneLogTarget, _droneLogEye, _droneCarPrev, _droneCarSpeed;
 
     static string DroneArg(string name) =>
@@ -155,6 +190,10 @@ public partial class RaceScene
         _cam.ShakeEnabled = false;
         _droneT = 0;
         _droneCamReady = _droneAnglesReady = false;
+        _droneCuts = (preview || Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--drone-cuts")) && !Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--drone-no-cuts") ? DroneCuts.For(_trackId) : null;      // (--drone-cuts: a capture or a test flies the cuts too)
+        _cinematicShot = -1;
+        _droneGhostLap = false;
+        _droneLastMetre = 0;
         _droneLapEnd = -1f;
         _droneStartT = -1f;
         _droneCued = new bool[_film.Cues.Length];
@@ -261,7 +300,7 @@ public partial class RaceScene
     void StopDroneTour()
     {
         if (!_droneTour) return;
-        _droneTour = false;
+        _droneTour = false; _droneGhostLap = false;
         foreach (var (actor, tick) in _droneTicks) actor.Tick = tick;
         _droneTicks.Clear();
         foreach (var (marker, visible) in _droneMarkers) marker.Visible = visible;
@@ -286,7 +325,10 @@ public partial class RaceScene
             case "hunt": _scBoat?.CueSchoolShot(0.6f); break;      // the duck hunt's shot, for the drone's pass over the pond
             case "column": _columnAll?.CueSchoolCamp(); break;     // the volunteers set off from the middle of the camp
             case "train": _zoneAll?.CueSchoolTrain(); break;       // the goods train sets out for the level crossing
-            case "fish": _zoneAll?.CueSchoolFish(); break;         // the catfish jumps as the drone passes the channel
+            case "fish": if (_droneCuts == null) _zoneAll?.CueSchoolFish(); break;         // the catfish jumps as the drone passes the channel
+            case "strike": _weather?.CueStrike(); break;          // a flash and thunder at the reactors, where the caption speaks of the lightning
+            case "fishA": if (_droneCuts != null) _zoneAll?.CueSchoolFish(100f); break;    // the cut list's channel shots: the catfish jumps right where the camera waits
+            case "fishB": if (_droneCuts != null) _zoneAll?.CueSchoolFish(45f); break;
             case "sortie":                                         // a MiK taxis out and takes off
                 if (_jets != null) { _jets.Ploughs = null; _jets.CueSchoolSortie(); }
                 break;
@@ -357,27 +399,41 @@ public partial class RaceScene
             {
                 _droneStartT = t;
                 ApplyWorld(DroneLapWorld());      // (the ploughs and the column would hold the lap up)
-                _car.SetControls(false, false, 0f, false);
-                DroneLogLine($"DRONE MARK lap_start t={t:F3}");
+                DroneGhostLapBegin();
+                if (!_droneGhostLap) _car.SetControls(false, false, 0f, false);
+                DroneLogLine($"DRONE MARK lap_start t={t:F3}" + (_droneGhostLap ? " (the bundled take drives)" : ""));
             }
-            _car.Clutch = false;
-            TourDriveAt(m, t - _droneStartT, dt);
+            if (!_droneGhostLap)
+            {
+                _car.Clutch = false;
+                TourDriveAt(m, t - _droneStartT, dt);
+            }
             for (int c = 0; c < _film.LapCues.Length; c++)
                 if (!_droneLapCued[c] && m >= _film.LapCues[c].metre && m < _film.LapCues[c].metre + 300)
                 {
                     _droneLapCued[c] = true;
                     DroneCue(_film.LapCues[c].name);
                 }
-            if (_droneLapEnd < 0 && _tourHalf && m >= lap - 12)
+            // The in-game tour (the cut list) ends the moment the car crosses the finish line (the road metre wraps round to the start); the film and the capture keep their last seconds.
+            if (_droneCuts != null)
+            {
+                if (_droneLapEnd < 0 && _tourHalf && (_droneLastMetre >= lap * 4 / 5 && m < lap / 5 || _droneGhostLap && _droneGhostClock >= _bundledTitleGhost.Duration - 0.03f))      // (the take stops as it reaches the line: its last pose is a metre short of it)
+                {
+                    _droneLapEnd = t;
+                    DroneLogLine($"DRONE MARK lap_end t={t:F3} (the finish line)");
+                }
+            }
+            else if (_droneLapEnd < 0 && _tourHalf && m >= lap - 12)
             {
                 _droneLapEnd = t;
                 DroneLogLine($"DRONE MARK lap_end t={t:F3}");
             }
+            _droneLastMetre = m;
         }
         DroneLog(t, m);
         // The lap's last seconds: the drone has the barn and the finish before the take ends.
         if (_droneStopAfter >= 0 && t >= _droneStopAfter) return true;
-        return _droneLapEnd >= 0 && t >= _droneLapEnd + 5f;
+        return _droneLapEnd >= 0 && t >= _droneLapEnd + (_droneCuts != null ? 0f : 5f);
     }
 
     void DroneLog(float t, int metre)
@@ -523,13 +579,80 @@ public partial class RaceScene
         return true;
     }
 
+    /// <summary>The compass angle (radians, atan2(z, x)) of the way the baked path's target is moving at film time t.</summary>
+    float MotionAz(float t)
+    {
+        DronePathPose(Math.Max(t - 0.5f, 0f), out _, out Vector3 before, out _);
+        DronePathPose(t + 0.5f, out _, out Vector3 after, out _);
+        return MathF.Atan2(after.Z - before.Z, after.X - before.X);
+    }
+
+    /// <summary>The cut list's camera at film time t (false: no cut covers it): the subject is the baked path's target.</summary>
+    bool DroneCutPose(float t, out Vector3 eye, out Vector3 target, out float fov)
+    {
+        eye = target = Vector3.Zero;
+        fov = 56f;
+        int ci = Array.FindIndex(_droneCuts, c => t >= c.From && t < c.To);
+        if (ci < 0 || !DronePathPose(t, out _, out Vector3 subject, out _)) return false;
+        var cut = _droneCuts[ci];
+        DronePathPose(cut.From, out Vector3 eye0, out Vector3 subject0, out _);
+        float groundMin = float.NegativeInfinity;
+        if (cut.Focus == DroneFocus.Point)
+        {
+            // A fixed spot of the map (a landmark): the compass angle is absolute, and the eye keeps above the water too.
+            subject = new Vector3(cut.PX, _track.MeshHeight(cut.PX, cut.PZ), cut.PZ);
+            subject0 = subject;
+            eye0 = subject + new Vector3(1, 0, 0);
+            if (!float.IsNaN(_track.WaterLevel)) groundMin = _track.WaterLevel;
+        }
+        else if (cut.Focus == DroneFocus.Robot && _zoneAll != null)
+        {
+            // The survey robot at its live place (its walk along the road); the compass angle is absolute.
+            subject = _zoneAll.RobotPosition;
+            subject0 = subject;
+            eye0 = subject + new Vector3(1, 0, 0);
+        }
+        else if (cut.Focus is DroneFocus.Pond or DroneFocus.Pair or DroneFocus.Duck && _scBoat != null && !float.IsNaN(_track.WaterLevel))
+        {
+            // The pond's actors from their live places (the boat and the duck swim their own loops); the compass angle is counted from the pond's centre.
+            Vector3 boat = _scBoat.BoatPosition, duck = _scBoat.DuckPosition;
+            float water = _track.WaterLevel;
+            subject = cut.Focus switch
+            {
+                DroneFocus.Pond => new Vector3(PartyRowboat.PondCentre.X, water + 0.5f, PartyRowboat.PondCentre.Y + 2f),
+                DroneFocus.Pair => new Vector3((boat.X + duck.X) / 2, water + 0.8f, (boat.Z + duck.Z) / 2),
+                _ => duck,
+            };
+            subject0 = new Vector3(PartyRowboat.PondCentre.X, water, PartyRowboat.PondCentre.Y);
+            groundMin = water;
+        }
+        else if (cut.Focus is DroneFocus.Pond or DroneFocus.Pair or DroneFocus.Duck or DroneFocus.Robot) cut = cut with { Focus = DroneFocus.Path };
+        float k = Math.Clamp((t - cut.From) / Math.Max(cut.To - cut.From, 0.01f), 0f, 1f);
+        float az = (cut.Focus == DroneFocus.PathAbs ? 0f : cut.Focus == DroneFocus.PathAlong ? MotionAz(cut.From) : MathF.Atan2(eye0.Z - subject0.Z, eye0.X - subject0.X)) + Mathf.DegToRad(cut.Az + (cut.Hold ? 0f : cut.Spin * (t - cut.From)));
+        float dist = cut.Hold ? cut.Dist : cut.Dist * Mathf.Lerp(1f, cut.Push, k);
+        Vector3 anchor = cut.Hold ? subject0 : subject;
+        float x = anchor.X + MathF.Cos(az) * dist, z = anchor.Z + MathF.Sin(az) * dist;
+        eye = new Vector3(x, Math.Max(_track.MeshHeight(x, z), groundMin) + cut.Height, z);
+        target = subject + Vector3.Up * cut.LookUp;
+        fov = float.IsNaN(cut.Fov1) ? cut.Fov : Mathf.Lerp(cut.Fov, cut.Fov1, Mathf.SmoothStep(0, 1, k));
+        return true;
+    }
+
     void DroneTourCamera(float dt)
     {
         float t = Math.Max(_droneT - _droneDelay, 0);      // film time (the camera waits at the path's start while the card holds)
         bool onPath = DronePathPose(t, out Vector3 pathEye, out Vector3 pathTarget, out float pathFov);
         Vector3 eye, target;
         float fov;
-        if (onPath && t < _droneIntroEnd)
+        if (_droneCuts != null && t < _droneIntroEnd && DroneCutPose(t, out eye, out target, out fov))
+        {
+            // The cut list's pose (the subject from the baked path); the gimbal's springs would smear a cut, so the angles start afresh each frame.
+            _droneEye = eye; _droneTarget = target; _droneFov = fov;
+            _droneEyeOffset = _droneTargetOffset = _droneEyeVel = _droneTargetVel = Vector3.Zero;
+            _droneCamReady = true;
+            _droneAnglesReady = false;
+        }
+        else if (onPath && t < _droneIntroEnd)
         {
             // Flown straight off the baked path; the chase offsets wait at zero.
             eye = _droneEye = pathEye;
@@ -537,6 +660,14 @@ public partial class RaceScene
             fov = _droneFov = pathFov;
             _droneEyeOffset = _droneTargetOffset = _droneEyeVel = _droneTargetVel = Vector3.Zero;
             _droneCamReady = true;
+        }
+        else if (_droneCuts != null && DroneLapShots() is { } lapShots)
+        {
+            // The lap in hard cuts (the road-based shots of CinematicTour.cs) instead of one smoothed chase.
+            LapShotPose(lapShots, dt, out eye, out target, out fov);
+            _droneEye = eye; _droneTarget = target; _droneFov = fov;
+            _droneCamReady = true;
+            _droneAnglesReady = false;
         }
         else
         {

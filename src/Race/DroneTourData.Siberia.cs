@@ -51,11 +51,23 @@ static partial class DroneTourData
             ("sawyers", -3.4f, 5.4f, "THE FOREST IS HARVESTED FOR THE STATE. IT WAS NOT CONSULTED."),
             ("radar", -2.0f, 5.2f, "THE RADAR HELPS EVERYONE REMEMBER THEIR FREE WILL."),
             ("north", 1.0f, 5.0f, "VOLUNTEERS ARE WATCHED FROM THE AIR. FOR THEIR OWN GOOD."),
-            ("airbase", 0.4f, 4.0f, "THE AIR FORCE IS READY."),
-            ("runway", 2.1f, 5.0f, "FULL AFTERBURNER. FOR THE PARTY."),
+            ("airbase", 0.4f, 4.0f, "FULL AFTERBURNER. FOR THE PARTY."),
+            ("runway", 2.1f, 5.0f, "THE AIR FORCE IS READY."),
             ("west", 0.0f, 5.4f, "NOBODY IS FORGOTTEN. ESPECIALLY NOT BY THE PARTY."),
             ("camp_in", -1.7f, 4.6f, "ALL IS WELL WHEN EVERYONE REMEMBERS WHY THEY ARE HERE."),
             ("camp_in", 3.2f, 4.8f, "LEAVING REQUIRES AUTHORISATION."),
+        };
+        /// <summary>(from road metre, to road metre, text): shown while the car drives the lap.</summary>
+        public static readonly (int from, int to, string text)[] LapCaptions =
+        {
+            (40, 160, "DEEP SNOW AND SOFT SNOWBANKS - STAY ON THE ROAD"),
+            (230, 330, "THE HAIRPIN IS SNOW-COVERED - BRAKE EARLY, TURN SMOOTHLY"),
+            (380, 470, "THE RADAR WATCHES THE ROAD. THE ROAD DOES NOT MIND."),
+            (520, 630, "A MIK TAXIS OUT - GIVE IT THE ROAD"),
+            (680, 790, "THE RUNWAY IS THE ROAD - FLAT AND FAST"),
+            (830, 950, "THE ROAD NARROWS BETWEEN SNOW WALLS - KEEP IT CLEAN"),
+            (1040, 1130, "THE FROZEN RIVER - THE ICE HOLDS. PROBABLY."),
+            (1180, 1300, "THE CAMP GATE IS OPEN. NOBODY USES IT."),
         };
         /// <summary>eyeX eyeZ eyeAGL targetX targetZ targetAGL fov lightClock, each SampleStep seconds.</summary>
         public static readonly float[][] Path =

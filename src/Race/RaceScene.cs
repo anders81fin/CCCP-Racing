@@ -716,7 +716,7 @@ public partial class RaceScene : Node3D
     FuelGrade? _engineFuelApplied;
 
     /// <summary>The fuel whose engine the car has now: the rally's, or (in a replay, the title's demonstration) the one the recorded lap was driven on; petrol otherwise.</summary>
-    FuelGrade EngineFuel => CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
+    FuelGrade EngineFuel => _droneGhostLap && BundledFuelNow() is FuelGrade takeFuel ? takeFuel : _droneTour && _droneCuts != null ? TourStartFuel : CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
 
     /// <summary>The car's engine for the fuel (the diesel's, FuelGrades.ApplyEngine); a lab run's sliders are the owner's, a lab diesel's come from the LAB preset.</summary>
     static readonly Color FuelOlive = new(0.33f, 0.37f, 0.2f), FuelRed = new(0.78f, 0.05f, 0.05f), FuelWhite = new(0.93f, 0.94f, 0.95f);      // diesel: the duty officer's UAZ olive (KozlikPatrol)
@@ -942,6 +942,7 @@ public partial class RaceScene : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if (!PhysicsGates(delta, out float dt)) return;
+        if (_droneGhostLap) { DroneGhostLapTick(dt); return; }      // (the track tour's lap flown by the bundled take: RaceScene.DroneTour.cs)
         if (Replaying) { ReplayPhysicsTick(dt); return; }
         if (DoseServiceActive && _state == State.Racing) { DoseServiceStep(dt); return; }
         SelectCarControls(dt);                      // who drives the car this tick (RaceScene.CarControl.cs)

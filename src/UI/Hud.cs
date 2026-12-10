@@ -153,6 +153,8 @@ public partial class Hud : Control
         DrawHud();
         string context = LoadingTrack ? $"loading:{LoadingTrackReady}"
             : TrackPreview && PreviewCardAlpha > 0 && !PreviewMovie && !Clean ? $"tour:{_previewCardHeadingSeen}"
+            : CarTour && !Clean && !PreviewMovie ? "car-tour"
+            : TrackPreview && PreviewCaptionTyped && !string.IsNullOrEmpty(PreviewCaption) && !Clean && !PreviewMovie ? "tour-caption"
             : Clean || TrackPreview || StartupArchivePending ? null : Mode switch
         {
             HudMode.Title => $"title:{MenuHeader}:{MenuSelection}:{CardTitle}:{(CardTitle == null ? -1 : CardSelection)}:{NameAsk}:{ReplayListOpen}",

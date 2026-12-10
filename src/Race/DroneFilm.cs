@@ -53,7 +53,7 @@ sealed class DroneFilm
         Track = "siberia",
         Path = DroneTourData.Siberia.Path, LapKeys = DroneTourData.Siberia.LapKeys, Marks = DroneTourData.Siberia.Marks,
         SampleStep = DroneTourData.Siberia.SampleStep, LapAt = DroneTourData.Siberia.LapAt, CardEnd = DroneTourData.Siberia.CardEnd, FilmDelay = DroneTourData.Siberia.FilmDelay,
-        CardBig = DroneTourData.Siberia.CardBig, CardSmall = DroneTourData.Siberia.CardSmall, Captions = DroneTourData.Siberia.Captions,
+        CardBig = DroneTourData.Siberia.CardBig, CardSmall = DroneTourData.Siberia.CardSmall, Captions = DroneTourData.Siberia.Captions, LapCaptions = DroneTourData.Siberia.LapCaptions,
         // The volunteers set off from the middle of the camp 11 s before the film (so the head of the column is at the far gate
         // as the drone passes it); the against-plough comes down the ridge under the drone and the strip is clear when the MiK
         // is cued to overtake the drone on the runway (the cue time is the runway mark minus 12.8 s: 58.4 - 12.8).
@@ -70,7 +70,7 @@ sealed class DroneFilm
         // The goods train sets out for the crossing as the drone nears it and the catfish jumps as it passes the channel;
         // the lunokhod walks its own beat across the road.
         Prerolls = new[] { ("ploughs", 14.5f) },      // the mixers are at the plant (the sarcophagus) as the drone passes it
-        Cues = new[] { ("train", 4f), ("fish", 60f) },
+        Cues = new[] { ("train", 4f), ("fish", 60f), ("fishA", 63.2f), ("fishB", 70.2f), ("strike", 53.2f), ("strike", 55.8f) },      // (fishA and fishB: the in-game tour's cuts wait at the channel for them; "fish" is the film's own)
     };
     static readonly DroneFilm Bonus = new()
     {

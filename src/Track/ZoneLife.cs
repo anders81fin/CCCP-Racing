@@ -77,7 +77,18 @@ public partial class ZoneLife : Node3D
 
     /// <summary>The drone tour's cues: the train sets out now, the catfish jumps now.</summary>
     public void CueSchoolTrain() { _trainS = 0; _trainSpeed = 0; _trainDir = 1; _trainWait = 0.1f; }
-    public void CueSchoolFish() { if (_fishT < 0) _fishNext = 0.1f; }
+    public void CueSchoolFish(float x = float.NaN)
+    {
+        if (_fishT >= 0 && float.IsNaN(x)) return;
+        if (_fishT >= 0 && Math.Abs(_fishTo.X - x) < 12f) return;      // (already jumping where the camera waits)
+        if (_fishT >= 0)
+        {
+            // A cue for a place: the jump already under way (chance's) gives way, so the camera waiting there sees this one.
+            _fishT = -1; _fish.Visible = false; _fishRear.Rotation = Vector3.Zero; _fishTail.Rotation = Vector3.Zero;
+        }
+        _fishNext = 0.1f; _fishCueX = x;
+    }
+    float _fishCueX = float.NaN;      // (where the cued jump rises: a camera waits there; NaN: anywhere along the channel)
 
     public void Tick(float dt, CarSim car)
     {
@@ -142,7 +153,8 @@ public partial class ZoneLife : Node3D
             _fishNext -= dt;
             if (_fishNext > 0) return;
             // Up out of the channel at a random place along it, a fat arc, back in.
-            float x = _rng.RandfRange(c.X0, c.X1);
+            float x = _rng.RandfRange(c.X0, c.X1);      // (drawn either way: the generator's sequence stays as it was)
+            if (!float.IsNaN(_fishCueX)) { x = Math.Clamp(_fishCueX, c.X0, c.X1); _fishCueX = float.NaN; }
             float level = float.IsNaN(_t.WaterLevel) ? 0f : _t.WaterLevel;
             float dir = _rng.Randf() < 0.5f ? -1f : 1f;
             _fishFrom = new Vector3(x - dir * 2f, level - 0.3f, c.Z);
@@ -218,6 +230,8 @@ public partial class ZoneLife : Node3D
     // ------------------------------------------------------------ the lunokhod
 
     Node3D _robot, _dish, _robotProbe, _surveyLamp;
+    /// <summary>Where the survey robot stands now (a tour camera's subject); the origin when the zone has none.</summary>
+    public Vector3 RobotPosition => _robot != null ? _robot.GlobalPosition : Vector3.Zero;
     bool _robotSurvey;
     const float SurveySeconds = 5f;
     float _robotT, _robotWait;
@@ -240,7 +254,9 @@ public partial class ZoneLife : Node3D
         _dish.AddChild(Props.Part(Props.Cyl(0.03f, 0.6f, 4), new Color(0.6f, 0.6f, 0.6f), new Vector3(0, 0.3f, 0)));
         _dish.AddChild(Props.Part(Props.Cyl(0.32f, 0.06f, 10, 0.05f), new Color(0.85f, 0.85f, 0.8f), new Vector3(0, 0.62f, 0), new Vector3(30, 0, 0)));
         _robot.AddChild(Props.Part(Props.Box(0.3f, 0.2f, 0.15f), new Color(0.1f, 0.1f, 0.1f), new Vector3(0, 1.1f, -0.85f)));   // the camera eyes
-        _robot.AddChild(Buildings.TextPanel("СССР", 0.9f, 0.25f, new Vector3(0, 1.0f, 0.82f), new Color(0.78f, 0.1f, 0.08f), new Color(1f, 0.85f, 0.3f)));
+        // The tub is round (its radius is 0.89 at the plaque's height): a flat plaque set at 0.82 had its middle inside the wall and its ends out of it. A flat mounting plate bridges the curve and the plaque sits on its face.
+        _robot.AddChild(Props.Part(Props.Box(1.0f, 0.34f, 0.2f), tub, new Vector3(0, 1.0f, 0.84f)));
+        _robot.AddChild(Buildings.TextPanel("СССР", 0.9f, 0.25f, new Vector3(0, 1.0f, 0.955f), new Color(0.78f, 0.1f, 0.08f), new Color(1f, 0.85f, 0.3f)));
         _robotProbe = new Node3D { Name = "SurveyProbe", Position = new Vector3(.51f, .81f, -.85f) };
         _robot.AddChild(_robotProbe);
         var armColor = new Color(.92f, .63f, .12f);

@@ -60,11 +60,10 @@ static partial class DroneTourData
         {
             (160, 260, "IN THE ZONE THE CAR GETS A DOSE"),
             (280, 360, "OFF THE ROAD THE DOSE IS TRIPLE"),
-            (440, 525, "GAI ON THE CHANNEL STRAIGHT - LIMIT 90"),
-            (560, 640, "CONCRETE MIXERS AHEAD - STAY BEHIND THEM"),
-            (840, 915, "WASH IT OFF AT THE STATION"),
-            (915, 960, "OVER THE NORM? THE DOSIMETRIST"),
-            (960, 1010, "STOPS YOU AT THE LINE"),
+            (440, 525, "WATCH OUT FOR POTHOLES ON THE CHANNEL STRAIGHT"),
+            (590, 740, "THREE 90-DEGREE CORNERS - THE HANDBRAKE IS YOUR FRIEND"),
+            (790, 890, "WASH CONTAMINATION OFF AT THE STATION"),
+            (890, 954, "OVER THE NORM? THE DOSIMETRIST STOPS YOU AT THE LINE"),
         };
         /// <summary>eyeX eyeZ eyeAGL targetX targetZ targetAGL fov lightClock, each SampleStep seconds.</summary>
         public static readonly float[][] Path =

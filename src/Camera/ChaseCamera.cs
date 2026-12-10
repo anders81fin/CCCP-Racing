@@ -101,6 +101,9 @@ public partial class ChaseCamera : Camera3D
         _dipVel += strength * 26f;
     }
 
+    /// <summary>Everything that shakes or dips the view stops at once (a presentation hands the camera back).</summary>
+    public void Settle() { _shake = _blast = _rumble = _dip = _dipVel = 0; ClearCollision(); }
+
     public void Shake(float amount) { if (ShakeEnabled) _shake = Math.Max(_shake, amount); }
 
     /// <summary>Energy-scaled contact kick shared by top-down, bonnet, cinematic

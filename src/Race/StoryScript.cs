@@ -56,7 +56,7 @@ public static class StoryScript
     {
         ["intro"] = new[]
         {
-            new Page("A LETTER FROM THE MINISTRY", new[]
+            new Page("A TELEGRAM FROM THE MINISTRY", new[]
             {
                 "COMRADE {NAME},",
                 "THE DEPARTMENT OF ENTHUSIASM HAS CHOSEN YOU, PEASANT, TO BE THE NEXT HERO OF THE STATE. WHY YOU? NOBODY KNOWS. SOMEONE HAD TO BE CHOSEN.",
@@ -117,7 +117,6 @@ public static class StoryScript
             {
                 "STAY ON THE ROAD. THE GROUND IS NOT AS FINE AS THE DOSIMETER SAYS.",
                 "IF YOU GLOW TOO MUCH THE INSPECTOR WILL WASH YOU. THE SOAP IS FREE. YOUR TIME IS NOT.",
-                "LUDMILA SENDS HER LOVE. THE BEAR SENDS A FINE.",
             }),
         },
 
@@ -126,13 +125,11 @@ public static class StoryScript
             new Page("SIBLAG NO.2: FIVE YEARS IN FOUR", new[]
             {
                 "REPORT TO SIBLAG NO.2. YOU ARE FREE TO LEAVE WHENEVER YOU LIKE. LEAVING REQUIRES A SIGNATURE, AND THE SIGNATURE IS BUSY.",
-                "THE FOREST WAS HARVESTED FOR THE STATE. IT WAS NOT CONSULTED.",
             }),
             new Page("WATCH THE ICE", new[]
             {
-                "ICE, SNOW AND SOFT BANKS. THE PLOUGHS OWN THE ROAD AND NEVER ASK.",
+                "ICE, SNOW AND SOFT BANKS. THE PLOUGHS HAVE RIGHT OF WAY. THEY DO NOT ASK, AND YOU DO NOT OBJECT.",
                 "PRISONERS CROSS IN A COLUMN. LET THEM. THEY ARE ALSO ON A SCHEDULE.",
-                "THE BEAR WILL FINE YOU IN THE SNOW. LUDMILA SENDS WARM GREETINGS. IT IS COLD.",
             }),
         },
 
@@ -147,7 +144,6 @@ public static class StoryScript
             {
                 "THE COOK HAS NOT BEEN INFORMED OF THE EXERCISE. HIS SOUP IS ALSO LIVE.",
                 "STOP FOR FUEL AT THE DEPOT. EVERYTHING ELSE HERE IS A TARGET.",
-                "THE BEAR HAS COME ALONG. HE BROUGHT LUDMILA. SHE BROUGHT A PEN.",
             }),
         },
 
