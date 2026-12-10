@@ -3,6 +3,12 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.937
+
+- SIBERIA: the prisoners and their guards in the column are soft now: a car that hits them knocks them over and loses little speed, like with the officers. Before, they stopped the car like a wall
+- PLAN FULFILLED: the line ACCORDING TO PLAN is gone to give the Ministry's note more room, and the offer to watch the last lap as a replay is at the top left of the card, so that it does not cover the text
+- ATOMGRAD-4 tour: the caption of the corners tells that there are FOUR 90-degree corners, not three
+
 ## 0.936
 
 - TRACK TOURS (T): the tours of KOLKHOZ, SIBERIA, ATOMGRAD-4 and POLIGON are now filmed as quick camera cuts, like the car tours. The camera looks at the road and the landmarks from outside the loop and stays high above the forest

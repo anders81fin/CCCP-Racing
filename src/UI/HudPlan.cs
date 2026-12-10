@@ -123,8 +123,7 @@ public partial class Hud
         int big = PixelFont.Measure("PLAN FULFILLED!", 4) < s.X - 20 ? 4 : 3;
         PixelFont.DrawCentered(this, "PLAN FULFILLED!", cx, y, Gold, big, new Color(0.3f, 0, 0));
         y += 7 * big + 6;
-        PixelFont.DrawCentered(this, "ACCORDING TO PLAN", cx, y, Paper, 2, new Color(0.3f, 0, 0));
-        y += 22;
+        y += 14;
         if (!string.IsNullOrEmpty(PlanNote)) y += DrawMinistryNote(PlanNote, cx, y - 6, Gold) - 4;      // (the Ministry's note on the track)
 
         // The report to the ministry.
@@ -152,7 +151,7 @@ public partial class Hud
 
         if ((int)(_clock * 2) % 2 == 0)
             PixelFont.DrawCentered(this, AnyKey, cx, Math.Min(by + Bh + 8, s.Y - 17), Paper);
-        if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(by + Bh + 20, s.Y - 8), Gold);      // WATCH LAP before leaving
+        if (EndWatchHint != null) PixelFont.Draw(this, EndWatchHint, new Vector2(8, 10), Gold);      // WATCH LAP before leaving: top left, off the report and the next-kolkhoz sign (clear of the ribbon at the middle)
 
         void Row(string label, string value, ref float yy)
         {
