@@ -3,6 +3,10 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.940
+
+- TRY AGAIN?: the left thumb stick now moves the choice between YES and NO, like the d-pad (Steam Deck)
+
 ## 0.939
 
 - SOCIALIST RALLY: a saved rally belongs to its track AND its fuel. A rally saved on the diesel is not touched when you start a rally on the same track on another fuel, and the SAVED RALLY card comes up only when that fuel has a save. The fuel is asked before the card. Saves from older versions count for the fuel they were driven on

@@ -293,6 +293,11 @@ public partial class RaceScene
         {
             foreach (var x in VrTap(Key.Right)) yield return x;
             VwCheck(_gulag && !_gulagYes, "Right moves the choice to NO without leaving the screen");
+            // the left thumb stick moves the choice too (Steam Deck report 2026-12-11: only the d-pad did)
+            PadRawInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = -1f, Device = _driver.Device }); PadRawInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0f, Device = _driver.Device });
+            VwCheck(_gulag && _gulagYes, "the left stick to the left moves the choice to YES");
+            PadRawInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 1f, Device = _driver.Device }); PadRawInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0f, Device = _driver.Device });
+            VwCheck(_gulag && !_gulagYes, "the left stick to the right moves the choice to NO, the screen stays");
             foreach (var x in VrShot("sit-death-tryagain-no")) yield return x;
             foreach (var x in VrTap(Key.Enter)) yield return x;
             for (int i = 0; i < 60; i++) yield return null;

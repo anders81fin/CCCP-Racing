@@ -196,6 +196,7 @@ public partial class RaceScene
         int now = m.AxisValue > 0.6f ? 1 : m.AxisValue < -0.6f ? -1 : Math.Abs(m.AxisValue) < 0.4f ? 0 : was;
         if (now == was) return;
         if (x) _stickX = now; else _stickY = now;
+        if (_gulag && _gulagAsk) { if (x && now != 0) { _gulagYes = now < 0; _hud.GulagYes = _gulagYes; } return; }      // TRY AGAIN? (a raw-input screen, context Any): the stick moves the choice like the d-pad's left and right
         JoyButton Dir(int s) => x ? (s < 0 ? JoyButton.DpadLeft : JoyButton.DpadRight) : (s < 0 ? JoyButton.DpadUp : JoyButton.DpadDown);
         if (was != 0) PadButton(Dir(was), false, false);
         if (now != 0 && (PadContext() is not (PadCtx.Race or PadCtx.Ask or PadCtx.Any) || _lanLeaveAsk || _lanKeep.OwnsInput)) PadButton(Dir(now), true, false);
