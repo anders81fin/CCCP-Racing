@@ -38,7 +38,10 @@ public partial class RaceScene
     /// <summary>The run that starts once the first-start tour is over or skipped (survives the reload that builds the track).</summary>
     static MenuItem? _tourRunMode;
 
-    /// <summary>The first start on a track on this profile in the SOCIALIST RALLY (not the Stakhanov laps) plays the track's T TOUR before the run: Esc, B, Enter or A skip it, and its end starts the run.</summary>
+    /// <summary>
+    /// The first start on a track on this profile in the SOCIALIST RALLY (not the Stakhanov laps) plays the track's T TOUR before the run, as the last part of its briefing (RaceScene.Briefing.cs): no black
+    /// card, BACK to the card that opened it, SKIP BRIEFING or its end starts the run.
+    /// </summary>
     bool FirstTourDue(MenuItem mode)
     {
         if (mode != MenuItem.Race || _labMode || _previewMovie || _tourRunMode != null) return false;
@@ -50,7 +53,7 @@ public partial class RaceScene
     void BeginFirstTour(MenuItem mode)
     {
         string target = _chosenRunTrack ?? _trackId;
-        _campaign.MarkTourSeen(target);      // (seen once, whatever happens to it)
+        _briefingTour = true; _briefingTourTrack = target;      // (the first-start tour is its start briefing's last part: marked when it ends by itself or is skipped, RaceScene.Briefing.cs)
         _tourRunMode = mode;
         _trackFor = mode;
         _card = TitleCard.Track;
@@ -64,12 +67,14 @@ public partial class RaceScene
     {
         if (!_tourOpen) return false;
         if (_previewReload) return true;
+        if (BriefingFilm) return true;      // (the briefing's tour: BACK and SKIP BRIEFING are raw keys, RaceScene.Briefing.cs; Enter does nothing, so the press that acknowledged POSTED cannot skip it)
         if (_droneWait) { if (Input.IsActionJustPressed("pause")) CloseTour(); return true; }      // any other key starts the flight (RawInput)
         if (Engine.GetProcessFrames() <= _droneReleaseFrame) return true;      // (the key that started the flight is not Enter: race)
         if (Input.IsActionJustPressed("pause")) CloseTour();
         else if (Input.IsActionJustPressed("start") && !Input.IsKeyPressed(Key.Alt))
         {
             if (_tourRunMode != null) { CloseTour(); return true; }      // (the first-start tour: the run starts)
+            BriefingNoteOpener(TitleCard.Track);      // (a briefing this start brings goes back to the track card)
             CloseTour();
             StopTrackPreview();
             _card = TitleCard.None;
@@ -86,6 +91,7 @@ public partial class RaceScene
         if (_tourRunMode is MenuItem mode)      // the first-start tour is over or skipped: the run it was before
         {
             _tourRunMode = null;
+            _briefingTour = false;
             _hud.TourBeforeRun = false;
             StopTrackPreview();
             _card = TitleCard.None;
@@ -163,6 +169,13 @@ public partial class RaceScene
         _hud.PreviewCardAlpha = DroneCardAlpha;
         _hud.PreviewCardWaiting = _droneWait;
         _hud.PreviewTitle = _previewTitle ? (_trackId == "ilyich" ? "THE KOLKHOZ" : _trackId == "siberia" ? "WELCOME TO SIBERIA" : TrackName(_trackId)) : null;
+        _hud.PreviewSubtitle = null;
+        if (BriefingFilm && _droneTour && _film != null && _droneT < BriefingNameUntil && _film.CardBig.Length > 0)
+        {
+            // The briefing has no black card: the track's name is in its opening shot (the Ilyich's barn; the other tracks' flight's first seconds: RaceScene.Briefing.cs).
+            _hud.PreviewTitle = _film.CardBig[^1];
+            _hud.PreviewSubtitle = _film.CardBig.Length > 1 ? _film.CardBig[0] : null;
+        }
         // The officer's card already presents these lines; keep only distinct scene captions.
         _hud.PreviewCaption = _previewTitle || (_sc.Steps.Length > 0
             && Array.IndexOf(_sc.Current.step.Tell, _sc.Caption) >= 0) ? null : _sc.Caption;
@@ -202,11 +215,11 @@ public partial class RaceScene
             : _trackId == "siberia" ? SchoolScript.SiberiaEnvironment : Array.Empty<(int, SchoolStep)>());
         _previewTitle = !film;      // the film opens with its own black card (DroneCardAlpha)
         _radio.Stop();
-        AudioMix.MuteSfx(false);
+        AudioMix.MuteSfx(film);      // (a film's black card is silent: the engine and the world's sounds open when the card is released, ReleaseDroneCard)
         if (film)
         {
             StartDroneCardWait();      // the black card waits for a key (or a minute); then the world is built and the flight starts
-            if (_previewMovie) ReleaseDroneCard();      // (a --tour-movie has no keys)
+            if (_previewMovie || BriefingFilm) ReleaseDroneCard();      // (a --tour-movie has no keys; the briefing's tour has no black card: the name is in its first shot)
         }
         else if (_sc.Steps.Length > 0) BeginEnvironmentTour();
     }
@@ -243,6 +256,7 @@ public partial class RaceScene
                 CCCPRacing.Audio.AudioMix.Quit(this);
                 return;
             case SchoolRunner.PreviewMove.End:
+                if (BriefingFilm) _campaign.MarkTourSeen(_briefingTourTrack);      // (the briefing's tour ended by itself: seen; the run follows)
                 CloseTour();      // over: back to the track card
                 return;
             case SchoolRunner.PreviewMove.Step:

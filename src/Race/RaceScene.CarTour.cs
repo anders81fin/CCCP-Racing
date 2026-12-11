@@ -66,6 +66,7 @@ public partial class RaceScene
         if (!_carTourOpen) return;
         bool goOn = _ctThenChoose; _ctThenChoose = false;
         _carTourOpen = false;
+        _ctBriefing = _ctBridge = false;
         _ctWait = false;
         _car.PowerScale = _ctPowerWas; _car.TurboGain = _ctTurboWas;
         _car.Neutral = false; _car.Clutch = false; _car.FreeBoost = false;
@@ -174,10 +175,21 @@ public partial class RaceScene
             _ctWaitT += dt;
             if (_ctWaitT >= 60f) ReleaseCarTourCard();
         }
+        else if (_ctBridge)
+        {
+            // The briefing: the film is over and the diesel ticks over, quieter, under the posting letter (RaceScene.Briefing.cs).
+            _snd.Volume = Mathf.MoveToward(_snd.Volume, BridgeVolume, 0.6f * dt);
+        }
+        else if (_ctBriefing && _story != null) _ctStampT += dt;      // (the briefing's car wakes under the ISSUED stamp: its film starts when the letter goes)
         else
         {
             _ctT += dt;
-            if (_ctT >= _ct.Duration) { CarTourSelfCheck(); CloseCarTour(); return; }
+            if (_ctT >= _ct.Duration)
+            {
+                CarTourSelfCheck();
+                if (_ctBriefing) BriefingCarDone(); else CloseCarTour();
+                return;
+            }
         }
         int idx = CarShotAt(_ctWait ? 0 : _ctT, out float u);
         var shot = _ct.Shots[idx];
@@ -190,7 +202,7 @@ public partial class RaceScene
         _hud.CarTourLocked = FuelLocked(_carTourFuel);
         _hud.PreviewCardWaiting = _ctWait;
         // The black card: held while it waits, a slow fade at the start, a quick dip to black at each cut.
-        float alpha = _ctWait ? 1f : idx == 0 ? Math.Clamp(1f - u / 1.2f, 0f, 1f) : 0f;      // (the cuts are hard: no dip to black between the shots)
+        float alpha = _ctWait ? 1f : _ctBriefing ? 0f : idx == 0 ? Math.Clamp(1f - u / 1.2f, 0f, 1f) : 0f;      // (the cuts are hard: no dip to black between the shots; the briefing cuts straight from the stamp to the car)
         bool dipOnly = !_ctWait;
         _hud.PreviewCardAlpha = alpha;
         _hud.PreviewCardBig = dipOnly ? Array.Empty<string>() : _ct.CardBig;
@@ -202,7 +214,16 @@ public partial class RaceScene
         _hud.CarSpecTitle = "TECHNICAL DATA";
         _hud.CarSpecAlpha = !_ctWait && shot.Specs ? Math.Clamp(u / 1.0f, 0f, 1f) * Math.Clamp((shot.Dur - u) / 0.5f, 0f, 1f) : 0f;
         _hud.CarRpm = _car.Rpm; _hud.CarRedline = _params.Redline; _hud.CarBoost = _car.Boost;
-        if (_ctCover != null)
+        if (_ctBriefing)
+        {
+            // The briefing: the car's name is in its first shot (no black card to acknowledge); under a letter (the stamp, the posting) the picture is bare.
+            bool underLetter = _story != null || _ctBridge;
+            if (!underLetter && idx == 0) { _hud.PreviewTitle = _ct.CardBig[0]; _hud.PreviewSubtitle = _ct.CardSmall.Length > 0 ? _ct.CardSmall[0] : null; }
+            else _hud.PreviewSubtitle = null;
+            _hud.PreviewMovie = underLetter;      // (no hints under the letter: it has its own)
+            if (underLetter) { _hud.CarTourCaption = null; _hud.CarSpecAlpha = 0; _hud.CarRedline = 0; }
+        }
+        else if (_ctCover != null)
         {
             // --car-tour-cover="TITLE|SUBTITLE": a still for a cover picture: the tour's own heading band over the car, nothing else (no captions, gauges, hints or card).
             var parts = _ctCover.Split('|');
@@ -250,7 +271,8 @@ public partial class RaceScene
     /// <summary>The throttle of the film's moment: what the shot asks (blips, a sweep to the floor and a lift, flat out and a lift).</summary>
     float CarTourThrottle()
     {
-        if (_ctWait) return 0f;
+        if (_ctWait || _ctBridge) return 0f;      // (the briefing's car ticks over under the posting letter)
+        if (_ctBriefing && _story != null) return BriefingStampThrottle();      // (under the ISSUED stamp: the engine's own wake-up, RaceScene.Briefing.cs)
         int idx = CarShotAt(_ctT, out float shotU);
         var (_, rev, u, dur) = CarSceneOf(idx, shotU);
         switch (rev)

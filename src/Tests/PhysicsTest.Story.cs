@@ -19,6 +19,13 @@ public partial class PhysicsTest
         Check(StoryScript.For(StoryScript.FuelOf(FuelGrade.Diesel)) == null, "story: DIESEL has no page of its own (the car is in the opening letter)");
 
         Check(StoryScript.For("finale") is { Length: 3 } fin && fin[2].Stamp == "CASE CLOSED" && fin.Take(2).All(p => p.Stamp == null), "story: the finale has three pages and the CASE CLOSED stamp on the last only");
+        string[] issued = { "intro", "fuel_petrol", "fuel_rocket", "fuel_sputnik" }, posted = { "intro_posting", "post_atomgrad", "post_siberia", "post_bonus" };
+        Check(issued.All(id => StoryScript.For(id)[^1].AckStamp == "ISSUED") && posted.All(id => StoryScript.For(id)[^1].AckStamp == "POSTED")
+            && StoryScript.Ids.All(id => StoryScript.For(id).Take(StoryScript.For(id).Length - 1).All(p => p.AckStamp == null))
+            && StoryScript.Ids.Where(id => !issued.Contains(id) && !posted.Contains(id)).All(id => StoryScript.For(id).All(p => p.AckStamp == null))
+            && StoryScript.Ids.All(id => StoryScript.For(id).All(p => p.Stamp == null || p.AckStamp == null))
+            && StoryScript.For("finale")[^1].Stamp == "CASE CLOSED",
+            "story: the briefings' letters end with ISSUED (a car: the opening's and each fuel's) and POSTED (a posting: the opening's and each track's) on the reader's acknowledgement, on their last page only; no other letter has one, the finale keeps CASE CLOSED");
         var bad = StoryScript.Ids.SelectMany(id => StoryScript.For(id).SelectMany(p => p.Body.Prepend(p.Title)).Select(t => (id, t)))
             .Where(x => x.t.Replace("{NAME}", "COMRADE").Any(c => !PixelFont.CanDraw(c) || c == '\'')).ToList();
         Check(bad.Count == 0, "story: every character is in the pixel font and there are no apostrophes" + (bad.Count > 0 ? $" ({bad[0].id}: {bad[0].t})" : ""));

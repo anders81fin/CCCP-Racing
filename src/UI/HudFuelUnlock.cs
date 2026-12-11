@@ -46,7 +46,7 @@ public partial class Hud
             var shake = new Vector2(MathF.Sin(age * 47f) * amp, MathF.Cos(age * 61f) * amp * 0.5f);
             if (t > 0.25f && (age * 9f) % 1f < 0.14f) DrawRect(new Rect2(centre.X - 34, centre.Y - 40, 68, 76), new Color(Gold, 0.08f + 0.22f * t));
             DrawPadlock(centre + shake, S, 0f, 0f, iron, rust, t);
-            PixelFont.DrawCentered(this, FuelUnlockName + " IS SEALED", cx, centre.Y + 32, Grey, 1);
+            PixelFont.DrawCentered(this, FuelUnlockName + " IS LOCKED", cx, centre.Y + 32, Grey, 1);
             return;
         }
         float b = age - FuelUnlockBreak;

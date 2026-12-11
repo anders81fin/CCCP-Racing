@@ -7,7 +7,7 @@ namespace CCCPRacing.Audio;
 /// <summary>Mechanical menu sounds, driven by the letters actually drawn on screen.</summary>
 public partial class TypewriterSound : Node
 {
-    AudioStreamPlayer _key;
+    AudioStreamPlayer _key, _stamp;
     Dictionary<string, int> _previous = new(), _visible = new();
     int _strike;
 
@@ -15,6 +15,34 @@ public partial class TypewriterSound : Node
     {
         // UI goes straight to Master: title replay mutes the world's Sfx bus.
         AddChild(_key = new AudioStreamPlayer { Stream = MakeSound(), VolumeDb = -10, MaxPolyphony = 4 });
+        AddChild(_stamp = new AudioStreamPlayer { Stream = MakeStamp(), VolumeDb = -3 });
+    }
+
+    /// <summary>A rubber stamp hits the telegram (the briefing's ISSUED and POSTED, HudStory.cs).</summary>
+    public void Stamp() { if (_stamp != null) { _stamp.Stop(); _stamp.Play(); } }
+
+    /// <summary>The stamp's hit: a dull wooden thump on a desk (a low knock and a short muffled slap), no ring.</summary>
+    static AudioStreamWav MakeStamp()
+    {
+        int rate = 44100;
+        float duration = 0.22f;
+        var data = new byte[(int)(rate * duration) * 2];
+        var random = new Random(1917);
+        float low = 0;
+        for (int i = 0; i < data.Length / 2; i++)
+        {
+            float t = (float)i / rate;
+            float noise = (float)random.NextDouble() * 2 - 1;
+            low += (noise - low) * 0.08f;      // (a low-passed slap: rubber and paper, not metal)
+            float pitch = 95f - 40f * Math.Min(t / 0.08f, 1f);      // (the desk's knock falls a little as it dies)
+            float sound = MathF.Sin(MathF.Tau * pitch * t) * MathF.Exp(-t * 28) * 0.85f
+                + MathF.Sin(MathF.Tau * 190f * t) * MathF.Exp(-t * 60) * 0.25f
+                + low * MathF.Exp(-t * 70) * 2.4f;
+            short sample = (short)(Math.Clamp(sound * Math.Min(t * 3000, 1), -1, 1) * short.MaxValue);
+            data[2 * i] = (byte)(sample & 255);
+            data[2 * i + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Data = data };
     }
 
     public void BeginFrame() => _visible.Clear();

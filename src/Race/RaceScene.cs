@@ -567,7 +567,8 @@ public partial class RaceScene : Node3D
         if (TrackLoadingScreen.Active != null) return;
         if (_instructionPlayer != null) { _instructionPlayer.RawInput(e); return; }
         if (ResignInput(e)) return;                    // RaceScene.Resign.cs: quitting is a resignation
-        if (DroneCardInput(e)) return;                 // RaceScene.DroneTour.cs: any key starts the tour's flight
+        if (BriefingRawInput(e)) return;               // RaceScene.Briefing.cs: the rally's briefing takes BACK (Esc, B, Start, VIEW) and SKIP BRIEFING (S, X) in its letters and films
+        if (DroneCardInput(e)) return;                // RaceScene.DroneTour.cs: any key starts the tour's flight
         if (CarTourRawInput(e)) return;                // RaceScene.CarTour.cs: any key starts a car's tour from its black card
         if (CheatCodeInput(e)) return;                 // RaceScene.Cheat.cs: the Konami code opens every fuel and track
         if (StoryInput(e)) return;                     // RaceScene.Story.cs: the Ministry's letter takes every key
@@ -716,7 +717,7 @@ public partial class RaceScene : Node3D
     FuelGrade? _engineFuelApplied;
 
     /// <summary>The fuel whose engine the car has now: the rally's, or (in a replay, the title's demonstration) the one the recorded lap was driven on; petrol otherwise.</summary>
-    FuelGrade EngineFuel => _droneGhostLap && BundledFuelNow() is FuelGrade takeFuel ? takeFuel : _droneTour && _droneCuts != null ? TourStartFuel : CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
+    FuelGrade EngineFuel => _droneTour && _briefingEndAt >= 0 ? _rallyFuel : _droneGhostLap && BundledFuelNow() is FuelGrade takeFuel ? takeFuel : _droneTour && _droneCuts != null ? TourStartFuel : CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
 
     /// <summary>The car's engine for the fuel (the diesel's, FuelGrades.ApplyEngine); a lab run's sliders are the owner's, a lab diesel's come from the LAB preset.</summary>
     static readonly Color FuelOlive = new(0.33f, 0.37f, 0.2f), FuelRed = new(0.78f, 0.05f, 0.05f), FuelWhite = new(0.93f, 0.94f, 0.95f);      // diesel: the duty officer's UAZ olive (KozlikPatrol)
@@ -1727,6 +1728,8 @@ public partial class RaceScene : Node3D
         SputnikCeremonyFrame(dt);
         AfterCeremoniesFrame();      // (the cards a return from a run waits to open)
         FinaleTestFrame();      // (--finale-test, RaceScene.Story.cs)
+        StoryFrame();      // (an acknowledged stamp's hold, RaceScene.Story.cs)
+        BriefingFrame();      // (the rally's briefing, RaceScene.Briefing.cs)
         GalleryFrame(dt);
         HandleInput();
         if (TrackLoadingScreen.Active != null)

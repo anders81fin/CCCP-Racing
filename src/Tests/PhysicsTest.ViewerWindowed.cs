@@ -341,16 +341,25 @@ public partial class PhysicsTest
                 var (c, _) = VwChild("watch-lap-ilyich", false, new[] { "--viewer-windowed=watch-lap", "--start", "--autodrive", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 400);
                 VwJudge("watch-lap-ilyich", c);
             }
+            if (On("briefingcross"))
+            {
+                var (cross, _) = VwChild("rally-briefing-cross-track", false, new[] { "--viewer-windowed=rally-briefing-cross-track", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                VwJudge("rally-briefing-cross-track", cross);
+            }
             if (On("rallystart"))
             {
                 var (c, _) = VwChild("rally-start-fresh", false, new[] { "--viewer-windowed=rally-start", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
                 VwJudge("rally-start-fresh", c);
                 var (d, _) = VwChild("rally-start-resume", false, new[] { "--viewer-windowed=rally-start-resume", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
                 VwJudge("rally-start-resume", d);
-                var (e, _) = VwChild("rally-direct", false, new[] { "--viewer-windowed=rally-direct", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                var (e, _) = VwChild("rally-direct", false, new[] { "--viewer-windowed=rally-direct", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 480);      // (the briefing's tour lap runs in real time)
                 VwJudge("rally-direct", e);
                 var (f, _) = VwChild("rally-newfuel", false, new[] { "--viewer-windowed=rally-newfuel", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
                 VwJudge("rally-newfuel", f);
+                var (briefBack, _) = VwChild("rally-briefing-back", false, new[] { "--viewer-windowed=rally-briefing-back", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                VwJudge("rally-briefing-back", briefBack);
+                var (briefSkip, _) = VwChild("rally-briefing-skip", false, new[] { "--viewer-windowed=rally-briefing-skip", "--track=ilyich", "--no-intro" }.Concat(fxArgs).ToArray(), 300);
+                VwJudge("rally-briefing-skip", briefSkip);
             }
             if (On("sessionbest"))
             {

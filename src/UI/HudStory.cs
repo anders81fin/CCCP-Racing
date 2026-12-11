@@ -15,7 +15,14 @@ public partial class Hud
     /// <summary>A rubber stamp on the page (null: none); it thuds on shortly after the telegram has typed itself out.</summary>
     public string StoryStamp;
     float _storyT0;
-    public void StoryPageShown() { _storyT0 = _clock; _storyTotal = 1e9f; _storyFinishNow = false; _storyShownSum = 0; }
+    public void StoryPageShown() { _storyT0 = _clock; _storyTotal = 1e9f; _storyFinishNow = false; _storyShownSum = 0; _storyStampAt = -1; }
+    /// <summary>The letter belongs to the rally's briefing (RaceScene.Briefing.cs): its keys are Enter, S SKIP BRIEFING and Esc BACK; the films show the same two.</summary>
+    public bool BriefingOn;
+    float _storyStampAt = -1;
+    /// <summary>The reader acknowledged the page: its stamp lands now, with its thud (the briefing's ISSUED and POSTED).</summary>
+    public void StoryStampNow(string text) { StoryStamp = text; _storyStampAt = _clock; _typewriterSound.Stamp(); }
+    /// <summary>The acknowledged stamp has landed: the letter goes on by itself.</summary>
+    public bool StoryStamped => _storyStampAt >= 0;
     const float StoryRate = 22f, StoryDotPause = 0.7f, StoryAskPause = 1.1f, StoryParagraphPause = 0.8f;
     float _storyTotal = 1e9f;
     /// <summary>True while the letter is still typing itself out.</summary>
@@ -113,10 +120,10 @@ public partial class Hud
         PixelFont.Draw(this, StoryTitle, new Vector2(textX, y0), Gold, hs, InkShadow);
         float top = y0 + 7 * hs + 7, bottom = r.End.Y - 12;
         DrawRect(new Rect2(textX, top - 4, textW, 1), new Color(Gold, 0.5f));
-        var rows = BodyRows(2, textW);
-        int scale = 2;
-        if (BodyHeight(rows, 16, 4) > bottom - top) { scale = 1; rows = BodyRows(1, textW); }
-        int step = scale == 2 ? 16 : 10;
+        // One body size for every card (the longest cards do not fit the large one, and cards that differ in size look unfinished).
+        const int scale = 1;
+        var rows = BodyRows(scale, textW);
+        int step = 10;
         float y = top;
         float elapsed = _clock - _storyT0;
         var counts = StoryReveal(rows, elapsed, out _storyTotal);
@@ -126,7 +133,7 @@ public partial class Hud
         if (shown != _storyShownSum) { _storyShownSum = shown; _storyMoveT = _clock; }
         bool talking = StoryTyping && _clock - _storyMoveT < 0.15f && (int)(_clock * 9) % 2 == 0;
         bool blink = (_clock % 3.4f) < 0.12f;
-        float stampAge = StoryStamp != null ? elapsed - _storyTotal - StoryStampDelay : -1;
+        float stampAge = _storyStampAt >= 0 ? _clock - _storyStampAt : StoryStamp != null ? elapsed - _storyTotal - StoryStampDelay : -1;
         float flinch = stampAge >= 0 && stampAge < 0.2f ? 2 * ps : 0;      // (the stamp thuds: a nod down)
         Instructor(new Vector2(r.Position.X + 8, band.End.Y + 10 + flinch), null, ps, StoryOfficerSprite(talking, blink));
         bool first = true;
@@ -145,7 +152,15 @@ public partial class Hud
             else first = false;
             y += row.Length > 0 ? step : 4;
         }
-        if (StoryStamp != null) DrawStamp(StoryStamp, new Vector2(cx + 40, r.Position.Y + r.Size.Y * 0.68f), elapsed - _storyTotal - StoryStampDelay);
+        if (StoryStamp != null) DrawStamp(StoryStamp, new Vector2(cx + 40, r.Position.Y + r.Size.Y * 0.68f), stampAge);
+        if (BriefingOn)
+        {
+            // The briefing: Enter reads on, S skips the whole briefing, Esc goes back to the choice that opened it. Nothing more to press once the stamp has landed.
+            string next = StoryTyping ? P("ENTER: SHOW ALL", "A: SHOW ALL") : P("ENTER: NEXT", "A: NEXT");
+            string line = StoryStamped ? "" : $"{StoryPage + 1}/{StoryPages}   {next}   " + P("S: SKIP BRIEFING   ESC: BACK", "X: SKIP BRIEFING   B: BACK");
+            if (line.Length > 0) PixelFont.DrawCentered(this, line, cx, r.End.Y - 14, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
+            return;
+        }
         string hint = StoryTyping ? P("ANY KEY: SHOW ALL   ESC: SKIP", "A: SHOW ALL   B: SKIP")
             : StoryPage + 1 < StoryPages
             ? P("ANY KEY: NEXT   ESC: SKIP", "A: NEXT   B: SKIP")

@@ -6,20 +6,27 @@ namespace CCCPRacing.Race;
 
 /// <summary>
 /// The Socialist Rally's story layer (StoryScript.cs, HudStory.cs): the Ministry's letters over the title. The opening letter comes before the first rally of a profile, a track's posting letter at its
-/// first start (it takes the place of the old automatic T TOUR) and a fuel's page at its first choice (the old automatic INFO). Each beat is shown once per profile (campaign.cfg [story_seen]), is
-/// marked seen when it opens, and any key or button turns its page; Esc or the pad's B skips the rest. Never in the viewer, a movie capture or the school; the tour and the INFO stay on request.
+/// first start (before its first-start tour) and a fuel's letter at its first choice (before its INFO): all three are the rally's briefings (RaceScene.Briefing.cs). Each beat is shown once per profile
+/// (campaign.cfg [story_seen]), is marked seen when it opens (the briefings' letters when they end), and any key or button turns its page; Esc or the pad's B skips the rest (in a briefing Esc, B,
+/// Start and VIEW go BACK, S and X SKIP BRIEFING). Never in the viewer, a movie capture or the school; the tour and the INFO stay on request.
 /// </summary>
 public partial class RaceScene
 {
     StoryScript.Page[] _story;
     int _storyPage;
     Action _storyThen;
-    ulong _storyShownMsec;
+    string _storyId;
+    bool _storyMarkAtEnd;      // the beat is marked seen when it ends by itself (the briefing's letters), not when it opens
     /// <summary>
-    /// A page takes no key for this long after it appears (the owner's order of 2026-12-06: the cards must not run ahead of the reader). The key that opened it, its twin (a pad button and the key
-    /// Steam Input makes of it) and a held key cannot turn a page the player has not seen; the reader presses a fresh key.
+    /// The process frame of the last press the letter took (or the frame it opened in). The key that opened or turned a page, and its twin in the same frame (a pad button and the key Steam Input makes
+    /// of it), are read once; the next fresh press is read, also in the page's first frame (AGENTS.md, the pad input contract). The first press on a page that is still typing only shows it whole, so a
+    /// page is never turned before it has been seen.
     /// </summary>
-    const ulong StoryGuardMsec = 450;
+    ulong _storyPressFrame;
+    /// <summary>The reader acknowledged the last page and its stamp landed (Page.AckStamp): the letter goes on by itself after StampHoldMsec; presses meanwhile are not a second acknowledgement.</summary>
+    bool _storyAcked;
+    ulong _storyAckMsec;
+    const ulong StampHoldMsec = 1100;
 
     bool StoryActive => _story != null && _state == State.Title;
 
@@ -27,14 +34,15 @@ public partial class RaceScene
 
     /// <summary>
     /// Plays the beat if it is due (known, not seen on this profile, a title with a profile); <paramref name="then"/> runs when it is over or skipped. True when it started (the caller waits for
-    /// <paramref name="then"/>), false when nothing is shown and the caller carries on at once.
+    /// <paramref name="then"/>), false when nothing is shown and the caller carries on at once. <paramref name="markAtEnd"/>: the beat counts as seen only when it ends by itself (the briefing),
+    /// else it is marked when it opens.
     /// </summary>
-    bool PlayStory(string id, Action then, bool force = false)
+    bool PlayStory(string id, Action then, bool force = false, bool markAtEnd = false)
     {
         if (_story != null || _campaign == null || ViewerMode || _previewMovie || InstructionTrack != null || _state != State.Title) return false;
         if (StoryScript.For(id) is not { } pages || (_campaign.StorySeen(id) && !force)) return false;
-        if (!force) _campaign.MarkStorySeen(id);      // (seen once, whatever happens to it)
-        _story = pages; _storyPage = 0; _storyThen = then;
+        if (!force && !markAtEnd) _campaign.MarkStorySeen(id);      // (seen once, whatever happens to it)
+        _story = pages; _storyPage = 0; _storyThen = then; _storyId = id; _storyMarkAtEnd = markAtEnd && !force; _storyAcked = false;
         ShowStoryPage();
         return true;
     }
@@ -48,30 +56,46 @@ public partial class RaceScene
         _hud.StoryStamp = page.Stamp;
         _hud.StoryPageShown();
         _hud.StoryOn = true;
-        _storyShownMsec = Time.GetTicksMsec();
+        _storyPressFrame = Engine.GetProcessFrames();
     }
 
     void EndStory()
     {
         var then = _storyThen;
-        _story = null; _storyThen = null;
+        if (_storyMarkAtEnd && _storyId != null) _campaign.MarkStorySeen(_storyId);      // (the letter ended by itself: read)
+        _story = null; _storyThen = null; _storyId = null; _storyMarkAtEnd = false; _storyAcked = false;
         _hud.StoryOn = false;
         _overlayExitFrame = Engine.GetProcessFrames();      // (the key that closed the letter is not a press for the menu under it)
         then?.Invoke();
     }
 
-    /// <summary>
-    /// The rally's opening letter: its first two pages, the DIESEL INFO (the car's presentation), then the posting pages; <paramref name="then"/> follows. True when it started.
-    /// </summary>
-    bool PlayRallyIntro(Action then) => PlayStory("intro", () =>
+    /// <summary>The letter goes away without going on (the briefing's BACK and SKIP, RaceScene.Briefing.cs): nothing follows, nothing is marked here.</summary>
+    void DropStory()
     {
-        void Posting() { if (!PlayStory("intro_posting", then)) then(); }
-        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
-        _card = TitleCard.RallyFuel; _cardSel = (int)FuelGrade.Diesel; _rallyFuel = FuelGrade.Diesel;
-        _ctAfter = () => { _card = TitleCard.None; Posting(); };
-        OpenCarTour();
-        if (!_carTourOpen) { _ctAfter = null; _card = TitleCard.None; Posting(); }      // (the tour could not open: on with the letter)
-    });
+        if (_story == null) return;
+        _story = null; _storyThen = null; _storyId = null; _storyMarkAtEnd = false; _storyAcked = false;
+        _hud.StoryOn = false;
+        _overlayExitFrame = Engine.GetProcessFrames();
+    }
+
+    /// <summary>The reader acknowledged the last page: its stamp lands with its thud, the beat is read; the letter goes on by itself (StoryFrame).</summary>
+    void AckStory(string stamp)
+    {
+        _storyAcked = true;
+        _storyAckMsec = Time.GetTicksMsec();
+        _hud.StoryStampNow(stamp);
+        if (_storyMarkAtEnd && _storyId != null) { _campaign.MarkStorySeen(_storyId); _storyMarkAtEnd = false; }
+        if (OS.HasEnvironment("BRIEFINGDBG")) GD.Print($"briefing: {_storyId} acknowledged, stamp {stamp}");
+    }
+
+    /// <summary>Per frame: the acknowledged stamp's hold (the diesel's knock under ISSUED: RaceScene.Briefing.cs), then the letter goes on.</summary>
+    void StoryFrame()
+    {
+        if (_story == null || !_storyAcked) return;
+        ulong age = Time.GetTicksMsec() - _storyAckMsec;
+        BriefingUnderStamp(age);
+        if (age >= StampHoldMsec) EndStory();
+    }
 
     /// <summary>
     /// The finale (StoryScript "finale"): played once when the Chief Test Pilot's ceremony ends (gold on all four tracks on Sputnik); the CASE CLOSED stamp is on its last page, the credits follow and the KGB
@@ -89,25 +113,24 @@ public partial class RaceScene
         PlayStory("finale", EnterCredits, force: true);
     }
 
-    /// <summary>The fuel's INFO after its page (the car's presentation); its end or Esc goes on to the track, as the card's Enter would.</summary>
-    void FuelInfoThenChoose()
-    {
-        _ctThenChoose = true;
-        OpenCarTour();
-        if (!_carTourOpen) { _ctThenChoose = false; ChooseTitleCard(); }      // (the tour could not open: straight on)
-    }
-
-    /// <summary>Any key, mouse or pad button turns the page once it has been up for StoryGuardMsec; Esc or the pad's B ends the letter.</summary>
+    /// <summary>
+    /// Any key, mouse or pad button: the first shows a page that is still typing whole, the next turns it; on a last page with an AckStamp it lands the stamp. Esc or the pad's B ends the letter (the
+    /// briefing's letters take Esc, B, Start, VIEW, S and X before this: BriefingRawInput). One press per process frame, read from the page's first frame on (_storyPressFrame).
+    /// </summary>
     bool StoryInput(InputEvent e)
     {
         if (!StoryActive) return false;
         bool press = e is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true } or InputEventJoypadButton { Pressed: true };
         if (!press) return true;
         if (e is InputEventKey { Keycode: Key.Alt }) return true;
-        if (Time.GetTicksMsec() - _storyShownMsec < StoryGuardMsec) return true;      // (swallowed: the page has not been up long enough to be read)
+        ulong frame = Engine.GetProcessFrames();
+        if (frame <= _storyPressFrame) return true;      // (the press that opened or turned the page, or its twin in the same frame: read once)
+        if (_storyAcked) return true;      // (the stamp has landed: the letter goes on by itself, a second press is no second acknowledgement)
+        _storyPressFrame = frame;
         bool skip = e is InputEventKey { Keycode: Key.Escape } or InputEventJoypadButton { ButtonIndex: JoyButton.B };
         if (!skip && _hud.StoryTyping) { _hud.StoryFinish(); return true; }      // (the first key shows the page whole, the next turns it)
-        if (!skip && ++_storyPage < _story.Length) { ShowStoryPage(); return true; }
+        if (!skip && _storyPage + 1 < _story.Length) { _storyPage++; ShowStoryPage(); return true; }
+        if (!skip && _story[_storyPage].AckStamp is { } stamp) { AckStory(stamp); return true; }
         EndStory();
         return true;
     }

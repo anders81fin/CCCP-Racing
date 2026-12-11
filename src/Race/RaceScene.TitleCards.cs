@@ -50,7 +50,7 @@ public partial class RaceScene
         if (PlayRallyIntro(() => OpenRallyStart(highlightTrack))) return;      // (the Ministry's opening letter, once a profile: RaceScene.Story.cs)
         _trackFor = MenuItem.Race;
         _rallyTrackHighlight = highlightTrack;
-        _rallyFuelFirst = true; _rallyFuelPicked = false; _rallyFuelNew = false;
+        _rallyFuelFirst = true; _rallyFuelPicked = false;
         _chosenRunTrack = null;
         OpenCard(TitleCard.RallyFuel);
     }
@@ -73,7 +73,8 @@ public partial class RaceScene
         if (PlayRallyIntro(() => TryRallyDirectStart())) return true;      // (the letter first; its end starts the rally as the Enter would have)
         OpenRallyStart();
         _cardSel = (int)FuelGrade.Diesel;
-        ChooseTitleCard();
+        _cardAuto = true;      // (nothing was chosen on a card: a briefing's BACK goes to the SOCIALIST RALLY row)
+        try { ChooseTitleCard(); } finally { _cardAuto = false; }
         return true;
     }
 
@@ -130,7 +131,7 @@ public partial class RaceScene
         if (_card == TitleCard.Custom) return CustomCardInput();      // the list of the player's own tracks (RaceScene.CustomTracks.cs)
         if (CarTourInput()) return true;     // a car's tour is up (RaceScene.CarTour.cs)
         if (TourInput()) return true;        // a track's tour is up (RaceScene.TrackPreview.cs)
-        if (_card == TitleCard.Track && _trackFor != MenuItem.Lan && Input.IsActionJustPressed("tour")) { OpenTour(); return true; }
+        if (_card == TitleCard.Track && _trackFor != MenuItem.Lan && Input.IsActionJustPressed("tour")) { _briefingTour = false; OpenTour(); return true; }      // (a tour by hand is never a briefing's)
         if (TrackCardBoardsOffered && Input.IsActionJustPressed("track_boards")) { OpenTrackCardBoards(); return true; }      // L / X: the highlighted track's boards (RaceScene.TrackCardBoards.cs)
         if (_card is TitleCard.RallyFuel or TitleCard.LapsFuel && Input.IsActionJustPressed("info")) { OpenCarTour(); return true; }      // the car of the highlighted fuel (the Stakhanov laps' CHOOSE FUEL has the INFO too)
         // One step at a time: the track card has more than two.
@@ -184,33 +185,24 @@ public partial class RaceScene
         _rallyTrackHighlight = _lapsTrackHighlight = -1;
     }
 
-    bool _rallyFuelNew;      // the INFO that plays by itself belongs to a fuel chosen for the first time on this profile
-
     void ChooseTitleCard()
     {
         var c = _card;
+        BriefingNoteOpener(c);      // (a briefing that this choice starts goes back to this card: RaceScene.Briefing.cs)
         _card = TitleCard.None;
         _overlayExitFrame = Engine.GetProcessFrames();
         if (c == TitleCard.Track) TrackChosen(_cardSel);
         else if (c == TitleCard.RallyFuel)
         {
             _rallyFuel = (FuelGrade)_cardSel; FuelGrades.Save(_records.Dir, _rallyFuel);
-            if (_rallyFuelFirst && !_campaign.FuelInfoSeen(_rallyFuel))
-            {
-                // The first time this fuel is chosen on this profile its INFO plays before CHOOSE TRACK; Esc skips it and the track card follows either way.
-                _campaign.MarkFuelInfoSeen(_rallyFuel);
-                _rallyFuelNew = true;      // (a fuel chosen for the first time starts on the Kolkhoz: no CHOOSE TRACK after its page)
-                _card = c;
-                // (the Ministry's page on the fuel, then its INFO, owner's order of 2026-12-06; DIESEL's page and INFO are in the opening letter.)
-                if (!PlayStory(StoryScript.FuelOf(_rallyFuel), FuelInfoThenChoose)) FuelInfoThenChoose();
-                return;
-            }
+            // The first time this fuel is chosen on this profile: its briefing (the Ministry's letter, ISSUED and its INFO, RaceScene.Briefing.cs), then the start on the Kolkhoz
+            // with no CHOOSE TRACK, as before; BACK comes back to this card. An old profile's marks (the letter and the INFO seen) skip it.
+            if (_rallyFuelFirst && PlayFuelBriefing(_rallyFuel, () => { _rallyFuelFirst = false; _rallyFuelPicked = true; TrackChosen(0); })) return;
             if (_rallyFuelFirst)
             {
                 // The car first, the track next.
                 _rallyFuelFirst = false; _rallyFuelPicked = true;
-                bool fresh = _rallyFuelNew; _rallyFuelNew = false;
-                if (fresh || OnlyFirstRallyTrackOpen()) { TrackChosen(0); return; }      // (a fuel chosen for the first time, or only the Kolkhoz open: nothing to choose, the run starts on the Kolkhoz after the INFO)
+                if (OnlyFirstRallyTrackOpen()) { TrackChosen(0); return; }      // (only the Kolkhoz open: nothing to choose, the run starts on the Kolkhoz)
                 OpenTrackCard(MenuItem.Race);
                 if (_rallyTrackHighlight >= 0 && _lapsRewardIndex < 0) _cardSel = _rallyTrackHighlight;
                 _rallyTrackHighlight = -1;
@@ -349,9 +341,9 @@ public partial class RaceScene
     void StartRun(MenuItem mode)
     {
         if (TrackLoadingScreen.Active != null || _replayViewer is { State: not ReplayViewerState.Closed }) return;      // (a run cannot start under an open replay viewer)
-        // A track's first start on this profile in the rally: the Ministry's posting letter (the old automatic T TOUR is on request, T on the track card). A saved run on the track has seen its letter.
-        if (mode == MenuItem.Race && !_labMode && !RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId) && PlayStory(StoryScript.PostingOf(_chosenRunTrack ?? _trackId), () => StartRun(mode))) return;
-        // (after the posting letter, or at once where the opening letter is the track's letter: the Kolkhoz): the track's T TOUR, once per profile
+        // A track's first start on this profile in the rally: its briefing, the Ministry's posting letter to POSTED (RaceScene.Briefing.cs). A saved run on the track has seen its letter.
+        if (mode == MenuItem.Race && !_labMode && !RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId) && PlayTrackBriefing(_chosenRunTrack ?? _trackId, () => StartRun(mode))) return;
+        // (after the posting letter, or at once where the opening letter is the track's letter: the Kolkhoz): the track's first-start tour, the briefing's last part, until it is seen
         if (mode == MenuItem.Race && FirstTourDue(mode)) { BeginFirstTour(mode); return; }
         var screen = TrackLoadingScreen.Show(GetTree(), _padMode);
         screen.AdoptMusic(_radio);      // the title music goes on over the card

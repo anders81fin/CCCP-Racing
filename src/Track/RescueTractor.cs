@@ -58,6 +58,11 @@ public partial class RescueTractor : Node3D
     {
         _t = t;
         _fx = fx;
+        // Two collision circles (the body and the front weight with its hook), parked away until the tractor is on the road.
+        _obsBody = t.Obstacles.Count;
+        t.Obstacles.Add(Away);
+        _obsFront = t.Obstacles.Count;
+        t.Obstacles.Add(Away);
         _model = new Node3D { Name = "RescueMtAgro", Visible = false };
         AddChild(_model);
         DrunkTractor.BuildMtAgro(_model, plough: false, out _driver, out _head, null, false, _wheels);
@@ -86,6 +91,7 @@ public partial class RescueTractor : Node3D
     public void Reset()
     {
         _phase = Phase.Idle;
+        ParkCircles();
         _model.Visible = false;
         _rope.Visible = false;
         _ropeState.Visible = false;
@@ -224,6 +230,7 @@ public partial class RescueTractor : Node3D
                 Vector2 dir = d > 0.01f ? away / d : -fwd;
                 if (d > _ropeLen) c = h2 + dir * _ropeLen;
                 _carYaw = Mathf.LerpAngle(_carYaw, TrackData.YawFor(dir), Math.Min(1f, dt * 2.5f));
+                c = KeepClear(c, CarParts(_carYaw));
                 car.Pos = new Vector3(c.X, _t.MeshHeight(c.X, c.Y) + 0.55f, c.Y);
                 car.Rot = new Basis(Vector3.Up, _carYaw);
                 car.Vel = Vector3.Zero;
@@ -246,7 +253,9 @@ public partial class RescueTractor : Node3D
 
         if (OS.HasEnvironment("RESCUEDBG") && _phase != _dbgPhase) { GD.Print($"{Time.GetTicksMsec() / 1000f:F2}s rescue {_dbgPhase} -> {_phase}, car up {car.Up.Y:F2} at ({car.Pos.X:F1},{car.Pos.Y:F1},{car.Pos.Z:F1}) tractor ({_pos.X:F1},{_pos.Y:F1})"); _dbgPhase = _phase; }
         if (_phase == Phase.Idle) return;
+        _pos = KeepClear(_pos, TractorParts());      // (round the trees, walls and buildings, not through them)
         Place(dt);
+        Collide();
         Rope(car);
         Exhaust(dt);
         _sound.Speed = Math.Abs(_speed) + (_phase == Phase.Pull ? 3f : 0f);
@@ -294,6 +303,67 @@ public partial class RescueTractor : Node3D
         Vector3 fwd = -_model.GlobalTransform.Basis.Z.Normalized();
         // the player's diesel smoke, bigger for a tractor; straining at the tow it works at full throttle
         _fx.EngineSoot(pipe, -fwd, fwd * _speed, _phase == Phase.Pull ? 1f : Mathf.Clamp(_speed / 4f, 0.25f, 1f), 1.4f, ref _soot, dt);
+    }
+
+    static readonly Obstacle Away = new(new Vector2(-1e4f, -1e4f), 0.1f);
+    int _obsBody = -1, _obsFront = -1;
+
+    /// <summary>Whatever the tractor posed (itself, or the car on its rope) has no collisions of its own running, so its circles are pushed out of the track's obstacles (trees, walls, buildings, whatever is solid) here: it is moved round them, not through them.</summary>
+    Vector2 KeepClear(Vector2 c, (Vector2 at, float r)[] parts)
+    {
+        for (int pass = 0; pass < 3; pass++)
+        {
+            bool moved = false;
+            foreach (var part in parts)
+            {
+                Vector2 p = c + part.at;
+                for (int i = 0; i < _t.Obstacles.Count; i++)
+                {
+                    if (i == _obsBody || i == _obsFront) continue;      // (the tractor's own circles)
+                    var o = _t.Obstacles[i];
+                    if (o.Center.X < -1000f) continue;      // (parked: a person knocked down, an actor out of the world)
+                    float min = o.Radius + part.r;
+                    Vector2 d = p - o.Center;
+                    float len2 = d.LengthSquared();
+                    if (len2 >= min * min) continue;
+                    float len = MathF.Sqrt(len2);
+                    Vector2 push = len > 0.001f ? d / len * (min - len) : Vector2.Right * min;
+                    c += push; p += push; moved = true;
+                }
+            }
+            if (!moved) break;
+        }
+        return c;
+    }
+
+    (Vector2, float)[] CarParts(float yaw)
+    {
+        var rot = new Basis(Vector3.Up, yaw);
+        var parts = new (Vector2, float)[CarSim.CollisionCircleZ.Length];
+        for (int k = 0; k < parts.Length; k++) { Vector3 rel = rot * new Vector3(0, 0, CarSim.CollisionCircleZ[k]); parts[k] = (new Vector2(rel.X, rel.Z), CarSim.CollisionRadius); }
+        return parts;
+    }
+
+    (Vector2, float)[] TractorParts()
+    {
+        Vector2 fwd = new(-MathF.Sin(_yaw), -MathF.Cos(_yaw));
+        return new[] { (Vector2.Zero, 1.3f), (fwd * 1.8f, 1.0f) };
+    }
+
+    void ParkCircles()
+    {
+        if (_obsBody < 0) return;
+        _t.Obstacles[_obsBody] = Away;
+        _t.Obstacles[_obsFront] = Away;
+    }
+
+    /// <summary>The tractor is solid from the moment it comes for the car until it has the car on the rope (the car itself is posed by the tractor meanwhile, and a car let go in Leave must not start inside it).</summary>
+    void Collide()
+    {
+        if (_phase is not (Phase.Approach or Phase.Sip or Phase.Pull or Phase.Tow)) { ParkCircles(); return; }
+        Vector2 fwd = new(-MathF.Sin(_yaw), -MathF.Cos(_yaw)), v = fwd * _speed;
+        _t.Obstacles[_obsBody] = new Obstacle(_pos, 1.3f, v, Material: ImpactMaterial.Metal, Height: ObstacleHeights.Tractor);
+        _t.Obstacles[_obsFront] = new Obstacle(_pos + fwd * 1.8f, 1.0f, v, Material: ImpactMaterial.Metal, Height: ObstacleHeights.Tractor);
     }
 
     void Place(float dt)

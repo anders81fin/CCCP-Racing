@@ -81,6 +81,24 @@ public partial class GulagTruck : Node3D
     public static IEnumerable<Vector2> Body => _onRoad is { Active: true } g ? g.BodyCentres() : Array.Empty<Vector2>();
     public const float BodyRadius = BodyR;
 
+    static readonly Obstacle Away = new(new Vector2(-1e4f, -1e4f), 0.1f);
+    int _obsFirst = -1;
+
+    void ParkCircles()
+    {
+        if (_obsFirst < 0) return;
+        for (int k = 0; k < BodyAt.Length; k++) _t.Obstacles[_obsFirst + k] = Away;
+    }
+
+    /// <summary>The truck is solid to the car (and to the track's other checks) while it is on the road.</summary>
+    void Collide()
+    {
+        if (_obsFirst < 0) return;
+        var fwd = new Vector2(-MathF.Sin(_yaw), -MathF.Cos(_yaw));
+        for (int k = 0; k < BodyAt.Length; k++)
+            _t.Obstacles[_obsFirst + k] = new Obstacle(_pos + fwd * BodyAt[k], BodyR, fwd * _speed, Material: ImpactMaterial.Metal);
+    }
+
     IEnumerable<Vector2> BodyCentres()
     {
         var fwd = new Vector2(-MathF.Sin(_yaw), -MathF.Cos(_yaw));
@@ -148,6 +166,9 @@ public partial class GulagTruck : Node3D
     {
         _t = t;
         _fx = fx;
+        // The truck's body as collision circles for the car and everything else that checks the track's obstacles (parked away until it is on the road).
+        _obsFirst = t.Obstacles.Count;
+        foreach (float _ in BodyAt) t.Obstacles.Add(Away);
         _model = new Node3D { Name = "Zil131", Visible = false };
         AddChild(_model);
         var body = new Node3D { Scale = Vector3.One * TruckScale };
@@ -175,6 +196,7 @@ public partial class GulagTruck : Node3D
     public void Reset()
     {
         _phase = Phase.Idle;
+        ParkCircles();
         _muzzleFlash.Visible = _bulletTrace.Visible = false;
         WarningShots = 0;
         _model.Visible = false;
@@ -295,8 +317,9 @@ public partial class GulagTruck : Node3D
                 break;
         }
         if (OS.HasEnvironment("GULAGDBG") && _phase != _dbgPhase) { GD.Print($"{Time.GetTicksMsec() / 1000f:F2}s truck {_dbgPhase} -> {_phase} at ({_pos.X:F1},{_pos.Y:F1}), car ({car.Pos.X:F1},{car.Pos.Z:F1})"); _dbgPhase = _phase; }
-        if (_phase == Phase.Gone) return;
+        if (_phase == Phase.Gone) { ParkCircles(); return; }
         Place();
+        Collide();
         Animate(dt);
         Exhaust(dt);
         _sound.Speed = Math.Abs(_speed);
@@ -598,6 +621,7 @@ public partial class GulagTruck : Node3D
         {
             var o = obs[i];
             if (o.Center.DistanceSquaredTo(_seenAt[i]) > 0.0004f) { _seenAt[i] = o.Center; _movedAt[i] = _t0; }
+            if (i >= _obsFirst && i < _obsFirst + BodyAt.Length) continue;      // (its own body circles)
             if (o.Radius < 0.45f || o.Center.X < -1000f) continue;               // parked-away slots, litter
             if (o.Radius < 1f && o.Velocity == Vector2.Zero) continue;           // posts, bales; people on foot count while they move
             if (o.Velocity == Vector2.Zero && _t0 - _movedAt[i] > 20f) continue;

@@ -168,7 +168,8 @@ public partial class RaceScene
         LoadDroneData();
         // The track's tour has the environment up already (music, silent engine, the car in its barn); a capture builds it here.
         bool preview = _scEnvironment;
-        _droneDelay = preview ? 0f : _film.FilmDelay;      // a capture holds the card for FilmDelay seconds; the game held it already (until a key)
+        _droneDelay = preview ? (BriefingAtBarn ? BriefingOpenSec : 0f) : _film.FilmDelay;      // a capture holds the card for FilmDelay seconds; the game held it already (until a key); the briefing opens on the barn first
+        _briefingEndAt = -1f;
         if (!preview) ScFresh();
         _droneTour = true;
         ApplyWorld(DroneFlightWorld());
@@ -227,7 +228,7 @@ public partial class RaceScene
             }
         // A capture's world also runs while its card holds (FilmDelay), so its prerolls are that much shorter; in the game
         // the flight starts the moment the card is released, so the staging has to cover the card's hold too.
-        float extra = inGame ? _film.FilmDelay : 0f;
+        float extra = inGame ? Math.Max(0f, _film.FilmDelay - (BriefingAtBarn ? BriefingOpenSec : 0f)) : 0f;      // (the briefing's opening shot runs the world for its seconds before the flight)
         foreach (var (actor, seconds) in _film.Prerolls)
             Preroll(DroneFloat("--drone-preroll-" + actor, seconds) + extra, DroneActorTick(actor));
         // Cues before the film starts (negative film time) happen now, and their actors run on for as long as they would have.
@@ -269,6 +270,7 @@ public partial class RaceScene
         if (!_droneWait) return;
         _droneWait = false;
         _droneReleaseFrame = Engine.GetProcessFrames();
+        Audio.AudioMix.MuteSfx(false);          // the sounds of the world were held back while the card waited
         BeginEnvironmentTour();           // the fresh world, the music and the silent engine
         _sc.PreviewFirst();               // the flight's beat: DroneSetup
         PreviewLog();
@@ -366,7 +368,7 @@ public partial class RaceScene
     }
 
     /// <summary>The black name card at the start (1 = opaque), fading out into the flight; 0 once it is gone.</summary>
-    public float DroneCardAlpha => _film == null ? 0f : _droneWait ? 1f : !_droneTour ? 0f
+    public float DroneCardAlpha => _film == null || BriefingFilm ? 0f : _droneWait ? 1f : !_droneTour ? 0f
         : _droneDelay == 0f ? Mathf.Clamp(1f - _droneT / 0.8f, 0f, 1f)      // in the game: held until a key, it fades as the flight starts
         : _droneT < _film.CardEnd - 0.8f ? 1f : Mathf.Clamp((_film.CardEnd - _droneT) / 0.8f, 0f, 1f);
     public bool DroneCardWaiting => _droneWait;
@@ -374,6 +376,14 @@ public partial class RaceScene
     bool DroneDrive(float t, float dt)
     {
         _droneT = t;
+        if (_briefingEndAt >= 0)
+        {
+            // The briefing's last shot: back at the barn, the player's car on the line ticking over (RaceScene.Briefing.cs); then the run.
+            ScStop();
+            _sc.Caption = "";
+            _snd.Volume = Mathf.MoveToward(_snd.Volume, DroneEngineVolume, 4f * dt);
+            return t >= _briefingEndAt + BriefingEndSec;
+        }
         float ft = t - _droneDelay;      // film time: the flight starts when the black card has held long enough
         int i = SchoolScript.Follow(_track, CarXZ, ref _scRoad);
         int lap = _track.Center.Length;
@@ -421,6 +431,7 @@ public partial class RaceScene
                 {
                     _droneLapEnd = t;
                     DroneLogLine($"DRONE MARK lap_end t={t:F3} (the finish line)");
+                    if (BriefingAtBarn) { BriefingEndShot(t); return false; }      // (the Ilyich's briefing holds its last shot on the barn: RaceScene.Briefing.cs; the other tracks' tours end at the line)
                 }
             }
             else if (_droneLapEnd < 0 && _tourHalf && m >= lap - 12)
@@ -640,6 +651,7 @@ public partial class RaceScene
 
     void DroneTourCamera(float dt)
     {
+        if (BriefingBarnCamera(dt)) return;      // (the briefing's first and last shot: the barn, RaceScene.Briefing.cs)
         float t = Math.Max(_droneT - _droneDelay, 0);      // film time (the camera waits at the path's start while the card holds)
         bool onPath = DronePathPose(t, out Vector3 pathEye, out Vector3 pathTarget, out float pathFov);
         Vector3 eye, target;

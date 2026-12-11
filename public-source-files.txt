@@ -337,6 +337,8 @@ src/Race/RaceScene.AtomgradSchool.cs
 src/Race/RaceScene.AtomgradSchool.cs.uid
 src/Race/RaceScene.CameraFeel.cs
 src/Race/RaceScene.CameraFeel.cs.uid
+src/Race/RaceScene.Briefing.cs
+src/Race/RaceScene.Briefing.cs.uid
 src/Race/RaceScene.CarControl.cs
 src/Race/RaceScene.CarControl.cs.uid
 src/Race/RaceScene.CarTour.cs
@@ -589,6 +591,8 @@ src/Race/RaceScene.ViewerWindowedNormCard.cs
 src/Race/RaceScene.ViewerWindowedNormCard.cs.uid
 src/Race/RaceScene.ViewerWindowedPartySwitches.cs
 src/Race/RaceScene.ViewerWindowedPartySwitches.cs.uid
+src/Race/RaceScene.ViewerWindowedBriefing.cs
+src/Race/RaceScene.ViewerWindowedBriefing.cs.uid
 src/Race/RaceScene.ViewerWindowedRallyStart.cs
 src/Race/RaceScene.ViewerWindowedRallyStart.cs.uid
 src/Race/RaceScene.ViewerWindowedRecordings.cs

@@ -9,7 +9,11 @@ namespace CCCPRacing.Race;
 /// </summary>
 public static class StoryScript
 {
-    public sealed record Page(string Title, string[] Body, string Stamp = null);      // (Stamp: a rubber stamp that thuds onto the page, HudStory.cs)
+    /// <summary>
+    /// Stamp: a rubber stamp that thuds onto the page by itself once it has typed out (HudStory.cs). AckStamp: a stamp that lands only when the reader acknowledges the finished page (the rally's
+    /// briefings: ISSUED on a car, the opening's and each fuel's; POSTED on a posting, the opening's and each track's, RaceScene.Briefing.cs); the letter then goes on by itself after the thud.
+    /// </summary>
+    public sealed record Page(string Title, string[] Body, string Stamp = null, string AckStamp = null);
 
     /// <summary>The letter of a beat, or null.</summary>
     public static Page[] For(string id) => Beats.TryGetValue(id, out var pages) ? pages : null;
@@ -66,7 +70,7 @@ public static class StoryScript
             {
                 "THE STATE HAS BUILT YOU A PYATYORKA. MODEL 2105. IT HAS FOUR WHEELS. THREE ARE REQUIRED.",
                 "IT RUNS ON DIESEL. IT BEHAVES LIKE A DUTY OFFICER: SLOW, HONEST AND FILTHY. IF YOU PROVE YOUR WORTHINESS TO THE STATE THEN WE CONSIDER GIVING YOU PROPER RALLY CARS.",
-            }),
+            }, AckStamp: "ISSUED"),
         },
 
         // The rest of the opening letter: shown after the DIESEL INFO, and the Kolkhoz T TOUR follows it (RaceScene.Story.cs, StartRun).
@@ -82,7 +86,7 @@ public static class StoryScript
                 "BRONZE FOR AN HONEST TRIER. SILVER FOR A GOOD COMRADE. GOLD FOR A TRUE HERO OF THE STATE.",
                 "NO MEDAL AT ALL AND THE GULAG IS WAITING. FOR MOTIVATIONAL PURPOSES ONLY.",
                 "THE DEPARTMENT OF ENTHUSIASM",
-            }),
+            }, AckStamp: "POSTED"),
         },
 
         // The finale: gold on all four tracks on SPUTNIK (the Chief Test Pilot, RaceScene.SputnikCeremony.cs); the credits follow it and the profile's KGB file is stamped CASE CLOSED.
@@ -117,7 +121,7 @@ public static class StoryScript
             {
                 "STAY ON THE ROAD. THE GROUND IS NOT AS FINE AS THE DOSIMETER SAYS.",
                 "IF YOU GLOW TOO MUCH THE INSPECTOR WILL WASH YOU. THE SOAP IS FREE. YOUR TIME IS NOT.",
-            }),
+            }, AckStamp: "POSTED"),
         },
 
         ["post_siberia"] = new[]
@@ -130,7 +134,7 @@ public static class StoryScript
             {
                 "ICE, SNOW AND SOFT BANKS. THE PLOUGHS HAVE RIGHT OF WAY. THEY DO NOT ASK, AND YOU DO NOT OBJECT.",
                 "PRISONERS CROSS IN A COLUMN. LET THEM. THEY ARE ALSO ON A SCHEDULE.",
-            }),
+            }, AckStamp: "POSTED"),
         },
 
         ["post_bonus"] = new[]
@@ -144,7 +148,7 @@ public static class StoryScript
             {
                 "THE COOK HAS NOT BEEN INFORMED OF THE EXERCISE. HIS SOUP IS ALSO LIVE.",
                 "STOP FOR FUEL AT THE DEPOT. EVERYTHING ELSE HERE IS A TARGET.",
-            }),
+            }, AckStamp: "POSTED"),
         },
 
         ["fuel_petrol"] = new[]
@@ -152,7 +156,7 @@ public static class StoryScript
             new Page("PETROL: THE REFERENCE", new[]
             {
                 "YOU HAVE PROVEN YOUR WORTHINESS. THE DUTY OFFICER WILL NOT BE PLEASED. HE IS NEVER PLEASED. DRIVE.",
-            }),
+            }, AckStamp: "ISSUED"),
         },
 
         ["fuel_rocket"] = new[]
@@ -161,7 +165,7 @@ public static class StoryScript
             {
                 "THE AIRBASE HAS LOST SOME FUEL. WE DID NOT NOTICE. YOU DID NOT NOTICE EITHER.",
                 "IF THE AIRBASE ASKS, YOU WERE ALWAYS HONEST.",
-            }),
+            }, AckStamp: "ISSUED"),
         },
 
         ["fuel_sputnik"] = new[]
@@ -170,7 +174,7 @@ public static class StoryScript
             {
                 "THE TEST PILOTS HAVE ASKED FOR SOMEONE EXPENDABLE. YOU WERE AVAILABLE.",
                 "THE STATE HAS NEVER BEEN PROUDER. OR LESS INFORMED.",
-            }),
+            }, AckStamp: "ISSUED"),
         },
     };
 }

@@ -63,7 +63,13 @@ public partial class Hud
         else if (!string.IsNullOrEmpty(PreviewCaption)) { if (PreviewCaptionTyped) DrawTourCaption(PreviewCaption, r); else DrawLessonCaption(PreviewCaption, r); }
         if (CarTour) DrawCarTourExtras(r);
         if (PreviewCardAlpha > 0) DrawPreviewCard(r);
-        if (PreviewFullscreen && !PreviewMovie)
+        if (PreviewFullscreen && !PreviewMovie && BriefingOn)
+        {
+            // The rally's briefing (RaceScene.Briefing.cs): back to the choice that opened it at the top, SKIP BRIEFING as its own action at the bottom.
+            PixelFont.DrawCentered(this, P("ESC BACK", "B BACK"), s.X / 2, 7, Grey);
+            PixelFont.DrawCentered(this, P("S: SKIP BRIEFING", "X: SKIP BRIEFING"), s.X / 2, s.Y - 8, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
+        }
+        else if (PreviewFullscreen && !PreviewMovie)
             PixelFont.DrawCentered(this, TourBeforeRun ? P("ESC SKIP", "B SKIP") : PreviewCardWaiting ? P("ESC BACK", "B BACK")
                 : CarTour ? (CarTourLocked ? P("ESC SKIP   THIS FUEL IS LOCKED", "B SKIP   THIS FUEL IS LOCKED") : P("ESC SKIP", "B SKIP"))
                 : P("ESC BACK   ENTER RACE HERE", "B BACK   A RACE HERE"), s.X / 2, 7, Grey);

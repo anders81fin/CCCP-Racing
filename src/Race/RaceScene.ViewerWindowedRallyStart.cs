@@ -10,57 +10,128 @@ namespace CCCPRacing.Race;
 // countdown then the race follow, the saved rally's progress is restored and its save consumed; the table stays in the Party Meeting by hand.
 public partial class RaceScene
 {
-    /// <summary>A profile with only DIESEL and the first track: SOCIALIST RALLY has no CHOOSE FUEL or CHOOSE TRACK; the DIESEL INFO plays at once and the run follows it (the owner's order, 2026-11-29).</summary>
+    /// <summary>
+    /// The rally's briefing on a fresh profile (docs/rallin-lahtomaarays.md, RaceScene.Briefing.cs), watched to the end with Enter: the opening letter (a fresh press in its first frame is read, a pad button
+    /// and its key twin in one frame are one press), ISSUED on the acknowledgement and the diesel under it, the DIESEL INFO with no black card and its name in the first shot, the diesel ticking over under
+    /// the posting letter, POSTED, the Ilyich tour with no black card (Enter does nothing in it), its last shot back at the barn, then the loading card, the clutch and the race on the DIESEL. Each part is
+    /// marked only at its own end. cards: every fuel and track open (CHOOSE FUEL and CHOOSE TRACK are still asked after the letters).
+    /// </summary>
     IEnumerable VwRallyDirect(bool cards = false)
     {
         foreach (var x in VwWaitReady()) yield return x;
         for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
         for (int i = 0; i < 90; i++) yield return null;
-        if (cards) SetCheatUnlock(true);      // (every fuel and track open: CHOOSE FUEL comes, but a fuel chosen for the first time still goes straight to the Kolkhoz after its INFO)
+        if (cards) SetCheatUnlock(true);
         else VwCheck(OnlyDieselOpen() && OnlyFirstRallyTrackOpen(), "the fresh profile has DIESEL and the first track only");
+        VwCheck(!_campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.StorySeen("intro_posting") && !_campaign.TourSeen(BriefingTrack), "nothing of the briefing is seen on the fresh profile");
         for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
         VwCheck(_menuParent == MenuItem.Single && _menu == MenuItem.Race, "the SOCIALIST RALLY is selected");
+        // Enter opens the letter; a fresh press arriving in the letter's first frame is read (the first press shows a typing page whole, it never turns an unseen page)
+        _vwDrv.SetControl(true);
+        Input.ParseInputEvent(VwKey(Key.Enter, true, 0));
+        for (int i = 0; i < 30 && !StoryActive; i++) yield return null;
+        ulong opened = Engine.GetProcessFrames();
+        Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
+        Input.ParseInputEvent(VwKey(Key.Enter, true, 0));
+        yield return null;
+        Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
+        yield return null; yield return null;
+        _vwDrv.SetControl(false);
+        VwCheck(StoryActive && _briefingChain && _hud.StoryPages == 2 && _hud.StoryPage == 0 && !_hud.StoryTyping && _storyPressFrame <= opened + 2,
+            $"the opening letter is up and a fresh press in its first frame is read: the page shows whole and does not turn (page {_hud.StoryPage}, typing {_hud.StoryTyping}, opened {opened}, read {_storyPressFrame})");
+        VwCheck(_hud.BriefingOn, "the letter shows the briefing's keys (S SKIP BRIEFING, ESC BACK)");
+        foreach (var x in VrShot("briefing-intro")) yield return x;
         foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 6; i++) yield return null;
-        // the Ministry's opening letter comes first (RaceScene.Story.cs): two pages, then the DIESEL INFO, then two pages, then the Kolkhoz T TOUR
-        VwCheck(StoryActive && _hud.StoryOn && _hud.StoryPages == 2 && _hud.StoryPage == 0, $"the opening letter is up first (story {_story != null}, pages {_hud.StoryPages})");
-        foreach (var x in VrTap(Key.Enter)) yield return x;      // (too early: the page takes no key for a moment, so that it is read)
-        VwCheck(StoryActive && _hud.StoryPage == 0, "a key at once does not turn the page");
-        for (int i = 0; i < 40; i++) yield return null;
-        foreach (var x in VrShot("story-intro")) yield return x;
+        VwCheck(StoryActive && _hud.StoryPage == 1 && _hud.StoryTitle == "YOUR CAR", "Enter turns to YOUR CAR");
+        // a pad button and the key Steam Input makes of it, in one frame: one press (the page shows whole, it is not acknowledged at once)
+        _vwDrv.SetControl(true);
+        Input.ParseInputEvent(VwPadB(JoyButton.A, true, _driver.Device)); Input.ParseInputEvent(VwKey(Key.Enter, true, 0));
+        yield return null;
+        Input.ParseInputEvent(VwPadB(JoyButton.A, false, _driver.Device)); Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
+        yield return null; yield return null;
+        _vwDrv.SetControl(false);
+        VwCheck(StoryActive && _hud.StoryPage == 1 && !_hud.StoryTyping && !_storyAcked && _hud.StoryStamp == null, $"a pad press and its key twin in one frame count once: YOUR CAR shows whole, no stamp yet (acked {_storyAcked})");
+        VwCheck(!_campaign.StorySeen("intro"), "the opening letter is not marked before it is acknowledged");
         foreach (var x in VrTap(Key.Enter)) yield return x;
-        VwCheck(StoryActive && _hud.StoryPage == 1, "a key turns to page 2");
-        for (int i = 0; i < 40; i++) yield return null;
+        VwCheck(_storyAcked && _hud.StoryStamp == "ISSUED" && _hud.StoryStamped && _campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel), "the acknowledgement lands ISSUED: the letter is read, the car not yet");
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (a second press under the stamp is no second acknowledgement)
+        VwCheck(StoryActive && _storyAcked && _hud.StoryPage == 1, "a press under the stamp changes nothing");
+        bool knock = false;
+        for (int i = 0; i < 400 && StoryActive; i++) { yield return null; knock |= _carTourOpen && StoryActive; }
+        VwCheck(knock, "the diesel is started under the ISSUED stamp before the letter goes");
+        for (int i = 0; i < 4; i++) yield return null;
+        VwCheck(!StoryActive && _carTourOpen && _ctBriefing && !_ctWait && _carTourFuel == FuelGrade.Diesel && _hud.PreviewCardAlpha == 0 && _hud.PreviewTitle == "THE DIESEL",
+            $"the DIESEL INFO follows with no black card and the name in its first shot (wait {_ctWait}, alpha {_hud.PreviewCardAlpha}, title {_hud.PreviewTitle})");
+        for (int i = 0; i < 30; i++) yield return null;
+        foreach (var x in VrShot("briefing-diesel-name")) yield return x;
+        float ctWas = _ctT;
         foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 12; i++) yield return null;
-        VwCheck(!StoryActive && _carTourOpen && _card == TitleCard.RallyFuel && _carTourFuel == FuelGrade.Diesel, $"after page 2 the DIESEL INFO plays (tour {_carTourOpen}, card {_card})");
-        foreach (var x in VrTap(Key.Escape)) yield return x;
-        for (int i = 0; i < 12; i++) yield return null;
-        VwCheck(!_carTourOpen && StoryActive && _hud.StoryPages == 2 && _hud.StoryPage == 0, "Esc ends the INFO and the letter goes on with its pages 3 and 4");
-        for (int i = 0; i < 40; i++) yield return null;
+        VwCheck(_carTourOpen && _ctT > ctWas, "Enter does nothing in the film");
+        _ctT = _ct.Duration - 0.3f;      // (on to the film's end: its own end path)
+        for (int i = 0; i < 120 && !(StoryActive && _ctBridge); i++) yield return null;
+        VwCheck(StoryActive && _ctBridge && _carTourOpen && _hud.StoryTitle == "YOUR FIRST POSTING" && _campaign.FuelInfoSeen(FuelGrade.Diesel), $"the film's end marks the DIESEL INFO and the posting letter is written over the parked car (bridge {_ctBridge}, title {_hud.StoryTitle})");
+        for (int i = 0; i < 90; i++) yield return null;
+        VwLog("briefing-bridge", ("volume", _snd.Volume), ("engine", EngineFuel), ("rpm", _car.Rpm));
+        VwCheck(_snd.Volume > 0.2f && _snd.Volume < 0.8f && EngineFuel == FuelGrade.Diesel && _car.Rpm > 300, $"the diesel ticks over, quieter, under the posting letter (volume {_snd.Volume:F2}, rpm {_car.Rpm:F0})");
+        foreach (var x in VrShot("briefing-posting")) yield return x;
+        VwCheck(!_campaign.StorySeen("intro_posting"), "the posting letter is not marked before it is acknowledged");
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (shows page 1 whole)
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (THE SMALL PRINT)
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (shows it whole)
+        VwCheck(StoryActive && _hud.StoryPage == 1 && !_storyAcked, "THE SMALL PRINT is up, not yet acknowledged");
         foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 40; i++) yield return null;
-        foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(!StoryActive && !_hud.StoryOn, "the last page ends the letter");
+        VwCheck(_storyAcked && _hud.StoryStamp == "POSTED" && _campaign.StorySeen("intro_posting") && !_campaign.TourSeen(BriefingTrack), "the acknowledgement lands POSTED: the posting is read, the track not yet");
+        for (int i = 0; i < 20; i++) yield return null;
+        foreach (var x in VrShot("briefing-posted")) yield return x;
+        for (int i = 0; i < 120 && StoryActive; i++) yield return null;
+        VwCheck(!StoryActive && !_carTourOpen && !_briefingChain, "the letters are over: the parked car is gone");
         if (cards)
         {
-            VwCheck(_card == TitleCard.RallyFuel && _rallyFuelFirst, "CHOOSE FUEL comes while there is a choice");
+            VwCheck(_card == TitleCard.RallyFuel && _rallyFuelFirst, "CHOOSE FUEL is still asked while there is a choice");
+            for (int i = 0; i < 6 && _cardSel != (int)FuelGrade.Diesel; i++) foreach (var x in VrTap(Key.Left)) yield return x;
             foreach (var x in VrTap(Key.Enter)) yield return x;
             for (int i = 0; i < 6; i++) yield return null;
+            VwCheck(_card == TitleCard.Track && !_carTourOpen, "the DIESEL's INFO was seen in the briefing: CHOOSE TRACK is asked");
+            for (int i = 0; i < 6 && _cardSel != 0; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+            foreach (var x in VrTap(Key.Enter)) yield return x;
         }
-        // the Kolkhoz is started on this profile for the first time: its T TOUR plays after the letter (the Kolkhoz has no letter of its own); Esc skips it into the run
-        for (int i = 0; i < 60 * 20 && !(_tourOpen && _tourRunMode == MenuItem.Race); i++) yield return null;
-        VwCheck(_tourOpen && _tourRunMode == MenuItem.Race && _hud.TourBeforeRun && _campaign.TourSeen(Tracks[0].id), $"the track's first start plays its tour (tour {_tourOpen}, run after {_tourRunMode})");
-        for (int i = 0; i < 90; i++) yield return null;
-        foreach (var x in VrShot("tour-before-run")) yield return x;
-        foreach (var x in VrTap(Key.Escape)) yield return x;
-        VwCheck(!_tourOpen && _tourRunMode == null, "Esc skips the tour");
+        // the Ilyich first-start tour: no black card, the name in the opening shot of the barn; Enter does nothing; its last shot is the barn again with the player's car on the line
+        for (int i = 0; i < 60 * 20 && !(_tourOpen && BriefingFilm && _droneTour); i++) yield return null;
+        VwCheck(_tourOpen && BriefingFilm && _tourRunMode == MenuItem.Race && !_droneWait && DroneCardAlpha == 0 && !_campaign.TourSeen(BriefingTrack),
+            $"the Ilyich tour follows with no black card, not marked yet (tour {_tourOpen}, wait {_droneWait}, alpha {DroneCardAlpha})");
+        for (int i = 0; i < 60 && _droneT < 1.2f; i++) yield return null;
+        VwCheck(_hud.PreviewTitle != null && _hud.PreviewCardAlpha == 0 && _hud.BriefingOn, $"the track's name is in the opening shot (title {_hud.PreviewTitle})");
+        VwLog("briefing-opening", ("eye", _cam.GlobalPosition), ("start", _track.StartPos), ("fov", _cam.Fov));
+        foreach (var x in VrShot("briefing-tour-opening")) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        VwCheck(_tourOpen && BriefingFilm, "Enter does nothing in the tour");
+        for (int i = 0; i < 60 * 10 && _droneT < _droneDelay + 2f; i++) yield return null;
+        if (cards) BriefingEndShot(_droneT);      // (the cards variant takes the short way to the last shot; the plain one drives the lap)
+        else
+        {
+            // On to the lap (past the flight's prelude): the bundled take drives it in real time and the finish line itself brings the last shot.
+            _sc.Sim = _droneDelay + _droneIntroEnd - 0.3f;
+            bool ghost = false; FuelGrade lapFuel = EngineFuel;
+            for (int i = 0; i < 60 * 180 && _briefingEndAt < 0 && _tourOpen; i++)
+            {
+                yield return null;
+                if (_droneGhostLap) { ghost = true; lapFuel = EngineFuel; }
+            }
+            VwLog("briefing-lap", ("take_drove", ghost), ("lap_engine", lapFuel), ("rally_fuel", _rallyFuel), ("end_at", _briefingEndAt));
+            VwCheck(_briefingEndAt >= 0 && _tourOpen, $"the tour's lap reaches the finish line and the last shot begins (end at {_briefingEndAt:F1}, take {ghost}, lap engine {lapFuel})");
+        }
+        for (int i = 0; i < 30; i++) yield return null;
+        float atStart = new Vector2(_car.Pos.X - _track.StartPos.X, _car.Pos.Z - _track.StartPos.Z).Length();
+        VwLog("briefing-last-shot", ("eye", _cam.GlobalPosition), ("car_from_start", atStart), ("engine", EngineFuel), ("paint", _carVis.FuelPaint));
+        VwCheck(_tourOpen && atStart < 1.5f && EngineFuel == _rallyFuel && !_droneGhostLap, $"the last shot: the recorded car gone, the player's {_rallyFuel} on the line ({atStart:F1} m from the start, engine {EngineFuel})");
+        foreach (var x in VrShot("briefing-tour-end")) yield return x;
         bool started = false;
-        for (int i = 0; i < 60 * 60 && !started; i++) { yield return null; started = _state == State.Countdown || _state == State.Racing || TrackLoadingScreen.Active != null; }
-        VwCheck(started, "the run starts straight after the tour");
+        for (int i = 0; i < 60 * 20 && !started; i++) { yield return null; started = _state == State.Countdown || _state == State.Racing || TrackLoadingScreen.Active != null; }
+        VwCheck(started && _campaign.TourSeen(BriefingTrack) && !_briefingTour, "the tour's end marks it and the run starts: the loading card");
+        foreach (var x in VwBriefingToRace()) yield return x;
+        VwBriefingRaceChecks();
     }
 
     IEnumerable VwRallyStart(bool resume)

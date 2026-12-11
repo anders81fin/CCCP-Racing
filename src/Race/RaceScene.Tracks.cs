@@ -247,6 +247,7 @@ public partial class RaceScene
             OpenTrackCard(_previewResumeFor);
             if (_lapsRewardIndex < 0) _cardSel = selected;
             if (_tourResume) { _tourResume = false; if (_lapsRewardIndex < 0) OpenTour(); }      // let a pending unlock show before a tour
+            if (!_tourOpen) { _tourRunMode = null; _briefingTour = false; }      // (a first-start tour that did not open again: no run or briefing is left waiting for it)
             return;
         }
         if (_resumeReplay)

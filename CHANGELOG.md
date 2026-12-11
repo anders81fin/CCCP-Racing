@@ -3,6 +3,18 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.938
+
+- SOCIALIST RALLY: the start briefing is one presentation now. In the first rally the opening letter of the Ministry ends with the stamp ISSUED, the diesel starts under the stamp and its INFO follows without a black name card. The posting letter is typed over the diesel ticking over and ends with POSTED. The KOLKHOZ tour opens at the barn, and its last shot is the barn again, with your own car waiting on the line for the clutch
+- SOCIALIST RALLY: a fuel chosen for the first time has its letter with ISSUED, the engine wakes under the stamp in its own voice and its INFO follows without the black card. The first start on a track has its posting letter with POSTED and its tour, with the name of the track over the first seconds instead of a black card. The car you know is not shown again
+- BRIEFING keys: ENTER or A turns the pages, in the films they do nothing. ESC or B (and START or VIEW on the pad) goes back to the choice that opened the briefing: the SOCIALIST RALLY row, CHOOSE FUEL or CHOOSE TRACK, with the fuel and the track kept. S or X is SKIP BRIEFING: the rest of this start is marked as seen and the start goes on. An open fuel or track card or a saved rally is still asked, and nothing is pressed for you: no throttle, no clutch, no clock
+- BRIEFING: each part is marked as seen when it ends by itself, and a briefing starts at its first part not seen yet. Letters, INFO films and tours already seen on a file, also in earlier versions, are not shown again. A part left by BACK or by closing the game is shown again
+- INFO (I or Y on the fuel card) and TOUR (T or Y on the track card) opened by hand still show the whole film with its own name card, and they do not count as parts of the briefing
+- The cards of the letters of the Ministry all have the same size of text. Before, a long card had small letters and a short one large letters
+- TRACK TOURS: the black name card at the start is silent. The engine and the sounds of the world start when the card is released
+- CHOOSE FUEL: the padlock of a fuel that is opening says LOCKED before it breaks, no more SEALED
+- TOWING: the tractor that comes for the car, and the ZIL of the GULAG, are solid now, and nothing drives through them. The tractor and the car on its rope are moved round trees, walls and buildings instead of through them
+
 ## 0.937
 
 - SIBERIA: the prisoners and their guards in the column are soft now: a car that hits them knocks them over and loses little speed, like with the officers. Before, they stopped the car like a wall
