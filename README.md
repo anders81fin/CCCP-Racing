@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.938**: [v0.938](https://github.com/anders81fin/CCCP-Racing/tree/v0.938).
+Source for version **0.939**: [v0.939](https://github.com/anders81fin/CCCP-Racing/tree/v0.939).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track
@@ -66,7 +66,7 @@ PARTY MEETING settings use compact OFF/ON switches for boolean choices: Left sel
 Car radio: Backspace on/off; in PARTY MEETING > SETTINGS > SOUNDS choose the STATION row and use left/right to change stations (RADIO on/off and RADIO VOLUME are there too). Stations are the mp3 files in
 `assets/music/radio/` (sorted by file name; the file name is shown as the song title), and the menu's theme song, "He katsoivat länteen", is the last station: sixth of six.
 
-Title menu: SINGLE PLAYER (DRIVING SCHOOL, SOCIALIST RALLY, STAKHANOV LAPS), MULTIPLAYER, SETTINGS, PARTY OFFICE (KGB FILES: PERSONNEL,
+Title menu: SINGLE PLAYER (DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS), MULTIPLAYER, SETTINGS, PARTY OFFICE (KGB FILES: PERSONNEL,
 LEADERBOARDS with the 10 fastest laps and their drivers, RECORDINGS; CREDITS; RESIGN). A first launch stands on SINGLE PLAYER > SOCIALIST RALLY;
 after that the menu stands on the mode you played last, also between launches. A hint box explains the selected mode (the rally's: beat lap norms to earn medals) and, for the top row,
 MULTIPLAYER (it opens the LAN RACE start directly; Esc comes back to MULTIPLAYER) and PARTY OFFICE (driver files, records and saved replays). Esc or B always goes back ONE step with your

@@ -45,29 +45,40 @@ public partial class RallyStartChoiceTest : Node
             var point = new RallyResume.Checkpoint(3, 2, 9, 1, 123.5f, 9, 6);
             Require(RallyResume.Save(dir, "ilyich", sig, point, FuelGrade.Rocket) == Error.Ok, "Fixture save failed");
             RallyResume.Save(dir, "siberia", "other", point);
-            Call(r, "AskOrRun", RaceMode);
-            ExpectCard(r, "RallyResume");
+            // The saved rally is the track's AND the fuel's: with no fuel picked the fuel is asked first (the save is looked for after it)
+            typeof(RaceScene).GetField("_rallyFuelPicked", Fields)!.SetValue(r, false);
+            Call(r, "AskOrRun", RaceMode); ExpectCard(r, "RallyFuel");
+            Choose(r, (int)FuelGrade.Rocket); ExpectCard(r, "RallyResume");
             Require((int)Read(r, "_cardSel") == 0, "Continue must be default");
-            Choose(r, 1); ExpectCard(r, "RallyFuel");
-            // an earlier mode or run left NIGHT behind: the new rally still starts at DAY, with no time-of-day card
-            typeof(RaceScene).GetField("_rallyPhase", Fields)!.SetValue(null, DayNight.Phase.Night);
-            Choose(r, (int)FuelGrade.Diesel); ExpectCard(r, "None");
-            Require((DayNight.Phase)typeof(RaceScene).GetField("_rallyPhase", Fields)!.GetValue(null) == DayNight.Phase.Day, "A new rally must start at DAY whatever phase was left behind");
-            Require(RallyResume.Exists(dir, "ilyich"), "Choosing new fuel must preserve the save until starting");
-            Call(r, "AskOrRun", RaceMode); ExpectCard(r, "RallyResume");
             Choose(r, 0);
             Require((FuelGrade)Read(r, "_rallyFuel") == FuelGrade.Rocket, "Continue lost saved fuel");
             Call(r, "PrepareRun", RaceMode); Call(r, "RestoreRallyRun");
             Require(((NormPlan)Read(r, "_norms")).Step == 3 && (bool)Read(r, "_resumeLoaded"), "Continue failed to restore progress");
-            Call(r, "AskOrRun", RaceMode); Choose(r, 1); Choose(r, (int)FuelGrade.Diesel);
-            ExpectCard(r, "None");
-            Require((string)Read(r, "_newRallyTrack") == "ilyich" && RallyResume.Exists(dir, "ilyich"), "New rally must start directly and defer removal until loading completes");
+            // Another fuel on the same track: no saved rally of its own, so a new rally starts at once (an earlier mode or run left NIGHT behind: it still starts at DAY),
+            // and the Rocket rally stays saved
+            typeof(RaceScene).GetField("_rallyPhase", Fields)!.SetValue(null, DayNight.Phase.Night);
+            typeof(RaceScene).GetField("_rallyFuel", Fields)!.SetValue(null, FuelGrade.Diesel);
+            typeof(RaceScene).GetField("_rallyFuelPicked", Fields)!.SetValue(r, true);
+            Call(r, "AskOrRun", RaceMode); ExpectCard(r, "None");
+            Require((DayNight.Phase)typeof(RaceScene).GetField("_rallyPhase", Fields)!.GetValue(null) == DayNight.Phase.Day, "A new rally must start at DAY whatever phase was left behind");
+            Require(RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket) && !RallyResume.Exists(dir, "ilyich", FuelGrade.Diesel), "A rally on another fuel must leave the saved one alone");
             Call(r, "PrepareRun", RaceMode); Call(r, "RestoreRallyRun");
-            Require(((NormPlan)Read(r, "_norms")).Step == 0 && !(bool)Read(r, "_resumeLoaded"), "New rally restored old progress");
+            Require(((NormPlan)Read(r, "_norms")).Step == 0 && !(bool)Read(r, "_resumeLoaded"), "A diesel rally restored the Rocket rally's progress");
             Require((FuelGrade)Read(r, "_rallyFuel") == FuelGrade.Diesel, "New rally lost chosen fuel");
             Call(r, "ConsumeRallyCheckpoint");
-            Require(!RallyResume.Exists(dir, "ilyich") && RallyResume.Exists(dir, "siberia"), "Replacement must remove only this track's save");
+            Require(RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket) && RallyResume.Exists(dir, "siberia"), "Another fuel's rally must not remove the saved one");
+            // NEW RALLY on the saved fuel replaces that save, and only that one
+            typeof(RaceScene).GetField("_rallyFuel", Fields)!.SetValue(null, FuelGrade.Rocket);
+            typeof(RaceScene).GetField("_rallyFuelPicked", Fields)!.SetValue(r, true);
+            Call(r, "AskOrRun", RaceMode); ExpectCard(r, "RallyResume");
+            Choose(r, 1); ExpectCard(r, "None");
+            Require((string)Read(r, "_newRallyTrack") == "ilyich" && RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket), "New rally must start directly and defer removal until loading completes");
+            Call(r, "PrepareRun", RaceMode); Call(r, "RestoreRallyRun");
+            Require(((NormPlan)Read(r, "_norms")).Step == 0 && !(bool)Read(r, "_resumeLoaded"), "New rally restored old progress");
+            Call(r, "ConsumeRallyCheckpoint");
+            Require(!RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket) && RallyResume.Exists(dir, "siberia"), "Replacement must remove only this track's save on this fuel");
             Require(Read(r, "_newRallyTrack") == null, "Replacement request survived consumption");
+            Write(r, "_rallyFuel", FuelGrade.Diesel);      // (the state the checks below were written for: the diesel chosen)
             // The car first, the track next, and a track opened on any fuel is open on every fuel (2026-11-23); the fuels open by their own medals.
             var camp = new Campaign(null);
             camp.Award("ilyich", NormPlan.Medal.Gold, FuelGrade.Diesel);

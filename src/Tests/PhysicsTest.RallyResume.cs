@@ -56,7 +56,7 @@ public partial class PhysicsTest
         RallyResume.Save(dir, "ilyich", "layout-a", point);
         var legacy = new ConfigFile();
         legacy.Load(dir + RallyResume.Filename);
-        for (int i = 0; i < NormPlan.Steps; i++) legacy.EraseSectionKey("ilyich", $"passed_{i}");
+        for (int i = 0; i < NormPlan.Steps; i++) legacy.EraseSectionKey("ilyich|petrol", $"passed_{i}");
         legacy.Save(dir + RallyResume.Filename);
         Check(RallyResume.Load(dir, "ilyich", "layout-a").PassedTimes.All(t => t == 0),
             "old checkpoints resume without invented passing times");

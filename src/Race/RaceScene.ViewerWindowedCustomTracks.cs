@@ -39,7 +39,7 @@ public partial class RaceScene
         for (int i = 0; i < 6; i++) yield return null;
         for (int i = 0; i < 6 && _menu != MenuItem.Custom; i++) foreach (var x in VrTap(Key.Right)) yield return x;
         for (int i = 0; i < 8; i++) yield return null;
-        VwCheck(_menu == MenuItem.Custom && _menuParent == MenuItem.Single && _hud.MenuLabels.SequenceEqual(new[] { "DRIVING SCHOOL", "SOCIALIST RALLY", "STAKHANOV LAPS", "CUSTOM TRACKS" }), $"SINGLE PLAYER has a fourth row, CUSTOM TRACKS ({string.Join(" | ", _hud.MenuLabels)})");
+        VwCheck(_menu == MenuItem.Custom && _menuParent == MenuItem.Single && _hud.MenuLabels.SequenceEqual(new[] { "DRIVING SCHOOL", "STAKHANOV LAPS", "SOCIALIST RALLY", "CUSTOM TRACKS" }), $"SINGLE PLAYER has a fourth row, CUSTOM TRACKS ({string.Join(" | ", _hud.MenuLabels)})");
         VwCheck(_hud.MenuHint is var (hintTitle, hintLines) && hintTitle == "CUSTOM TRACKS" && hintLines.All(l => l.All(PixelFont.CanDraw) && l.Length <= 46), "its hint says what it is, in characters the font draws");
         foreach (var x in VrShot("customtracks-row")) yield return x;
         // ---- the empty list

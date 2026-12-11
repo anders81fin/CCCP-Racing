@@ -68,7 +68,7 @@ public partial class RaceScene
     bool BriefingAtBarn => BriefingFilm && _trackId == BriefingTrack;
 
     /// <summary>The opening's start goes to the Ilyich with nothing to ask (only DIESEL and the first track open, no saved rally there).</summary>
-    bool BriefingStartDecided => OnlyDieselOpen() && OnlyFirstRallyTrackOpen() && !RallyResume.Exists(FileDir, BriefingTrack);
+    bool BriefingStartDecided => OnlyDieselOpen() && OnlyFirstRallyTrackOpen() && !RallyResume.Exists(FileDir, BriefingTrack, _rallyFuel);
 
     /// <summary>The opener as the player chose it now (ChooseTitleCard, the tour's Enter).</summary>
     void BriefingNoteOpener(TitleCard c)
@@ -247,7 +247,7 @@ public partial class RaceScene
     string BriefingSkipTour() => _briefingKind switch
     {
         BriefingKind.Opening => BriefingStartDecided ? BriefingTrack : null,
-        BriefingKind.Fuel => !RallyResume.Exists(FileDir, Tracks[0].id) ? Tracks[0].id : null,      // (a new fuel starts on the first track: TrackChosen(0))
+        BriefingKind.Fuel => !RallyResume.Exists(FileDir, Tracks[0].id, _rallyFuel) ? Tracks[0].id : null,      // (a new fuel starts on the first track: TrackChosen(0))
         _ => _chosenRunTrack ?? _trackId,      // (the posting comes in StartRun: the start is decided)
     };
 

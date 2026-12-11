@@ -83,7 +83,7 @@ public partial class RaceScene
     {
         _rallyFuelFirst = _rallyFuelPicked = false;
         _rallyPhase = DayNight.Phase.Day;      // a new SOCIALIST RALLY always starts at DAY, whatever an earlier mode or run left here (the cycle then goes on lap by lap)
-        if (RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId)) _newRallyTrack = _chosenRunTrack ?? _trackId;
+        if (RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId, _rallyFuel)) _newRallyTrack = _chosenRunTrack ?? _trackId;      // (a saved rally is the track's and the fuel's: another fuel's stays)
         StartRun(MenuItem.Race);
     }
 
@@ -94,9 +94,9 @@ public partial class RaceScene
         if (mode == MenuItem.Race)
         {
             _newRallyTrack = null;
-            if (RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId)) OpenCard(TitleCard.RallyResume);
-            else if (_rallyFuelPicked) StartRallyRun();      // (the fuel came first)
-            else OpenCard(TitleCard.RallyFuel);              // (the track card was reached without the fuel: the fuel after the track, as before)
+            if (!_rallyFuelPicked) { OpenCard(TitleCard.RallyFuel); return; }      // (the track card was reached without the fuel: the fuel after the track; a saved rally is the track's AND the fuel's, so it is looked for after the fuel)
+            if (RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId, _rallyFuel)) OpenCard(TitleCard.RallyResume);
+            else StartRallyRun();
             return;
         }
         StartRun(mode);
@@ -105,7 +105,7 @@ public partial class RaceScene
     /// <summary>INSTRUCTIONS, TOVARISH? before a rally (YES first until the track's school has been seen), or the track card.</summary>
     void OpenCard(TitleCard c)
     {
-        if (c == TitleCard.RallyResume) _savedRallyFuel = RallyResume.FuelOf(FileDir, _chosenRunTrack ?? _trackId);
+        if (c == TitleCard.RallyResume) _savedRallyFuel = _rallyFuel;      // (the saved rally is on the fuel that was chosen)
         _card = c;
         _cardSel = c switch
         {
@@ -208,7 +208,9 @@ public partial class RaceScene
                 _rallyTrackHighlight = -1;
                 return;
             }
-            StartRallyRun();
+            _rallyFuelPicked = true;      // (the fuel asked after the track: the saved rally of this track on this fuel, if any, is asked about first)
+            if (RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId, _rallyFuel)) OpenCard(TitleCard.RallyResume);
+            else StartRallyRun();
         }
         else if (c == TitleCard.RallyResume)
         {
@@ -342,7 +344,7 @@ public partial class RaceScene
     {
         if (TrackLoadingScreen.Active != null || _replayViewer is { State: not ReplayViewerState.Closed }) return;      // (a run cannot start under an open replay viewer)
         // A track's first start on this profile in the rally: its briefing, the Ministry's posting letter to POSTED (RaceScene.Briefing.cs). A saved run on the track has seen its letter.
-        if (mode == MenuItem.Race && !_labMode && !RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId) && PlayTrackBriefing(_chosenRunTrack ?? _trackId, () => StartRun(mode))) return;
+        if (mode == MenuItem.Race && !_labMode && !RallyResume.Exists(FileDir, _chosenRunTrack ?? _trackId, _rallyFuel) && PlayTrackBriefing(_chosenRunTrack ?? _trackId, () => StartRun(mode))) return;
         // (after the posting letter, or at once where the opening letter is the track's letter: the Kolkhoz): the track's first-start tour, the briefing's last part, until it is seen
         if (mode == MenuItem.Race && FirstTourDue(mode)) { BeginFirstTour(mode); return; }
         var screen = TrackLoadingScreen.Show(GetTree(), _padMode);
@@ -403,7 +405,7 @@ public partial class RaceScene
             _hud.Alert("SAVED RALLY DISCARDED", "THE NORMS CHANGED AFTER IT WAS SAVED. NEW RALLY FROM NORM 1", 5f, Hud.Red, urgent: true);
         }
         if (!_resumeLoaded && _newRallyTrack != _trackId) return;
-        var error = RallyResume.Clear(FileDir, _trackId);
+        var error = RallyResume.Clear(FileDir, _trackId, _rallyFuel);
         if (error != Error.Ok)
         {
             GD.PushError($"Cannot consume rally checkpoint: {error}");

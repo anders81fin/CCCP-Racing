@@ -47,7 +47,7 @@ public partial class RaceScene
         if (mode != MenuItem.Race || _labMode || _previewMovie || _tourRunMode != null) return false;
         string target = _chosenRunTrack ?? _trackId;
         return HasTour(target) && Array.FindIndex(Tracks, t => t.id == target) >= 0 && !_campaign.TourSeen(target)
-            && !(mode == MenuItem.Race && RallyResume.Exists(FileDir, target));
+            && !(mode == MenuItem.Race && RallyResume.Exists(FileDir, target, _rallyFuel));
     }
 
     void BeginFirstTour(MenuItem mode)

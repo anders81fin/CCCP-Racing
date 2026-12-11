@@ -26,6 +26,10 @@ public static class RallyResume
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(dir));
         var cfg = new ConfigFile();
         cfg.Load(dir + Filename);
+        // One saved rally per track AND fuel; an older save (the track's name alone) of this fuel is replaced by the new key.
+        string old = Section(cfg, track, fuel);
+        if (old != null && old != Key(track, fuel)) cfg.EraseSection(old);
+        track = Key(track, fuel);
         cfg.SetValue(track, "signature", signature);
         cfg.SetValue(track, "fuel", FuelGrades.Ids[(int)fuel]);
         cfg.SetValue(track, "step", point.Step);
@@ -48,10 +52,23 @@ public static class RallyResume
         return cfg.Save(dir + Filename);
     }
 
-    public static Checkpoint Load(string dir, string track, string signature)
+    /// <summary>The section of a track's saved rally on a fuel: "track|fuel".</summary>
+    static string Key(string track, FuelGrade fuel) => track + "|" + FuelGrades.Ids[(int)fuel];
+
+    /// <summary>The section that holds this track's saved rally on this fuel (null: none). The saves of the older versions are the track's name alone, with the fuel inside: they count for that fuel.</summary>
+    static string Section(ConfigFile cfg, string track, FuelGrade fuel)
+    {
+        string key = Key(track, fuel);
+        if (cfg.HasSection(key)) return key;
+        if (cfg.HasSection(track) && FuelGrades.Parse((string)cfg.GetValue(track, "fuel", "petrol")) == fuel) return track;
+        return null;
+    }
+
+    public static Checkpoint Load(string dir, string track, string signature, FuelGrade fuel = FuelGrade.Petrol)
     {
         var cfg = new ConfigFile();
-        if (cfg.Load(dir + Filename) != Error.Ok || !cfg.HasSection(track)) return null;
+        if (cfg.Load(dir + Filename) != Error.Ok || Section(cfg, track, fuel) is not { } section) return null;
+        track = section;
         try
         {
             if ((string)cfg.GetValue(track, "signature", "") != signature) return null;
@@ -91,24 +108,17 @@ public static class RallyResume
         return string.Join(",", kept);
     }
 
-    /// <summary>The fuel a saved rally was driven on (petrol: older saves).</summary>
-    public static FuelGrade FuelOf(string dir, string track)
+    public static bool Exists(string dir, string track, FuelGrade fuel = FuelGrade.Petrol)
     {
         var cfg = new ConfigFile();
-        return cfg.Load(dir + Filename) == Error.Ok ? FuelGrades.Parse((string)cfg.GetValue(track, "fuel", "petrol")) : FuelGrade.Petrol;
+        return cfg.Load(dir + Filename) == Error.Ok && Section(cfg, track, fuel) != null;
     }
 
-    public static bool Exists(string dir, string track)
+    public static Error Clear(string dir, string track, FuelGrade fuel = FuelGrade.Petrol)
     {
         var cfg = new ConfigFile();
-        return cfg.Load(dir + Filename) == Error.Ok && cfg.HasSection(track);
-    }
-
-    public static Error Clear(string dir, string track)
-    {
-        var cfg = new ConfigFile();
-        if (cfg.Load(dir + Filename) != Error.Ok || !cfg.HasSection(track)) return Error.Ok;
-        cfg.EraseSection(track);
+        if (cfg.Load(dir + Filename) != Error.Ok || Section(cfg, track, fuel) is not { } section) return Error.Ok;
+        cfg.EraseSection(section);
         return cfg.Save(dir + Filename);
     }
 }

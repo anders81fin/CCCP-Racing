@@ -102,11 +102,27 @@ public partial class PhysicsTest
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(dir));
         var point = new RallyResume.Checkpoint(3, 2, 9, 1, 123.5f, 9, 6) { PassedTimes = new[] { 74f, 71f, 69f }, PassedTargets = new[] { 75f, 72.5f, 70f } };
         RallyResume.Save(dir, "ilyich", "sig", point, FuelGrade.Rocket);
-        Check(RallyResume.FuelOf(dir, "ilyich") == FuelGrade.Rocket, "a saved rally remembers its fuel");
+        Check(RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket) && !RallyResume.Exists(dir, "ilyich", FuelGrade.Petrol) && !RallyResume.Exists(dir, "ilyich", FuelGrade.Diesel), "a saved rally belongs to its fuel only");
+        RallyResume.Save(dir, "ilyich", "sig", point with { Used = 4 }, FuelGrade.Diesel);
+        Check(RallyResume.Load(dir, "ilyich", "sig", FuelGrade.Rocket)?.Used == 9 && RallyResume.Load(dir, "ilyich", "sig", FuelGrade.Diesel)?.Used == 4, "a track keeps one saved rally per fuel");
+        RallyResume.Clear(dir, "ilyich", FuelGrade.Diesel);
+        Check(RallyResume.Exists(dir, "ilyich", FuelGrade.Rocket) && !RallyResume.Exists(dir, "ilyich", FuelGrade.Diesel), "clearing one fuel's rally leaves the other's");
         RallyResume.Save(dir, "siberia", "sig", point);
-        Check(RallyResume.FuelOf(dir, "siberia") == FuelGrade.Petrol, "a rally saved without a fuel was petrol's");
-        RallyResume.Clear(dir, "ilyich");
+        Check(RallyResume.Exists(dir, "siberia") && RallyResume.Exists(dir, "siberia", FuelGrade.Petrol), "a rally saved without a fuel was petrol's");
+        // an older save: the track's name alone with the fuel inside, counts for that fuel and is replaced by the new key when saved again
+        var old = new ConfigFile();
+        old.SetValue("kolkhoz", "fuel", "rocket"); old.SetValue("kolkhoz", "signature", "sig"); old.SetValue("kolkhoz", "step", 3); old.SetValue("kolkhoz", "left", 2); old.SetValue("kolkhoz", "used", 9);
+        old.SetValue("kolkhoz", "wrecks", 1); old.SetValue("kolkhoz", "time", 123.5f); old.SetValue("kolkhoz", "laps", 9); old.SetValue("kolkhoz", "day", 6);
+        var merged = new ConfigFile(); merged.Load(dir + RallyResume.Filename);
+        foreach (string key in old.GetSectionKeys("kolkhoz")) merged.SetValue("kolkhoz", key, old.GetValue("kolkhoz", key));
+        merged.Save(dir + RallyResume.Filename);
+        Check(RallyResume.Exists(dir, "kolkhoz", FuelGrade.Rocket) && !RallyResume.Exists(dir, "kolkhoz", FuelGrade.Petrol) && RallyResume.Load(dir, "kolkhoz", "sig", FuelGrade.Rocket)?.Used == 9, "an older save counts for the fuel it names");
+        RallyResume.Save(dir, "kolkhoz", "sig", point, FuelGrade.Rocket);
+        var after = new ConfigFile(); after.Load(dir + RallyResume.Filename);
+        Check(!after.HasSection("kolkhoz") && after.HasSection("kolkhoz|rocket"), "saving again replaces the older save with the new key");
+        RallyResume.Clear(dir, "ilyich", FuelGrade.Rocket);
         RallyResume.Clear(dir, "siberia");
+        RallyResume.Clear(dir, "kolkhoz", FuelGrade.Rocket);
 
         string cdir = "user://test_fuel_campaign/";
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(cdir));

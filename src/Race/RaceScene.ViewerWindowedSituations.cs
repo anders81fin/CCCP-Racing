@@ -627,7 +627,7 @@ public partial class RaceScene
         VwCheck(Math.Abs(point.Health - 0.40f) < 1e-4f && point.Left == 4 && (dose ? Math.Abs(point.Dose - 0.35f) < 1e-4f : point.Dose < 0f) && (fuel ? Math.Abs(point.Litres - 22f) < 1e-3f : point.Litres < 0f),
             $"{track}: the checkpoint holds the car ({point.Health:0.00}, dose {point.Dose:0.00}, {point.Litres:0.0} l, {point.Left} laps); what the track does not have is not kept");
         VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, point, _rallyFuel) == Error.Ok, $"{track}: saved");
-        var back = RallyResume.Load(FileDir, _trackId, ResumeSignature);
+        var back = RallyResume.Load(FileDir, _trackId, ResumeSignature, _rallyFuel);
         VwCheck(back != null && Math.Abs(back.Health - 0.40f) < 1e-4f && (!dose || Math.Abs(back.Dose - 0.35f) < 1e-4f) && (!fuel || Math.Abs(back.Litres - 22f) < 1e-3f), $"{track}: and read back from the file");
         // the run starts again (a new countdown: everything as new), then the resume puts the car and the norm back
         _norms.Restore(0, 5, 0); _health.Set(1f); if (dose) _dose = 0f; if (fuel) _tank.Litres = _tank.Capacity; _newRallyTrack = null;
@@ -636,14 +636,14 @@ public partial class RaceScene
         VwCheck(Math.Abs(_health.Health - 0.40f) < 1e-3f, $"{track}: resumed: the engine as it was ({_health.Health:0.00})");
         if (dose) VwCheck(Math.Abs(_dose / _rad.Limit - 0.35f) < 1e-3f, $"{track}: resumed: the dose as it was ({_dose / _rad.Limit:0.00} of the limit)");
         if (fuel) VwCheck(Math.Abs(_tank.Litres - 22f) < 1e-2f, $"{track}: resumed: the fuel as it was ({_tank.Litres:0.0} l)");
-        RallyResume.Clear(FileDir, _trackId);
+        RallyResume.Clear(FileDir, _trackId, _rallyFuel);
         // a save from before this (no car in it, one lap left) still resumes, with its lap
         var old = new RallyResume.Checkpoint(1, 1, 1, 0, 30f, 1, 0) { PassedTimes = new float[NormPlan.Steps], PassedTargets = new float[NormPlan.Steps] };
         RallyResume.Save(FileDir, _trackId, ResumeSignature, old, _rallyFuel);
         _health.Set(0.7f); _newRallyTrack = null;
         RestoreRallyRun();
         VwCheck(_resumeLoaded && _norms.Left == 1 && Math.Abs(_health.Health - 0.7f) < 1e-3f, $"{track}: an old save (no car kept, one lap left): the lap stays and the engine is left as the new run has it");
-        RallyResume.Clear(FileDir, _trackId);
+        RallyResume.Clear(FileDir, _trackId, _rallyFuel);
         // the revenges already under way come along: started, kept in the checkpoint, the new run ends them, the resume starts them again
         {
             var kinds = new List<string>();
@@ -681,7 +681,7 @@ public partial class RaceScene
                 }
                 var withRevenge = RallyCheckpointNow();
                 VwCheck(withRevenge.Revenges == active, $"{track}: the checkpoint keeps them ('{withRevenge.Revenges}')");
-                VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, withRevenge, _rallyFuel) == Error.Ok && RallyResume.Load(FileDir, _trackId, ResumeSignature)?.Revenges == active, $"{track}: and the file");
+                VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, withRevenge, _rallyFuel) == Error.Ok && RallyResume.Load(FileDir, _trackId, ResumeSignature, _rallyFuel)?.Revenges == active, $"{track}: and the file");
                 ResetActors();      // the new run
                 VwCheck(ActiveRevenges() == "", $"{track}: the new run starts with none");
                 _norms.Restore(0, 5, 0); _newRallyTrack = null;
@@ -690,7 +690,7 @@ public partial class RaceScene
                 for (int i = 0; i < 60 * 240 && _resumeRevenges.Count > 0; i++) { if (_state == State.Paused) _state = State.Racing; if (_slurry != null) _slurryAll.Tick(1f / 60f, true, null); ResumedRevengeTick(1f / 60f); if (i % 600 == 599) yield return null; }
                 VwLog("sit-resume-slurry", ("pending", _resumeRevenges.Count), ("departed", _slurry?.HasDeparted), ("avenging", _slurry?.Avenging), ("lapsLeft", _slurry?.RevengeLapsLeft), ("wait", _resumeRevengeWait), ("state", _state), ("fateHasCar", FateHasCar), ("world", InWorld(Actors.Slurry)));
                 VwCheck(_resumeRevenges.Count == 0 && ActiveRevenges() == active, $"{track}: the resumed run has them under way again: '{ActiveRevenges()}' (wanted '{active}')");
-                RallyResume.Clear(FileDir, _trackId);
+                RallyResume.Clear(FileDir, _trackId, _rallyFuel);
             }
             else VwCheck(RallyResume.CleanRevenges("jet,tanks,slurry:3,bogus,slurry:0,jet") == "jet,tanks,slurry:3", "the checkpoint reads only the revenges the game knows");
         }
@@ -703,7 +703,7 @@ public partial class RaceScene
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 10; i++) yield return null;
         VwCheck(_state == State.Title && !_gulag, $"{track}: any key goes on out of the rally");
-        VwCheck(!RallyResume.Exists(FileDir, _trackId), $"{track}: and nothing was saved");
+        VwCheck(!RallyResume.Exists(FileDir, _trackId, _rallyFuel), $"{track}: and nothing was saved");
         // no medal: the question warns (no save row), LEAVE ends the run in the gulag screen without TRY AGAIN?
         _runMedal = NormPlan.Medal.None;
         _norms.Restore(2, 4, 3);
@@ -825,7 +825,7 @@ public partial class RaceScene
         string text = dmg.SavedText();
         var point = RallyCheckpointNow();
         VwCheck(point.Body == text && text.Length > 20, $"the checkpoint holds the body ({text.Length} characters)");
-        VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, point, _rallyFuel) == Error.Ok && RallyResume.Load(FileDir, _trackId, ResumeSignature)?.Body == text, "and the file keeps it");
+        VwCheck(RallyResume.Save(FileDir, _trackId, ResumeSignature, point, _rallyFuel) == Error.Ok && RallyResume.Load(FileDir, _trackId, ResumeSignature, _rallyFuel)?.Body == text, "and the file keeps it");
         dmg.Reset();
         VwCheck(!dmg.IsDamaged && dmg.Dents == 0, "repaired: whole again");
         VwCheck(!dmg.RestoreSaved("garbage") && !dmg.RestoreSaved("0123456789abcdef:AAAA") && !dmg.IsDamaged, "a damaged text or another model's restores nothing");
@@ -833,7 +833,7 @@ public partial class RaceScene
         VwCheck(dmg.SavedText() == text, "and it is the same body, bit for bit");
         for (int i = 0; i < 30; i++) yield return null;
         foreach (var x in VrShot("resume-body-restored")) yield return x;
-        RallyResume.Clear(FileDir, _trackId);
+        RallyResume.Clear(FileDir, _trackId, _rallyFuel);
     }
 
     // ------------------------------------------------------------------ the Poligon's own look: the low straw light and the dust streak (before / after pictures and the replay checks)

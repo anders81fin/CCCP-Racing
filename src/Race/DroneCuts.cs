@@ -11,7 +11,7 @@ namespace CCCPRacing.Race;
 /// </summary>
 sealed record DroneCut(float From, float To, bool Hold, float Az, float Dist, float Height, float Fov, float Spin = 0f, float Push = 1f, float Fov1 = float.NaN, float LookUp = 1f, DroneFocus Focus = DroneFocus.Path, float PX = 0f, float PZ = 0f);
 
-/// <summary>What a cut looks at: the baked path's target, or (Kolkhoz) the pond, the rowboat and the duck together, the duck alone, from their live places. Point: a fixed spot of the map (PX, PZ; its Az is then the compass angle itself, 0 = the eye east of it). PathAlong: the baked path's target as Path, the Az counted from the way it is moving (0: the eye stands ahead of it, 180: behind, +-90: beside); on a road that keeps the eye on the road. Robot: the survey robot of Atomgrad (Az absolute). PathAbs: the baked path's target as Path, but the Az is the compass angle itself (the eye stays on one side of the road whatever way the drone flew: the outside of the loop, looking in). Live-focus and Point cuts are always tracking shots.</summary>
+/// <summary>What a cut looks at: the baked path's target, or (Kolkhoz) the pond, the rowboat and the duck together, the duck alone, from their live places. Point: a fixed spot of the map (PX, PZ; its Az is then the compass angle itself, 0 = the eye east of it). PathAlong: the baked path's target as Path, the Az counted from the way it is moving (0: the eye stands ahead of it and looks BACK against the travel - avoid; 180: behind, looking the way it goes; +-90: beside); on a road that keeps the eye on the road. Robot: the survey robot of Atomgrad (Az absolute). PathAbs: the baked path's target as Path, but the Az is the compass angle itself (the eye stays on one side of the road whatever way the drone flew: the outside of the loop, looking in). Live-focus and Point cuts are always tracking shots.</summary>
 enum DroneFocus { Path, Pond, Pair, Duck, Point, PathAbs, Robot, PathAlong }
 
 static class DroneCuts
@@ -45,7 +45,7 @@ static class DroneCuts
         Along(15, 17.15f, 180, 20, 14, 46),                                        // behind, leaving the camp
         Spot(281, 155, 17.15f, 23, 200, 36, 9, 46, push: 0.9f, lookUp: 5),         // the Buk battery against the sky
         Along(23, 28, 100, 26, 16, 46, spin: 6),                                   // the east ridge, circling
-        Along(28, 34.7f, 0, 30, 12, 40),                                           // head-on along the gravel
+        Along(28, 34.7f, 165, 30, 12, 40),                                           // along the gravel, looking the way it runs
         Spot(210, 212, 34.7f, 40.7f, 300, 52, 20, 50, spin: -6, lookUp: 2),        // the retired fields and the ruined barn
         Spot(97, 290, 40.7f, 47, 300, 38, 9, 44, lookUp: 2),                       // the tanks practising across the road
         Along(47, 53.7f, 90, 22, 14, 44),                                          // alongside on the way to the crossing
@@ -53,7 +53,7 @@ static class DroneCuts
         Spot(144, 210, 59, 65, 20, 40, 16, 50, spin: 8, lookUp: 5),                // the maintenance hall
         Along(65, 71, 200, 26, 14, 46),                                            // behind, up to the service
         Spot(122, 140, 71, 77, 280, 30, 12, 46, lookUp: 2),                        // the service and the depot
-        Along(77, 82.2f, 0, 28, 16, 42),                                           // head-on, home
+        Along(77, 82.2f, 170, 28, 16, 42),                                           // from behind, home
         Along(82.2f, 89.3f, 120, 24, 18, 46, spin: -6),                            // over the camp's gate, the lap about to start
     };
 
@@ -63,18 +63,18 @@ static class DroneCuts
     {
         Spot(110, 214, 0, 4.5f, 30, 48, 22, 52, spin: 6, lookUp: 2),                // the camp and its gate from high up
         Along(4.5f, 9, 180, 18, 14, 46),                                           // behind the volunteers' column as it marches off
-        Along(9, 14, 0, 26, 14, 44),                                               // the column coming towards the lens
+        Along(9, 14, 165, 26, 14, 44),                                               // behind the column, looking the way it marches
         Spot(115, 296, 14, 19.9f, 200, 40, 16, 46, spin: -6, lookUp: 4),           // the start gate and the billboard
         Along(19.9f, 26.9f, 110, 22, 14, 44),                                      // alongside on the straight
-        Along(26.9f, 29.9f, 0, 34, 16, 34, hold: true),                            // a long lens down the road
+        Along(26.9f, 29.9f, 180, 34, 16, 34, hold: true),                            // a long lens down the road, the way the road runs
         Along(29.9f, 35.3f, 90, 26, 18, 48, spin: 6),                              // the sawyers' bend, circling
-        Along(35.3f, 42.2f, 0, 30, 16, 46),                                        // the climb, head-on
+        Along(35.3f, 42.2f, 160, 28, 16, 46),                                        // the climb, from behind and above, looking uphill
         Spot(270, 156, 42.2f, 48, 180, 50, 24, 50, push: 0.9f, lookUp: 10),         // the radar
         Along(48, 54.4f, 150, 34, 22, 50, spin: -5),                               // watched from the air: high over the road
         Spot(160, 18, 54.4f, 60, 90, 56, 22, 56, lookUp: 4),                       // the airbase: the hangars, the windsock, the barracks
         Along(60, 63, 90, 24, 4, 40),                                              // beside the runway as the MiK goes
         Along(63, 67.7f, 180, 40, 9, 36, push: 1.4f),                              // behind it, falling away
-        Along(67.7f, 73.1f, 20, 30, 18, 46, spin: 5),                              // the west leg
+        Along(67.7f, 73.1f, 150, 30, 18, 46, spin: 5),                              // the west leg, from behind
         Spot(110, 214, 73.1f, 79.4f, 250, 44, 20, 50, spin: -8, lookUp: 2),        // the camp again from the north: nobody leaves
     };
 

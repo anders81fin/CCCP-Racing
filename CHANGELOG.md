@@ -3,6 +3,12 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.939
+
+- SOCIALIST RALLY: a saved rally belongs to its track AND its fuel. A rally saved on the diesel is not touched when you start a rally on the same track on another fuel, and the SAVED RALLY card comes up only when that fuel has a save. The fuel is asked before the card. Saves from older versions count for the fuel they were driven on
+- SINGLE PLAYER: the order of the menu is DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS
+- TRACK TOURS: SIBERIA and POLIGON no longer have shots that look back against the way the road runs. The camera is behind and above, looking forward
+
 ## 0.938
 
 - SOCIALIST RALLY: the start briefing is one presentation now. In the first rally the opening letter of the Ministry ends with the stamp ISSUED, the diesel starts under the stamp and its INFO follows without a black name card. The posting letter is typed over the diesel ticking over and ends with POSTED. The KOLKHOZ tour opens at the barn, and its last shot is the barn again, with your own car waiting on the line for the clutch

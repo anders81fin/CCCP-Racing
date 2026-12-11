@@ -6,7 +6,7 @@ namespace CCCPRacing.Race;
 
 /// <summary>
 /// The title menu's nested rows. The top row: SINGLE PLAYER | MULTIPLAYER | PARTY OFFICE (SETTINGS is only in the Party Meeting, the pause menu: the owner's order, 2026-11-28);
-/// Enter opens a row (DRIVING SCHOOL | SOCIALIST RALLY | STAKHANOV LAPS; LAN / INTERNET;
+/// Enter opens a row (DRIVING SCHOOL | STAKHANOV LAPS | SOCIALIST RALLY; LAN / INTERNET;
 /// KGB FILES | CREDITS | RESIGN; KGB FILES is the archive itself (no row of its own);
 /// the DRIVING SCHOOL teaches car control on ILYICH'S LAMP and comes back here, a rally's own school
 /// is offered before a rally on a track that has one, Stakhanov laps have none),
@@ -20,12 +20,12 @@ public partial class RaceScene
     enum MenuItem { Race, Training, Lan, Board, Single, Multi, Quit, School, Files, Office, Credits, Custom }
 
     static readonly MenuItem[] TopItems = { MenuItem.Single, MenuItem.Multi, MenuItem.Office };
-    static readonly MenuItem[] SingleItems = { MenuItem.School, MenuItem.Race, MenuItem.Training, MenuItem.Custom };
+    static readonly MenuItem[] SingleItems = { MenuItem.School, MenuItem.Training, MenuItem.Race, MenuItem.Custom };      // (the owner's order, 2026-12-11: DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS)
     static readonly MenuItem[] MultiItems = { MenuItem.Lan };
     static readonly MenuItem[] OfficeItems = { MenuItem.Files, MenuItem.Credits, MenuItem.Quit };
     static readonly string[] TopLabels = { "SINGLE PLAYER", "MULTIPLAYER", "PARTY OFFICE" }, TopShort = { "1 PLAYER", "MULTI", "OFFICE" };
     static readonly string[] OfficeLabels = { "KGB FILES", "CREDITS", "RESIGN" }, OfficeShort = { "FILES", "CREDITS", "RESIGN" };
-    static readonly string[] SingleLabels = { "DRIVING SCHOOL", Hud.RaceLabel, Hud.TrainingLabel, Hud.CustomLabel }, SingleShort = { "SCHOOL", Hud.RaceShort, Hud.TrainingShort, Hud.CustomShort };
+    static readonly string[] SingleLabels = { "DRIVING SCHOOL", Hud.TrainingLabel, Hud.RaceLabel, Hud.CustomLabel }, SingleShort = { "SCHOOL", Hud.TrainingShort, Hud.RaceShort, Hud.CustomShort };
     static readonly string[] MultiLabels = { Hud.LanLabel }, MultiShort = { Hud.LanShort };
 
     MenuItem _menu = MenuItem.Single;      // a first launch: SINGLE PLAYER, and in it SOCIALIST RALLY (the owner's order, 2026-11-19)
