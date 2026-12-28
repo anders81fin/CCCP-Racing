@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.942
+
+- ANDROID: the first Android package is published on itch.io (channel android, an APK; a game controller is needed, there are no touch controls). It now has the network permissions, so LAN races work on the phone: HOST GAME and JOIN GAME find each other with the other platforms
+- LAN: when a player leaves a hosted race the game no longer prints an engine error (Parameter peer is null) in the log
+
 ## 0.941
 
 - ANDROID: the source now has an Android export preset and an app icon (the yellow car on red, adaptive and classic). The game starts and runs on a Samsung Galaxy A35 with a controller; no Android package is published yet

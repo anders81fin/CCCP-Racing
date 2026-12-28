@@ -2,6 +2,7 @@
 # Export release builds, with licenses and Steam custom artwork next to the game.
 #   tools/package.sh                 # Linux, Windows Vulkan, Windows D3D12 and macOS
 #   tools/package.sh linux windows   # only some of them
+#   tools/package.sh android         # Android APK (not in the default set); signed with ~/.local/share/godot/keystores/cccp-release.env
 set -eu
 cd "$(dirname "$0")/.." || exit 1
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
@@ -34,16 +35,24 @@ for p in "$@"; do
         windows) preset=Windows; dir=build/releases/$V/windows; out=CCCPRacing.exe;     zip=windows-x86_64 ;;
         windows-d3d12) preset=Windows; dir=build/releases/$V/windows-d3d12; out=CCCPRacing.exe; zip=windows-x86_64-d3d12 ;;
         macos)   preset=macOS;   dir=build/releases/$V/macos;   out="CCCP Racing.app"; zip=macos-universal ;;
+        android) preset=Android; dir=build/releases/$V/android; out=CCCPRacing.apk;     zip=android-arm64 ;;
         *) echo "unknown platform: $p"; exit 1 ;;
     esac
     mkdir -p "$dir"
+    if [ "$p" = android ]; then
+        # The release keystore and its password stay outside the repository.
+        envfile="$HOME/.local/share/godot/keystores/cccp-release.env"
+        [ -r "$envfile" ] || { echo "missing $envfile (Android release keystore)"; exit 1; }
+        . "$envfile"
+    fi
     # Not --headless: the shader baker (export option shader_baker/enabled) needs the GPU, so a window opens for the export.
     exportlog="build/releases/$V/export-$p.log"
     if ! godot-mono --path . --export-release "$preset" "$dir/$out" >"$exportlog" 2>&1; then
         cat "$exportlog"
         exit 1
     fi
-    if grep -iE "^ERROR|failed" "$exportlog"; then exit 1; fi
+    # (The Android export plugin prints this harmless ERROR when the editor closes, since the project has an Android preset: not a failed export.)
+    if grep -iE "^ERROR|failed" "$exportlog" | grep -v 'EditorSettings not instantiated yet when getting setting "export/android/shutdown_adb_on_exit"' | grep .; then exit 1; fi
     if [ "$p" = windows-d3d12 ]; then
         # The same Windows binaries select the backend through the runtime override.
         # Keep this a distinct package; the ordinary windows channel stays Vulkan.
@@ -100,6 +109,12 @@ Windows runtime validation is still required; these packages were built on Linux
 EOF
             ;;
     esac
+    if [ "$p" = android ]; then
+        # An APK is installed as it is: no zip, no legal folders inside it.
+        cp "$dir/$out" "build/CCCPRacing-$V-$zip.apk"
+        echo "built build/CCCPRacing-$V-$zip.apk"
+        continue
+    fi
     zipfile="$PWD/build/CCCPRacing-$V-$zip.zip"
     rm -f "$zipfile"
     if [ "$p" = macos ]; then

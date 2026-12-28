@@ -327,10 +327,8 @@ public partial class LanSession : Node
         DisconnectScore(id);
         BoardPeerGone(id); WorldPeerGone(id);
         double silent = SilentFor(id);
-        var enet = _peer?.GetPeer((int)id);
-        string net = "";
-        try { if (enet != null) net = $", enet {enet.GetState()}, rtt {enet.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime):F0} ms, loss {enet.GetStatistic(ENetPacketPeer.PeerStatistic.PacketLoss):F0}"; } catch (Exception) { }
-        Log($"{p.Name} left (peer {id}): silent for {(silent < 0 ? "?" : silent.ToString("F1"))} s before the connection ended{(silent > 1.5 ? " (timeout: no packets, not a clean leave)" : " (clean leave or a reset)")}, ping {p.PingMs} ms{net}; {Where}");
+        // (The ENet peer is already gone when this signal arrives: asking it for rtt and loss printed "Parameter peer is null" from the engine. The last measured ping is in the line.)
+        Log($"{p.Name} left (peer {id}): silent for {(silent < 0 ? "?" : silent.ToString("F1"))} s before the connection ended{(silent > 1.5 ? " (timeout: no packets, not a clean leave)" : " (clean leave or a reset)")}, ping {p.PingMs} ms; {Where}");
         _heard.Remove(id);
         Broadcast(Msg.Left, w => { w.Write(id); w.Write(p.Name); });
         PlayerLeft?.Invoke(id, p.Name);
