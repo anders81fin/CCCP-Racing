@@ -12,6 +12,10 @@ CREDITS.md
 LICENSE
 README.md
 THIRD-PARTY-LICENSES.md
+android-icons/.gdignore
+android-icons/adaptive-background-432.png
+android-icons/adaptive-foreground-432.png
+android-icons/main-192.png
 assets/cars/pyatyorka2105-damage-map.json
 assets/cars/pyatyorka2105.glb
 assets/cars/pyatyorka2105.glb.import

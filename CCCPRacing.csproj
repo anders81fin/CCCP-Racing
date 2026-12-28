@@ -1,6 +1,8 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The Godot 4.7 Android export template supports only net9.0 (the Android experiment, 2026-12-28). -->
+    <TargetFramework Condition="'$(GodotTargetPlatform)'=='android'">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>CCCPRacing</RootNamespace>
     <Nullable>disable</Nullable>

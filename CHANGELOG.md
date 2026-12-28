@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.941
+
+- ANDROID: the source now has an Android export preset and an app icon (the yellow car on red, adaptive and classic). The game starts and runs on a Samsung Galaxy A35 with a controller; no Android package is published yet
+- ANDROID: the Android build targets .NET 9, the version the Godot Android export supports. Other platforms are unchanged
+
 ## 0.940
 
 - TRY AGAIN?: the left thumb stick now moves the choice between YES and NO, like the d-pad (Steam Deck)
