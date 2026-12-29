@@ -135,10 +135,36 @@ public partial class RaceScene
         for (int i = 0; i < 6 && _menu != MenuItem.Multi; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(_menuParent == null && _lanPage != LanPage.None, $"MULTIPLAYER goes straight to the LAN race's start (page {_lanPage}, parent {_menuParent})");
+        VwCheck(_menuParent == MenuItem.Multi && _menu == MenuItem.Lan && _lanPage == LanPage.None, $"MULTIPLAYER opens its row, on LAN / INTERNET (page {_lanPage}, parent {_menuParent}, on {_menu})");
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_menuParent == MenuItem.Multi && _lanPage != LanPage.None, $"LAN / INTERNET opens the LAN race's start (page {_lanPage})");
         foreach (var x in VrShot("title-multiplayer")) yield return x;
         foreach (var x in VrTap(Key.Escape)) yield return x;
-        VwCheck(_menuParent == null && _menu == MenuItem.Multi && VwCalm(), "ESC from the LAN start returns to MULTIPLAYER on the top row");
+        VwCheck(_menuParent == MenuItem.Multi && _menu == MenuItem.Lan && _lanPage == LanPage.None && VwCalm(), "ESC from the LAN start returns to the MULTIPLAYER row on LAN / INTERNET");
+        foreach (var x in VrTap(Key.Right)) yield return x;
+        VwCheck(_menuParent == MenuItem.Multi && _menu == MenuItem.Comp, "Right on the MULTIPLAYER row: SOCIALIST COMPETITION");
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_compPage == CompPage.Join && CompOwns && _compSlots.Count == 0, $"SOCIALIST COMPETITION opens its join screen (page {_compPage})");
+        foreach (var x in VrShot("title-competition-join")) yield return x;
+        foreach (var x in VrTap(Key.Space)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        VwCheck(_compSlots.Count == 2 && _compSlots[0].Kind == CompKeysLeft && _compSlots[1].Kind == CompKeysRight && _compSlots.All(c => !c.Ready), "Space joins the left half of the keyboard, Enter the right half");
+        void PadPress(JoyButton button) { Input.ParseInputEvent(new InputEventJoypadButton { Device = 7, ButtonIndex = button, Pressed = true }); Input.ParseInputEvent(new InputEventJoypadButton { Device = 7, ButtonIndex = button, Pressed = false }); }
+        PadPress(JoyButton.A); yield return null; yield return null;
+        VwCheck(_compSlots.Count == 3 && _compSlots[2].Kind == CompPadKind, "A on a pad joins it as a comrade (a press in the screen's first frames is read)");
+        PadPress(JoyButton.B); yield return null; yield return null;
+        VwCheck(_compSlots.Count == 2 && _compPage == CompPage.Join, "B on that pad removes only its comrade");
+        PadPress(JoyButton.Back); for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_compPage == CompPage.None && _menuParent == MenuItem.Multi && _menu == MenuItem.Comp && _state == State.Title && VwCalm(), "VIEW from the join screen goes back like ESC");
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        VwCheck(_compPage == CompPage.None && _menuParent == MenuItem.Multi && _menu == MenuItem.Comp && _state == State.Title && VwCalm(), "ESC from the join screen returns to the MULTIPLAYER row on SOCIALIST COMPETITION");
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        VwCheck(_menuParent == null && _menu == MenuItem.Multi && VwCalm(), "ESC from the row returns to MULTIPLAYER on the top row");
         VwCheck(true, $"(the title survived: state {_state}, resign asked {_resignOut})");
     }
 }

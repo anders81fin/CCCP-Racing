@@ -247,6 +247,8 @@ public partial class PhysicsTest : Node
         { GetTree().Root.CallDeferred(Node.MethodName.AddChild, new IdleAudioSceneTest()); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--pad-tests"))
         { PadTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
+        if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--comp-tests"))
+        { CompTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--idle-tests"))
         { IdleTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--damage-tape-tests"))
@@ -692,6 +694,7 @@ public partial class PhysicsTest : Node
         BreakablesTest();
         LanTest();
         PadTest();
+        CompTest();
         DayNightTest();
         SchoolTest();
         SpinTest();

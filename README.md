@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.942**: [v0.942](https://github.com/anders81fin/CCCP-Racing/tree/v0.942).
+Source for version **0.943**: [v0.943](https://github.com/anders81fin/CCCP-Racing/tree/v0.943).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track
@@ -69,7 +69,7 @@ Car radio: Backspace on/off; in PARTY MEETING > SETTINGS > SOUNDS choose the STA
 Title menu: SINGLE PLAYER (DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS), MULTIPLAYER, SETTINGS, PARTY OFFICE (KGB FILES: PERSONNEL,
 LEADERBOARDS with the 10 fastest laps and their drivers, RECORDINGS; CREDITS; RESIGN). A first launch stands on SINGLE PLAYER > SOCIALIST RALLY;
 after that the menu stands on the mode you played last, also between launches. A hint box explains the selected mode (the rally's: beat lap norms to earn medals) and, for the top row,
-MULTIPLAYER (it opens the LAN RACE start directly; Esc comes back to MULTIPLAYER) and PARTY OFFICE (driver files, records and saved replays). Esc or B always goes back ONE step with your
+MULTIPLAYER (LAN / INTERNET opens the LAN RACE start, SOCIALIST COMPETITION the local game on one screen; Esc comes back to MULTIPLAYER) and PARTY OFFICE (driver files, records and saved replays). Esc or B always goes back ONE step with your
 choices kept: the track card back to the fuel (the fuel you chose stays selected), TIME OF DAY back to the track, SAVED RALLY back to the track, and forward again the track card stands where you left it.
 SPACE (a pad: RB) hides the menu, its rows, its cards and SETTINGS to watch the background video, the CCCP RACING banner staying; press it again (or Esc, Enter, or any pad button) to bring it back.
 SETTINGS before a drive has the settings shared with the Party Meeting (SOUNDS, VISUALS, rumble, keys); what belongs to a run is shown greyed and cannot be changed there: LAB MODE (OFF),
@@ -97,6 +97,14 @@ with a shared champion screen. The host's firewall must allow UDP 24105
 (game) and 24106 (discovery beacon); on Linux with ufw: `sudo ufw allow 24105:24106/udp`.
 LAN laps never touch the ghost or the leaderboards. All players need the same LAN protocol and track.
 Technical details and repeatable checks: [LAN documentation](docs/public/networking.md).
+
+SOCIALIST COMPETITION (title menu, MULTIPLAYER): 2 to 4 comrades on ONE screen, a Micro Machines style duel on Stakhanov
+rules. Space joins the left half of the keyboard (WASD), Enter the right half (arrows), a pad joins with A; press again to be ready.
+Type a name on the keyboard (Tab for the next comrade) or choose a ready-made one with a pad's d-pad. A lottery drum draws one fuel
+for everybody from the fuels you have opened. A car that falls out of the picture is out of the round. Two players pull a rope of 8 stars
+(first to 8), three or four play first to 5 points. Esc or Start opens the Party Meeting (SETTINGS has SOUNDS and VISUALS, NEW MATCH, EXIT).
+Records and the ghost are never touched. SETTINGS > VISUALS > CAMERA DISTANCE moves the top-down cameras (directed, classic, road-aligned)
+nearer or farther, also in the competition; it helps on a small phone screen.
 
 Tracks: KOLKHOZ NO.3 ILYICH'S LAMP (tracks/ilyich.json; the barn start, the ridge and jump, the ford,
 the church hairpin), ATOMGRAD-4 (tracks/atomgrad.json, opened by a medal

@@ -292,6 +292,8 @@ src/Race/CarControlChoice.cs
 src/Race/CarControlChoice.cs.uid
 src/Race/CarTourScript.cs
 src/Race/CarTourScript.cs.uid
+src/Race/CompMatch.cs
+src/Race/CompMatch.cs.uid
 src/Race/DayNight.cs
 src/Race/DayNight.cs.uid
 src/Race/DriverInput.cs
@@ -390,6 +392,7 @@ src/Race/RaceScene.LanKeep.cs.uid
 src/Race/RaceScene.LanKeepTest.cs
 src/Race/RaceScene.LanKeepTest.cs.uid
 src/Race/RaceScene.LanMenuTest.cs
+src/Race/RaceScene.LanMenuTest.cs.uid
 src/Race/RaceScene.LanMotionTest.cs
 src/Race/RaceScene.LanMotionTest.cs.uid
 src/Race/RaceScene.LanLeave.cs
@@ -440,6 +443,8 @@ src/Race/RaceScene.Pad.cs
 src/Race/RaceScene.Pad.cs.uid
 src/Race/RaceScene.Pause.cs
 src/Race/RaceScene.Pause.cs.uid
+src/Race/RaceScene.Comp.cs
+src/Race/RaceScene.Comp.cs.uid
 src/Race/RaceScene.Physics.cs
 src/Race/RaceScene.Physics.cs.uid
 src/Race/RaceScene.Plan.cs
@@ -471,6 +476,7 @@ src/Race/RaceScene.ReplayViewerScreenshot.cs.uid
 src/Race/RaceScene.ReplayViewerUi.cs
 src/Race/RaceScene.ReplayViewerUi.cs.uid
 src/Race/RaceScene.RescueLimit.cs
+src/Race/RaceScene.RescueLimit.cs.uid
 src/Race/RaceScene.Resign.cs
 src/Race/RaceScene.Resign.cs.uid
 src/Race/RaceScene.Revenge.cs
@@ -774,6 +780,7 @@ src/Tests/PhysicsTest.DayNight.cs.uid
 src/Tests/PhysicsTest.DefaultTapeCamera.cs
 src/Tests/PhysicsTest.DefaultTapeCamera.cs.uid
 src/Tests/PhysicsTest.DoseRouteTrain.cs
+src/Tests/PhysicsTest.DoseRouteTrain.cs.uid
 src/Tests/PhysicsTest.Drivetrain.cs
 src/Tests/PhysicsTest.Drivetrain.cs.uid
 src/Tests/PhysicsTest.DroneTour.cs
@@ -907,6 +914,8 @@ src/Tests/PhysicsTest.NormCard.cs
 src/Tests/PhysicsTest.NormCard.cs.uid
 src/Tests/PhysicsTest.ObstacleHeight.cs
 src/Tests/PhysicsTest.ObstacleHeight.cs.uid
+src/Tests/PhysicsTest.Comp.cs
+src/Tests/PhysicsTest.Comp.cs.uid
 src/Tests/PhysicsTest.OctaneTape.cs
 src/Tests/PhysicsTest.OctaneTape.cs.uid
 src/Tests/PhysicsTest.Overdrive.cs
@@ -1413,6 +1422,8 @@ src/UI/HudLab.cs
 src/UI/HudLab.cs.uid
 src/UI/HudLan.cs
 src/UI/HudLan.cs.uid
+src/UI/HudComp.cs
+src/UI/HudComp.cs.uid
 src/UI/HudLanBoards.cs
 src/UI/HudLanBoards.cs.uid
 src/UI/HudLanKeep.cs

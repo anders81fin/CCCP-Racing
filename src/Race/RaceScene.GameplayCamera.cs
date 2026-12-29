@@ -52,7 +52,7 @@ public partial class RaceScene
 
     void CameraDiscoveryTick(Vector3 before)
     {
-        if (_state != State.Racing || InSchool || Replaying || _rescue.Active || FateHasCar
+        if (_state != State.Racing || InSchool || InComp || Replaying || _rescue.Active || FateHasCar
             || _cameraDiscoveries == null || _tourCapture || _cinematicTour) return;
         if (_track.Id == "ilyich" && _cameraDuck?.Active == true
             && !_cameraDiscoveries.Has(_track.Id, GameplayView.Bonnet)
@@ -92,7 +92,7 @@ public partial class RaceScene
 
     // Schools and recordings own their camera. Scripted failures, towing and plan endings do too.
     bool GameplayCameraAllowed => (_state is State.Countdown or State.Racing or State.Paused or State.Finished or State.Failed || ViewerMode && _state == State.Title)
-        && !InSchool && !PresentationActive && !_tourCapture && !_cinematicTour
+        && !InSchool && !InComp && !PresentationActive && !_tourCapture && !_cinematicTour
         && !PlanHasCar && !FateHasCar && !FuelHasCar
         && !_followTank && !_followJet && !_followKozlik && !_followBus && !_followBabushka
         && !_followSlurry && !_followTractor && _lookAt == null;
@@ -114,6 +114,7 @@ public partial class RaceScene
     // Run before ALL camera owners, so a scripted shot never inherits cinematic projection.
     void PrepareGameplayCamera()
     {
+        ChaseCamera.DistanceScale = GameplayCameraAllowed || InComp ? CameraDistanceFactor(_camDistTest >= 0 ? _camDistTest : _camDistStep) : 1f;      // (a school, a tour, a recording and the title keep the standard views)
         if (_cameraDiscoveries?.Has(_track.Id, _gameplayView) != true) _gameplayView = GameplayView.TopDown;
         // The overhead views differ in the look-ahead only (ChaseCamera.DirectedLead): the camera is cut to the car's framing when it changes, so neither starts from the other's state.
         SyncOverheadLead();

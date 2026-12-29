@@ -84,11 +84,12 @@ public class RemoteCar
     }
 
     /// <summary>Engine and tyres from the puppet, attenuated by the distance to the listener's car.</summary>
-    public void UpdateSound(Vector3 listener, float ownVolume, bool paused)
+    public void UpdateSound(Vector3 listener, float ownVolume, bool paused, bool sameRoom = false)
     {
         float d = Puppet.Pos.DistanceTo(listener);
         float k = Math.Clamp(1f - d / FarAway, 0f, 1f);
-        Sound.Volume = paused ? 0f : MaxVolume * ownVolume * k * k;
+        // LAN: the others are far away and quieter. Competition: everyone is in the one picture, each engine nearly as loud as the own one.
+        Sound.Volume = paused ? 0f : sameRoom ? ownVolume * Math.Clamp(1f - d / 300f, 0.7f, 1f) : MaxVolume * ownVolume * k * k;
         Sound.EngineLevel=Health.Dead || Buffer.Latest is { FuelLitres: 0 }?0:1;Sound.Misfire=Health.Smoking?.5f:0;
         Vis.Shudder = paused ? 0f : Math.Clamp(1f - (Puppet.Rpm - Puppet.P.IdleRpm) / 2500f, 0f, 1f) * (Puppet.Throttle < 0.4f ? 1f : 0.35f) * Race.FuelGrades.IdleShudder(Fuel);
         Vis.PipeGlow(Sound.FiveCylinder && !paused ? Math.Clamp(Puppet.Boost * 0.9f, 0f, 1f) : 0f);

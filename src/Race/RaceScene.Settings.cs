@@ -24,7 +24,8 @@ public partial class RaceScene
             if (_lab != null && CheatUnlock) l.Add(SettingsRowId.Lab);      // (LAB is shown only with the Konami code active: the owner, 2026-11-28)
             if (_lab != null && CheatUnlock && _labMode && _labRun) l.Add(SettingsRowId.LabTune);
             if (_hud.PadConnected) l.Add(SettingsRowId.Rumble);
-            l.Add(SettingsRowId.Keys); l.Add(SettingsRowId.Back);
+            if (!InComp) l.Add(SettingsRowId.Keys);      // (the key card is the single player's)
+            l.Add(SettingsRowId.Back);
             return l;
         }
     }
@@ -45,7 +46,7 @@ public partial class RaceScene
         else if (Input.IsActionJustPressed("accelerate")) _hud.SettingsSelection = (_hud.SettingsSelection + n - 1) % n;
         else if (Input.IsActionJustPressed("brake")) _hud.SettingsSelection = (_hud.SettingsSelection + 1) % n;
         else if (Input.IsActionJustPressed("rumble")) ToggleRumble();
-        else if (Input.IsActionJustPressed("keys")) ShowKeys();
+        else if (Input.IsActionJustPressed("keys") && !InComp) ShowKeys();
         else if (Input.IsActionJustPressed("steer_left")) ChooseSettings(_hud.SettingsSelection, false);
         else if (Input.IsActionJustPressed("steer_right")) ChooseSettings(_hud.SettingsSelection, true);
         else if (Input.IsActionJustPressed("start") && !alt) ChooseSettings(_hud.SettingsSelection);

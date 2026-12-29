@@ -3,6 +3,13 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.943
+
+- SOCIALIST COMPETITION: a new local multiplayer in MULTIPLAYER, 2 to 4 comrades on one screen (the keyboard halves WASD and arrows, pads, or the autopilot as a comrade). A lottery drum draws the fuel. Two players pull a rope of 8 stars, three or four play to 5 points. The car that is out of the picture is out of the round
+- SOCIALIST COMPETITION: comrades type a name on the keyboard or choose a ready-made one with a pad, the race scores sit in a box at the top right like the LAN RACE ORDER, Esc or Start opens the Party Meeting with SETTINGS, NEW MATCH and EXIT
+- SETTINGS > VISUALS: new CAMERA DISTANCE slider (NEAR to FAR, the middle is the old view) for the directed, classic and road-aligned cameras, also in the competition. Useful on small screens
+- HUD: the CAMERA: line under the minimap is gone and the minimap sits one row lower
+
 ## 0.942
 
 - ANDROID: the first Android package is published on itch.io (channel android, an APK; a game controller is needed, there are no touch controls). It now has the network permissions, so LAN races work on the phone: HOST GAME and JOIN GAME find each other with the other platforms

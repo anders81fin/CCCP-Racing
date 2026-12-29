@@ -37,7 +37,8 @@ internal sealed class GameplayRoadCamera
         }
         Vector3 dir = new(MathF.Sin(_yaw), 0, MathF.Cos(_yaw));
         // The eye hangs a little behind the car (so the car stands low in the picture) and looks Ahead of it, a little more at speed: a slanted view over the road to come, not straight down.
-        float lead = Math.Clamp(speed * LeadPerSpeed, 0f, MaxLead);
+        float scale = ChaseCamera.DistanceScale;      // (CAMERA DISTANCE: the whole view grows or shrinks, the angle stays)
+        float lead = Math.Clamp(speed * LeadPerSpeed, 0f, MaxLead * scale);
         _lead = snap ? lead : Mathf.Lerp(_lead, lead, 1f - MathF.Exp(-LeadRate * dt));
         // The view's centre hangs on a soft spring in the car's frame: a steady speed costs it nothing, but the car's acceleration, braking and cornering leave it behind, so the car moves about in the picture
         // (it pulls ahead in a launch, slides forward under braking, swings to the outside in a corner) instead of being bolted to one spot.
@@ -58,8 +59,8 @@ internal sealed class GameplayRoadCamera
         Vector3 centre = car + _off;
         _lastCar = car;
         _ready = true;
-        Vector3 eye = centre - dir * Back + Vector3.Up * Height;
+        Vector3 eye = centre - dir * Back * scale + Vector3.Up * Height * scale;
         if (ground != null) eye.Y = Math.Max(eye.Y, ground(eye.X, eye.Z) + 6f);
-        return (eye, centre + dir * (Ahead + _lead));
+        return (eye, centre + dir * (Ahead * scale + _lead));
     }
 }

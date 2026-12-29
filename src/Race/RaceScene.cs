@@ -121,7 +121,7 @@ public partial class RaceScene : Node3D
 
     /// <summary>What the scene runs, one at a time: the title (its replay, previews and boards), a rally run,
     /// Stakhanov laps (Training), a LAN race, a school. Set where each starts; the title ends them all.</summary>
-    enum RunMode { Title, Rally, Training, Lan, School }
+    enum RunMode { Title, Rally, Training, Lan, School, Comp }
     RunMode _runMode;
     /// <summary>The kind of run now. A rally's norms are set at its fuel's pace (NormPlan.UseFuel), every other run's at petrol's.</summary>
     RunMode _run
@@ -134,7 +134,7 @@ public partial class RaceScene : Node3D
         }
     }
     /// <summary>Stakhanov laps and the LAN race: the power keys, the empty road, no plan, fuel or engine to lose.</summary>
-    bool StakhanovRules => _run is RunMode.Training or RunMode.Lan;
+    bool StakhanovRules => _run is RunMode.Training or RunMode.Lan or RunMode.Comp;
     bool InLanRace => _run == RunMode.Lan;
     bool InSchool => _run == RunMode.School;
     // Training laps (chosen on the title screen): keys 1-4 pick the power (Training.cs); a lap is
@@ -302,7 +302,7 @@ public partial class RaceScene : Node3D
             if (intro && !(watch || board || _hud.Clean)) EnterIntro();
         }
 
-        if (!ViewerMode && LanPlaybackSource==null) { bool sliced=_booting;_booting=true;await InitLan();_booting=sliced; }     // RaceScene.Lan.cs; --lan-host / --lan-join go straight to the lobby
+        if (!ViewerMode && LanPlaybackSource==null) { bool sliced=_booting;_booting=true;await InitLan();_booting=sliced; CompArgs(); }     // RaceScene.Lan.cs; --lan-host / --lan-join go straight to the lobby
         if (_gaiChaseTest) _kozlik?.GuardAtTrap(); // Command-line flags are parsed after world construction.
         // (the dosimetrist is built with the world, before the world-tape index: RaceScene.WorldBuild.cs)
         // People and the speed sign fall over when the car hits them (Knockdown), not a wall.
@@ -410,6 +410,7 @@ public partial class RaceScene : Node3D
         _ap = new AutoPilot(_track) { Aggression = _apSpeed, CornerGrip = _apCorner };
         LoadProf.Mark("PlaceAtStart: after AutoPilot");
         _cam.Snap(_car.Pos);
+        if (InComp) CompPlaceRound(_compCentre);      // the competition's grid (RaceScene.Comp.cs)
     }
 
     void EnterTitle()
@@ -573,7 +574,7 @@ public partial class RaceScene : Node3D
         if (CheatCodeInput(e)) return;                 // RaceScene.Cheat.cs: the Konami code opens every fuel and track
         if (StoryInput(e)) return;                     // RaceScene.Story.cs: the Ministry's letter takes every key
         if (SputnikCeremonyInput(e) || FuelCeremonyInput(e)) return;                // RaceScene.FuelCeremony.cs: a newly opened fuel's ceremony takes every key
-        if (CardInput(e) || PadRawInput(e) || GulagInput(e) || PlanInput(e) || LanKeepRawInput(e) || LanRawInput(e)) return;      // LanKeep: the KEEP question after a LAN race (RaceScene.LanKeep.cs)
+        if (CompRawInput(e) || CardInput(e) || PadRawInput(e) || GulagInput(e) || PlanInput(e) || LanKeepRawInput(e) || LanRawInput(e)) return;      // LanKeep: the KEEP question after a LAN race (RaceScene.LanKeep.cs)
         if (e is InputEventKey labKey && LabKeyInput(labKey)) return;      // RaceScene.Lab.cs
         if (RecordingsRawInput(e)) return;             // RaceScene.Recordings.cs: the RECORDINGS list, KEEP and its name field
         if (SchoolChapterInput(e)) return;
@@ -673,7 +674,7 @@ public partial class RaceScene : Node3D
         StakhanovSessionReset();
         _state = State.Countdown;
         _hud.Mode = HudMode.Countdown;
-        _startRevLeft = !InLanRace && !InSchool ? StartRevDuration : 0;
+        _startRevLeft = !InLanRace && !InSchool && !InComp ? StartRevDuration : 0;
         _hud.ReserveStartMessages(8.5f + _startRevLeft);
         _hud.SetPauseNorms(false);
         _hud.TitleNotice = null;     // shown on the title until the first race
@@ -703,7 +704,7 @@ public partial class RaceScene : Node3D
         { _timer.BestLap = _bestLaps[RecordSet]; return; }
         // Stakhanov: the chosen power; the rally: the fuel's (50, 100 or 200 %), or OCTANE BOOSTER's 3.5 times that while a golden can lasts.
         bool boost = !StakhanovRules && _boostLeft > 0;
-        FuelGrade? tg = _run is RunMode.Training or RunMode.Lan ? Training.GradeOf(_power) : null;      // Stakhanov laps: the four powers are the four fuels
+        FuelGrade? tg = _run is RunMode.Training or RunMode.Lan or RunMode.Comp ? Training.GradeOf(_power) : null;      // Stakhanov laps: the four powers are the four fuels
         _hud.PowerLabel = tg is FuelGrade g0 ? FuelGrades.Names[(int)g0] : "";
         int pct = tg is FuelGrade g1 ? FuelGrades.PhysicsPercent(g1) : StakhanovRules ? _power : boost ? BoostPercent : RallyPercent;
         _car.PowerScale = pct / 100f * EnginePower;
@@ -717,7 +718,7 @@ public partial class RaceScene : Node3D
     FuelGrade? _engineFuelApplied;
 
     /// <summary>The fuel whose engine the car has now: the rally's, or (in a replay, the title's demonstration) the one the recorded lap was driven on; petrol otherwise.</summary>
-    FuelGrade EngineFuel => _droneTour && _briefingEndAt >= 0 ? _rallyFuel : _droneGhostLap && BundledFuelNow() is FuelGrade takeFuel ? takeFuel : _droneTour && _droneCuts != null ? TourStartFuel : CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
+    FuelGrade EngineFuel => _droneTour && _briefingEndAt >= 0 ? _rallyFuel : _droneGhostLap && BundledFuelNow() is FuelGrade takeFuel ? takeFuel : _droneTour && _droneCuts != null ? TourStartFuel : CarTourActive ? _carTourFuel : CarOnShow ? ShowCarFuel : (_run is RunMode.Training or RunMode.Lan or RunMode.Comp) && !Replaying && !ViewerMode ? Training.GradeOf(_power) ?? FuelGrade.Petrol : Replaying || ViewerMode ? ViewerFuelNow() ?? BundledFuelNow() ?? TitleSet switch { 2 => FuelGrade.Diesel, 3 => FuelGrade.Rocket, 4 => FuelGrade.Sputnik, _ => FuelGrade.Petrol } : _run == RunMode.Rally ? _rallyFuel : FuelGrade.Petrol;
 
     /// <summary>The car's engine for the fuel (the diesel's, FuelGrades.ApplyEngine); a lab run's sliders are the owner's, a lab diesel's come from the LAB preset.</summary>
     static readonly Color FuelOlive = new(0.33f, 0.37f, 0.2f), FuelRed = new(0.78f, 0.05f, 0.05f), FuelWhite = new(0.93f, 0.94f, 0.95f);      // diesel: the duty officer's UAZ olive (KozlikPatrol)
@@ -728,7 +729,7 @@ public partial class RaceScene : Node3D
         int wing = EngineFuel switch { FuelGrade.Diesel => 3, FuelGrade.Rocket => 1, FuelGrade.Sputnik => 2, _ => 0 };      // the rear wing: the duck-tail lip, low, middle, high
         if (_carVis != null) FuelGrades.ApplyVisual(_carVis, EngineFuel);
         if (_ghostVis != null) _ghostVis.Wing = wing;
-        if (_carVis != null) _carVis.FuelPaint = _run == RunMode.Lan ? null : EngineFuel switch { FuelGrade.Diesel => FuelOlive, FuelGrade.Rocket => FuelRed, FuelGrade.Sputnik => FuelWhite, _ => null };
+        if (_carVis != null) _carVis.FuelPaint = _run is RunMode.Lan or RunMode.Comp ? null : EngineFuel switch { FuelGrade.Diesel => FuelOlive, FuelGrade.Rocket => FuelRed, FuelGrade.Sputnik => FuelWhite, _ => null };
         _carVis?.Repaint();      // (the paint materials are shared by every car of the game: this car's colour is put on them now, whoever painted them last)
         if (_params != null && !_labRun) FuelGrades.ApplyEngine(_params, EngineFuel);
         else if (_params != null) _params.Gears = FuelGrades.GearsFor(EngineFuel);      // (the gears are not LAB sliders: they follow the fuel there too)
@@ -776,6 +777,7 @@ public partial class RaceScene : Node3D
         if (_radioAt > 0) { _carRadio.Select(_radioAt - 1); _radioAt = -1; }
         _state = State.Racing;
         _car.Neutral = false;     // the driver's clutch stays held until they release it
+        if (InComp) { CompGo(); return; }      // SOCIALIST COMPETITION: no timer, no tape, no records (RaceScene.Comp.cs)
         if (_launchKmh > 0) _car.Vel = _car.Forward * (_launchKmh / 3.6f);
         _timer.Start(keepLaps: _norms.Enabled && _runClock > 0);    // a restart request: the run goes on
         if (_falseStart)
@@ -945,6 +947,7 @@ public partial class RaceScene : Node3D
         if (!PhysicsGates(delta, out float dt)) return;
         if (_droneGhostLap) { DroneGhostLapTick(dt); return; }      // (the track tour's lap flown by the bundled take: RaceScene.DroneTour.cs)
         if (Replaying) { ReplayPhysicsTick(dt); return; }
+        if (InComp) { CompPhysicsTick(dt); return; }      // SOCIALIST COMPETITION: its own tick (RaceScene.Comp.cs)
         if (DoseServiceActive && _state == State.Racing) { DoseServiceStep(dt); return; }
         SelectCarControls(dt);                      // who drives the car this tick (RaceScene.CarControl.cs)
         if (!PreStepSpecials(dt)) return;           // the LAN authority takes the tick over from here
@@ -1748,6 +1751,7 @@ public partial class RaceScene : Node3D
         CarTourFrame(dt);
         _cam.ShakeEnabled = !PresentationActive && (!InSchool || SchoolLetsDrive);
         LanFrame(dt);
+        CompFrame(dt);
 
         // The title's world is a faded poster, fading to colour in replay focus.
         float sat = 1f;      // (no poster filter on the title any more: the owner's order of 2026-11-23)
@@ -1805,6 +1809,8 @@ public partial class RaceScene : Node3D
             var tp = _tractor.Position2D;
             _cam.Follow(new Vector3(tp.X, _track.MeshHeight(tp.X, tp.Y), tp.Y), Vector3.Zero, dt * 20f);
         }
+        else if (InComp && _state is State.Countdown or State.Racing)
+            CompCamera(dt);      // the leader's car (RaceScene.Comp.cs)
         else if (LanSpectated() is { } spectated)
             _cam.FollowDrive(spectated.Puppet.Pos, spectated.Puppet.Vel, dt);      // the wrecked driver watches the others (RaceScene.RescueLimit.cs)
         else if (!SchoolCamera(dt) && !FateCamera(dt) && !PlanCamera(dt) && !ReplayCamera(dt) && !GameplayCamera(dt))
@@ -1843,6 +1849,7 @@ public partial class RaceScene : Node3D
 
     void HandleInput()
     {
+        if (CompOwns && !CompPaused) return;      // SOCIALIST COMPETITION reads the keys itself (CompRawInput), except in its Party Meeting
         // Replay focus, the leaderboard, the key card and the name entry listen to raw input only; the
         // press that ended them is swallowed here (Enter/Esc would otherwise start, pause or quit).
         if (_watching || _showBoard || _showLog || _showFiles || _showLessons || _showKeys || CardShown || _gulag || _planScreen || _askName || _resignOut >= 0 || _recordingsOpen || _keepNameOpen || _lanKeep.OwnsInput || _hud.StakhanovBoardOpen) return;      // modal screens own the keys, including the paused Stakhanov board
@@ -1924,7 +1931,7 @@ public partial class RaceScene : Node3D
         _hud.StartClutchWaiting = StartClutchWaiting || (LanGridWaiting && !_car.Clutch);
         _hud.LanGridWaiting = LanGridWaiting;
         _hud.LanGridReady = _lanReadyCount;
-        _hud.StartClutchPrompt = _state == State.Countdown && !StartRevving && !InSchool;
+        _hud.StartClutchPrompt = _state == State.Countdown && !StartRevving && !InSchool && !InComp;
         _hud.FalseStart = _falseStart && _state == State.Countdown;
         _hud.TitleReplay = Replaying;
         _hud.RecordTrack = TrackName(_trackId) + TitleSet switch { 1 => " STAKHANOV", 2 => " DIESEL", 3 => " JET FUEL", 4 => " SPUTNIK", _ => "" };
@@ -2037,13 +2044,14 @@ public partial class RaceScene : Node3D
             for (int i = 0; i < 4; i++) _hud.WheelLoads[i] = _car.Wheels[i].Load;
         }
         LanHud();
+        CompHud();
     }
 
     bool _titleMixerSounds;
 
     void UpdateSound(float dt)
     {
-        bool paused = _state is State.Paused || SchoolFrozen || StartClutchWaiting;
+        bool paused = _state is State.Paused || SchoolFrozen || StartClutchWaiting || (InComp && _compGone[0]);      // (a wiped comrade's engine is silent)
         _hindsAll?.SetAudioPaused(paused || !InWorld(Actors.Jets));
         _btrAll?.SetAudioPaused(paused || !InWorld(Actors.Btr));
         bool titleMixer = _state == State.Title && _hud.MixerOpen;      // SOUNDS from the main menu: the same demonstrations as in the Party Meeting, over the menu's video

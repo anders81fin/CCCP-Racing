@@ -82,6 +82,7 @@ public partial class Breakables : Node3D
     readonly Queue<Vector3> _vels = new();
     Vector2 _prevFront, _prevRear;
     bool _havePrev;
+    readonly Dictionary<CarSim, (Vector2 front, Vector2 rear)> _othersPrev = new();      // (a competition's other cars: each bumps over a fallen trunk by its own last position)
     readonly RandomNumberGenerator _rng = new() { Seed = 1937 };
 
     /// <summary>What broke since the last Tick (for sound, camera and messages): "birch", "spruce", "pine", "pole", "wall" or null.</summary>
@@ -171,6 +172,7 @@ public partial class Breakables : Node3D
         _logs.Clear();
         _walls?.Reset();
         _havePrev = false;
+        _othersPrev.Clear();
         _vels.Clear();
     }
 
@@ -603,29 +605,45 @@ public partial class Breakables : Node3D
     }
 
     /// <summary>A wheel pair rolling over a fallen trunk: a kick up and a pitch, no collision.</summary>
+    /// <summary>Another car on the same road (SOCIALIST COMPETITION): bumps over the fallen trunks as player one's car does (no thump for the player's ear).</summary>
+    public void JoltsOther(CarSim car, bool on)
+    {
+        if (car == null) return;
+        if (!on || _logs.Count == 0) { _othersPrev.Remove(car); return; }
+        Vector3 f3 = car.Pos + car.Rot * new Vector3(0, 0, -1.25f), r3 = car.Pos + car.Rot * new Vector3(0, 0, 1.25f);
+        Vector2 front = new(f3.X, f3.Z), rear = new(r3.X, r3.Z);
+        if (_othersPrev.TryGetValue(car, out var prev) && front.DistanceSquaredTo(prev.front) < 25f)
+            Bump(car, prev.front, prev.rear, front, rear, false);
+        _othersPrev[car] = (front, rear);
+    }
+
     void Jolts(CarSim car)
     {
         Vector3 f3 = car.Pos + car.Rot * new Vector3(0, 0, -1.25f), r3 = car.Pos + car.Rot * new Vector3(0, 0, 1.25f);
         Vector2 front = new(f3.X, f3.Z), rear = new(r3.X, r3.Z);
         if (_havePrev && _logs.Count > 0 && front.DistanceSquaredTo(_prevFront) < 25f)
-        {
-            float speed = new Vector2(car.Vel.X, car.Vel.Z).Length();
-            foreach (var (a, b, h) in _logs)
-                for (int axle = 0; axle < 2; axle++)
-                {
-                    bool isFront = axle == 0;
-                    if (!Crosses(isFront ? _prevFront : _prevRear, isFront ? front : rear, a, b)) continue;
-                    bool rolling = false; foreach (var w in car.Wheels) if (w.Front == isFront && w.Contact) rolling = true;
-                    if (!rolling) continue;      // an axle in the air (a jump) does not bump over the trunk below it
-                    float k = Math.Clamp(speed * h * 0.35f, 0.2f, 2.2f);
-                    car.Vel = new Vector3(car.Vel.X * (1f - 0.1f * h), car.Vel.Y + k * 0.5f, car.Vel.Z * (1f - 0.1f * h));
-                    car.AngVel += car.Rot * new Vector3(isFront ? k * 0.8f : -k * 0.6f, 0, _rng.RandfRange(-0.3f, 0.3f) * k);
-                    ThumpStrength = Math.Max(ThumpStrength, Math.Clamp(0.3f + k * 0.3f, 0f, 1f));
-                }
-        }
+            Bump(car, _prevFront, _prevRear, front, rear, true);
         _prevFront = front;
         _prevRear = rear;
         _havePrev = true;
+    }
+
+    /// <summary>The axles that crossed a fallen trunk since the last step: the car is thrown up and slowed (and, for the player's own, the thump sounds).</summary>
+    void Bump(CarSim car, Vector2 prevFront, Vector2 prevRear, Vector2 front, Vector2 rear, bool own)
+    {
+        float speed = new Vector2(car.Vel.X, car.Vel.Z).Length();
+        foreach (var (a, b, h) in _logs)
+            for (int axle = 0; axle < 2; axle++)
+            {
+                bool isFront = axle == 0;
+                if (!Crosses(isFront ? prevFront : prevRear, isFront ? front : rear, a, b)) continue;
+                bool rolling = false; foreach (var w in car.Wheels) if (w.Front == isFront && w.Contact) rolling = true;
+                if (!rolling) continue;      // an axle in the air (a jump) does not bump over the trunk below it
+                float k = Math.Clamp(speed * h * 0.35f, 0.2f, 2.2f);
+                car.Vel = new Vector3(car.Vel.X * (1f - 0.1f * h), car.Vel.Y + k * 0.5f, car.Vel.Z * (1f - 0.1f * h));
+                car.AngVel += car.Rot * new Vector3(isFront ? k * 0.8f : -k * 0.6f, 0, _rng.RandfRange(-0.3f, 0.3f) * k);
+                if (own) ThumpStrength = Math.Max(ThumpStrength, Math.Clamp(0.3f + k * 0.3f, 0f, 1f));
+            }
     }
 
     /// <summary>Whether segments p0-p1 and a-b cross.</summary>

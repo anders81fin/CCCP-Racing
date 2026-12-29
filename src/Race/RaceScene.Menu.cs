@@ -17,16 +17,16 @@ namespace CCCPRacing.Race;
 /// </summary>
 public partial class RaceScene
 {
-    enum MenuItem { Race, Training, Lan, Board, Single, Multi, Quit, School, Files, Office, Credits, Custom }
+    enum MenuItem { Race, Training, Lan, Board, Single, Multi, Quit, School, Files, Office, Credits, Custom, Comp }
 
     static readonly MenuItem[] TopItems = { MenuItem.Single, MenuItem.Multi, MenuItem.Office };
     static readonly MenuItem[] SingleItems = { MenuItem.School, MenuItem.Training, MenuItem.Race, MenuItem.Custom };      // (the owner's order, 2026-12-11: DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS)
-    static readonly MenuItem[] MultiItems = { MenuItem.Lan };
+    static readonly MenuItem[] MultiItems = { MenuItem.Lan, MenuItem.Comp };
     static readonly MenuItem[] OfficeItems = { MenuItem.Files, MenuItem.Credits, MenuItem.Quit };
     static readonly string[] TopLabels = { "SINGLE PLAYER", "MULTIPLAYER", "PARTY OFFICE" }, TopShort = { "1 PLAYER", "MULTI", "OFFICE" };
     static readonly string[] OfficeLabels = { "KGB FILES", "CREDITS", "RESIGN" }, OfficeShort = { "FILES", "CREDITS", "RESIGN" };
     static readonly string[] SingleLabels = { "DRIVING SCHOOL", Hud.TrainingLabel, Hud.RaceLabel, Hud.CustomLabel }, SingleShort = { "SCHOOL", Hud.TrainingShort, Hud.RaceShort, Hud.CustomShort };
-    static readonly string[] MultiLabels = { Hud.LanLabel }, MultiShort = { Hud.LanShort };
+    static readonly string[] MultiLabels = { Hud.LanLabel, Hud.CompLabel }, MultiShort = { Hud.LanShort, Hud.CompShort };
 
     MenuItem _menu = MenuItem.Single;      // a first launch: SINGLE PLAYER, and in it SOCIALIST RALLY (the owner's order, 2026-11-19)
     MenuItem? _menuParent;                  // the open row's parent (null: the top row)
@@ -39,7 +39,7 @@ public partial class RaceScene
     static MenuItem ParentOf(MenuItem m) => m switch
     {
         MenuItem.Training or MenuItem.Race or MenuItem.School or MenuItem.Custom => MenuItem.Single,
-        MenuItem.Lan => MenuItem.Multi,
+        MenuItem.Lan or MenuItem.Comp => MenuItem.Multi,
         MenuItem.Board or MenuItem.Files or MenuItem.Credits or MenuItem.Quit => MenuItem.Office,
         _ => m,
     };
@@ -62,11 +62,6 @@ public partial class RaceScene
     /// <summary>Opens a row (Single Player always opens on SOCIALIST RALLY; other rows use the last mode or first).</summary>
     void OpenMenu(MenuItem parent, MenuItem? at = null)
     {
-        if (parent == MenuItem.Multi)      // MULTIPLAYER has no row of its own: it is the LAN race's start (EnterLanMenu); coming back stands on MULTIPLAYER in the top row
-        {
-            _menuParent = null; _menu = MenuItem.Multi;
-            return;
-        }
         _menuParent = parent;
         var row = MenuRow;
         MenuItem pick = at ?? (parent == MenuItem.Single ? MenuItem.Race : _lastPlayed);      // (SINGLE PLAYER always opens on SOCIALIST RALLY, whatever was played last: the owner, 2026-11-28; a run's way back passes its own mode in `at`)
@@ -78,14 +73,14 @@ public partial class RaceScene
     {
         switch (_menu)
         {
-            case MenuItem.Multi: MenuPlayed(MenuItem.Lan); EnterLanMenu(); break;      // MULTIPLAYER goes straight to the LAN race's start
-            case MenuItem.Single or MenuItem.Office:
-                OpenMenu(_menu, _menu == MenuItem.Office ? MenuItem.Files : null);
+            case MenuItem.Single or MenuItem.Multi or MenuItem.Office:      // MULTIPLAYER: LAN / INTERNET | SOCIALIST COMPETITION
+                OpenMenu(_menu, _menu == MenuItem.Office ? MenuItem.Files : _menu == MenuItem.Multi ? MenuItem.Lan : null);
                 break;
             case MenuItem.Files: EnterFiles(); break;     // KGB FILES is the archive itself (RaceScene.Files.cs): the personnel files, their recordings and galleries
             case MenuItem.Custom: OpenCustomTracks(); break;      // RaceScene.CustomTracks.cs: no fuel or time card, no medals
             case MenuItem.Credits: EnterCredits(); break;
             case MenuItem.Lan: MenuPlayed(MenuItem.Lan); EnterLanMenu(); break;
+            case MenuItem.Comp: MenuPlayed(MenuItem.Comp); EnterComp(); break;      // RaceScene.Comp.cs: the local race on one screen
             case MenuItem.Quit: AskResignation(); break;      // RaceScene.Resign.cs
             case MenuItem.School:
                 MenuPlayed(MenuItem.School);
@@ -142,7 +137,6 @@ public partial class RaceScene
     /// <summary>The hint of a top-row item that has no row of its own: MULTIPLAYER (the LAN race's explanation) and PARTY OFFICE (what is in the archive). SINGLE PLAYER shows its modes' hints one level down.</summary>
     (string title, string[] lines)? TopHint(MenuItem m) => m switch
     {
-        MenuItem.Multi => MenuHint(MenuItem.Lan),
         MenuItem.Office => ("PARTY OFFICE", new[] { "DRIVER FILES WITH REPLAYS,", "CREDITS AND EXIT GAME." }),
         _ => null,
     };
@@ -180,6 +174,12 @@ public partial class RaceScene
             "RACE AGAINST UP TO 5 COMRADES ON YOUR",
             "LOCAL NETWORK, OR ONLINE THROUGH A",
             "VIRTUAL NETWORK.",
+        }),
+        MenuItem.Comp => (Hud.CompLabel, new[]
+        {
+            "2 TO 4 COMRADES ON ONE SCREEN. THE CAMERA",
+            "FOLLOWS THE LEADER: DROP OUT OF THE PICTURE",
+            "AND YOU ARE OUT. LAST CAR IN WINS THE ROUND.",
         }),
         MenuItem.Files => ("KGB FILES", new[]
         {

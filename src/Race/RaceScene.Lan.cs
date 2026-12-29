@@ -776,7 +776,8 @@ public partial class RaceScene
         foreach (var rc in _remote.Values)
         {
             rc.Vis.Sync(rc.Puppet, _track);
-            rc.UpdateSound(_car.Pos, _snd.Volume, _state is not (State.Countdown or State.Racing));
+            if (InComp && _compGone[(int)rc.Id]) rc.Sound.Volume = 0;      // (a wiped comrade's engine is silent, whatever its frozen revs say)
+            else rc.UpdateSound(InComp ? CompCameraCar().Pos : _car.Pos, _snd.Volume, _state is not (State.Countdown or State.Racing), InComp);
             rc.UpdateLights(dt, _dayNight.Beams);      // shared clock, each driver's actual lamp failures
         }
         if (LanDbg && InLanRace && _lanGo && now >= _lanStatAt)

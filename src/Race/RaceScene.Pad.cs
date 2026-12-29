@@ -118,7 +118,9 @@ public partial class RaceScene
             _padRepeat = 0.07f;
             PadButton(h, true, echo: true);
         }
-        if (!RumbleLive) _rumble.Stop(_state.ToString().ToLowerInvariant());
+        CompRumbleTick();
+        if (InComp) _rumble.Stop("competition");      // (the one shared pad is for player one's menus, never for the cars)
+        else if (!RumbleLive) _rumble.Stop(_state.ToString().ToLowerInvariant());
         else
         {
             RumbleBuzz();
@@ -453,6 +455,7 @@ public partial class RaceScene
 
     void Rumb(float weak, float strong, float duration, string cause)
     {
+        if (InComp) { CompRumb(0, weak, strong, duration, cause); return; }      // (the kicks of car 0: its own pad, if it has one)
         if (RumbleLive) _rumble.Kick(weak, strong, duration, cause);
     }
 

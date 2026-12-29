@@ -131,11 +131,27 @@ public partial class TrafficCones : Node3D
     }
 
     /// <summary>Per physics tick: the car knocks standing cones flying; flying ones fall, bounce and come to rest.</summary>
+    /// <summary>Another car on the same road (a competition's comrade): knocks the standing cones it hits, the flight is the Tick's.</summary>
+    public void Touch(CarSim car)
+    {
+        if (TapeDriven || car == null) return;
+        foreach (var c in _cones) KnockBy(c, car);
+    }
+
     public void Tick(float dt, CarSim car)
     {
         if (dt <= 0 || TapeDriven) return;
-        var cp = car != null ? new Vector2(car.Pos.X, car.Pos.Z) : Vector2.Zero;
         foreach (var c in _cones)
+        {
+            KnockBy(c, car);
+            if (!c.Flying) continue;
+            TickFlight(c, dt);
+        }
+    }
+
+    void KnockBy(Cone c, CarSim car)
+    {
+        var cp = car != null ? new Vector2(car.Pos.X, car.Pos.Z) : Vector2.Zero;
         {
             if (!c.Down && car != null && car.Speed > 1.5f && new Vector2(c.Pos.X, c.Pos.Z).DistanceTo(cp) < HitDist
                 && !CarSim.VerticallyClear(car.LowestAnyY(), car.TopAnyY(), _t.MeshHeight(c.Pos.X, c.Pos.Z), _t.MeshHeight(c.Pos.X, c.Pos.Z) + H))      // (a car in the air above the cone's top passes over it)
@@ -152,7 +168,12 @@ public partial class TrafficCones : Node3D
                 Knocked++;
                 if (OS.HasEnvironment("CONEDBG")) GD.Print($"cone knocked at ({c.Pos.X:F0},{c.Pos.Z:F0}), car {sp * 3.6f:F0} km/h");
             }
-            if (!c.Flying) continue;
+        }
+    }
+
+    void TickFlight(Cone c, float dt)
+    {
+        {
             c.Air += dt;
             c.Vel += Vector3.Down * Gravity * dt;
             var pos = c.Pos + c.Vel * dt;

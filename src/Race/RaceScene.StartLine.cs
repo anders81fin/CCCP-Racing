@@ -8,7 +8,7 @@ public partial class RaceScene
 
     void CheckFalseStart(Vector3 previous)
     {
-        if (_state != State.Countdown || StartRevving || _showKeys || InSchool || _falseStart) return;
+        if (_state != State.Countdown || StartRevving || _showKeys || InSchool || InComp || _falseStart) return;
         // Project the front of the body onto the start-line normal. The bumper, not
         // the centre of the car, must remain behind the line until the green signal.
         Vector2 dir = _track.CenterDir(0), line = _track.Center[0];

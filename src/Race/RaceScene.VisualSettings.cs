@@ -16,10 +16,12 @@ public partial class RaceScene
     {
         get
         {
+            if (InComp) return new List<VisualRowId> { VisualRowId.CameraDistance, VisualRowId.Rendering, VisualRowId.Edges, VisualRowId.Softening, VisualRowId.Back };      // (a competition has no map, comments, lap info or instruments to switch)
             var l = new List<VisualRowId> { VisualRowId.Comments, VisualRowId.LapInfo };
             if (_run == RunMode.Rally && _norms.Enabled && !InLanRace) l.Add(VisualRowId.NormsCard);
             l.Add(VisualRowId.Map); l.Add(VisualRowId.CarInstruments);
             if (_hud.GameplayCameraName != null) l.Add(VisualRowId.Camera);
+            l.Add(VisualRowId.CameraDistance);
             l.Add(VisualRowId.Rendering); l.Add(VisualRowId.Edges); l.Add(VisualRowId.Softening); l.Add(VisualRowId.Back);
             return l;
         }
@@ -28,6 +30,7 @@ public partial class RaceScene
     void SyncVisualHud()
     {
         _hud.VisualRowIds = VisualRowsNow.ToArray();
+        _hud.CameraDistanceStep = _camDistStep;
         _hud.VisualTitleMode = _state == State.Title;      // (the main menu: the run's HUD rows are passive)
         _hud.VisualCameraName = _hud.GameplayCameraName == null ? null : _hud.GameplayCameraName.Replace(" CAMERA", "");
         if (_hud.VisualOpen) _hud.VisualSelection = Math.Clamp(_hud.VisualSelection, 0, _hud.VisualRowIds.Length - 1);
@@ -80,6 +83,7 @@ public partial class RaceScene
             case VisualRowId.Map: ApplyOnOff(_minimapOn, toggleValue, ToggleMinimap); break;
             case VisualRowId.Comments: ApplyOnOff(_hud.Comments, toggleValue, () => _hud.SetComments(!_hud.Comments, confirm: true)); break;
             case VisualRowId.Camera: ChooseCamera(step); break;
+            case VisualRowId.CameraDistance: StepCameraDistance(step, wrap: toggleValue == null); break;
             case VisualRowId.Rendering: StepRendering(); break;
             case VisualRowId.Edges: StepAntialiasing(step); _hud.AntialiasingName = AaNames[_aaMode]; break;
             case VisualRowId.Softening: ApplyOnOff(_softLevel > 0, toggleValue, () => StepSoftening(1)); _hud.SofteningName = SoftNames[_softLevel]; break;
@@ -88,6 +92,28 @@ public partial class RaceScene
             case VisualRowId.NormsCard: ApplyOnOff(_hud.NormsCardOn, toggleValue, () => SetHudChoice("norms", _hud.NormsCardOn = !_hud.NormsCardOn)); break;
             case VisualRowId.Back: CloseVisual(); break;
         }
+    }
+
+    // CAMERA DISTANCE: 11 steps, the middle one (5) the standard view; the left half goes down to 0.55 times the distance (small phone screens), the right half up to 1.5 times.
+    // Remembered in settings.cfg [video] camera_distance. It applies to the overhead cameras (directed, classic) and the road-aligned one, in a drive and in SOCIALIST COMPETITION.
+    int _camDistStep = 5, _camDistTest = -1;      // (--camera-distance=N: a test run's step, over the saved one)
+    const int CamDistMid = 5, CamDistMax = 10;
+    const float CamDistNear = 0.55f, CamDistFar = 1.5f;
+
+    static float CameraDistanceFactor(int step) => step <= CamDistMid
+        ? Mathf.Lerp(CamDistNear, 1f, step / (float)CamDistMid)
+        : Mathf.Lerp(1f, CamDistFar, (step - CamDistMid) / (float)(CamDistMax - CamDistMid));
+
+    void StepCameraDistance(int step, bool wrap)
+    {
+        int next = _camDistStep + (step < 0 ? -1 : 1);
+        _camDistStep = wrap ? (next + CamDistMax + 1) % (CamDistMax + 1) : Math.Clamp(next, 0, CamDistMax);
+        _hud.CameraDistanceStep = _camDistStep;
+        string path = _records.Dir + "settings.cfg";
+        var cfg = new ConfigFile();
+        cfg.Load(path);      // keep the other sections
+        cfg.SetValue("video", "camera_distance", _camDistStep);
+        cfg.Save(path);
     }
 
     /// <summary>The camera row: the next (or previous) camera: directed and classic always, the others once this personnel file has found them on this track (the unlocks stay discoveries); the hidden-cameras hint opens while some are still missing.</summary>

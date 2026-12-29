@@ -37,9 +37,9 @@ public partial class RaceScene
         if (Input.IsActionJustPressed("accelerate")) _hud.PauseSelection = (_hud.PauseSelection + count - 1) % count;
         else if (Input.IsActionJustPressed("brake")) _hud.PauseSelection = (_hud.PauseSelection + 1) % count;
         else if (Input.IsActionJustPressed("start") && !alt) PauseChoose(_hud.PauseSelection);
-        else if (Input.IsActionJustPressed("rescue")) PlanRestart();
+        else if (Input.IsActionJustPressed("rescue")) PauseRestart();
         else if (Input.IsActionJustPressed("pause")) PauseChooseId(PauseRowId.Continue);
-        else if (Input.IsActionJustPressed("keys")) ShowKeys();
+        else if (Input.IsActionJustPressed("keys") && !InComp) ShowKeys();
         else if (Input.IsActionJustPressed("rumble")) ToggleRumble();
     }
 
@@ -65,8 +65,9 @@ public partial class RaceScene
     /// default; then this run's laps to watch (laps captured in this run: none, no row; one, WATCH LAST LAP; two or more, WATCH LAST LAP and BROWSE LAPS), the situation (LEADERBOARDS in the Stakhanov laps,
     /// NORMS AND MEDALS in the rally), DRIVING SCHOOL and SETTINGS (sounds, visuals, rumble, keys); RESTART RACE and EXIT RACE last. A row is found by its id, never by a position.
     /// </summary>
-    internal static System.Collections.Generic.List<PauseRowId> PauseRowList(bool norms, int laps, bool leaderboards = false, bool thisLap = false)
+    internal static System.Collections.Generic.List<PauseRowId> PauseRowList(bool norms, int laps, bool leaderboards = false, bool thisLap = false, bool comp = false)
     {
+        if (comp) return new() { PauseRowId.Continue, PauseRowId.Settings, PauseRowId.Restart, PauseRowId.Exit };      // SOCIALIST COMPETITION: no laps, norms, school or boards
         var l = new System.Collections.Generic.List<PauseRowId> { PauseRowId.Continue };
         if (thisLap) l.Add(PauseRowId.WatchThisLap);      // (the lap in progress, as far as it has gone: RaceScene.WatchThisLap.cs)
         if (laps >= 1) l.Add(PauseRowId.WatchLastLap);
@@ -77,7 +78,7 @@ public partial class RaceScene
         l.Add(PauseRowId.Restart); l.Add(PauseRowId.Exit);
         return l;
     }
-    System.Collections.Generic.List<PauseRowId> PauseRowsNow => PauseRowList(_norms.Enabled, ReplayRowShown ? _sessionLapOrder.Count : 0, StakhanovBoardAvailable, ThisLapAvailable);
+    System.Collections.Generic.List<PauseRowId> PauseRowsNow => PauseRowList(_norms.Enabled, ReplayRowShown ? _sessionLapOrder.Count : 0, StakhanovBoardAvailable, ThisLapAvailable, InComp);
     int PauseRowIndex(PauseRowId id) => PauseRowsNow.IndexOf(id);
     /// <summary>Where the cursor starts when the meeting opens: CONTINUE, the top row.</summary>
     int PauseStartRow => PauseRowIndex(PauseRowId.Continue);
@@ -161,6 +162,8 @@ void fragment() {
         var rendering = cfg.GetValue("video", "rendering", 0);
         PixelFrame.Native = rendering.VariantType == Variant.Type.Int && (int)rendering == 1;
         var soft = cfg.GetValue("video", "softening", 0);
+        var cd = cfg.GetValue("video", "camera_distance", CamDistMid);
+        _camDistStep = cd.VariantType == Variant.Type.Int ? Math.Clamp((int)cd, 0, CamDistMax) : CamDistMid;
         _softLevel = soft.VariantType == Variant.Type.Int && (int)soft > 0 ? 1 : 0;      // the earlier steps all mean on
         ApplySoftening();
         var v = cfg.GetValue("video", "antialiasing", 0);
@@ -224,6 +227,13 @@ void fragment() {
         PauseChooseId(rows[selected]);
     }
 
+    /// <summary>RESTART in the Party Meeting: a new match in a competition (a new draw of the fuel), the plan's restart elsewhere.</summary>
+    void PauseRestart()
+    {
+        if (InComp) { CompRematch(); return; }
+        PlanRestart();
+    }
+
     void PauseChooseId(PauseRowId id)
     {
         switch (id)
@@ -237,9 +247,10 @@ void fragment() {
                 _state = _countdown > 0 ? State.Countdown : State.Racing;
                 _hud.Mode = _state == State.Countdown ? HudMode.Countdown : HudMode.Race;
                 break;
-            case PauseRowId.Restart: PlanRestart(); break;
+            case PauseRowId.Restart: PauseRestart(); break;
             case PauseRowId.Exit:
-                if (InSchool) _sc.End(false);
+                if (InComp) CompAskLeave();
+                else if (InSchool) _sc.End(false);
                 else if (_lastPlayed == MenuItem.Race) AskLeaveRally();
                 else if (_lastPlayed == MenuItem.Training && !InLanRace) ReturnLapsToFuelSelect();      // the Stakhanov laps: back to CHOOSE FUEL, not the main menu
                 else EnterTitle();

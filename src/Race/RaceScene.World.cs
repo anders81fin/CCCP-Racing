@@ -203,7 +203,7 @@ public partial class RaceScene
         // The cars the vehicles must not drive through (MoverBlockers.cs): the player's, and on a LAN host every driver's. The title's replay has none (its actors are on the tape).
         MoverBlockers.Clear();
         if(replay) MoverBlockers.ClearGhosts();      // (a chase runs only live: a ghost in a replay is the live world's, left while it is paused, and would stop the replay's own traffic)
-        if(!replay) { MoverBlockers.AddCar(_car); if(InLanRace) foreach(var d in _lanDrivers.Values) if(d.Car!=_car) MoverBlockers.AddCar(d.Car); }
+        if(!replay) { MoverBlockers.AddCar(_car); if(InComp) for(int ci=1;ci<_comp.Players;ci++) if(!_compGone[ci]) MoverBlockers.AddCar(CompCar(ci)); if(InLanRace) foreach(var d in _lanDrivers.Values) if(d.Car!=_car) MoverBlockers.AddCar(d.Car); }
         var own=_car;float ownImpact=_maxImpact;
         try {
             foreach(var a in _actors) if(a.AfterCar==afterCar && InWorld(a.Who)) {

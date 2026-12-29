@@ -251,6 +251,22 @@ public partial class PhysicsTest
             }
             float onGround = Kick(false), inAir = Kick(true);
             Check(onGround > 0.1f && Math.Abs(inAir) < 1e-4f, $"obstacle height: a car rolling over a fallen trunk is kicked up ({onGround:F2} m/s), one in the air above it is not ({inAir:F2})");
+            // the competition's other cars: the same bump through JoltsOther (each by its own last position), and no thump for the player's ear
+            float KickOther()
+            {
+                var br = new Breakables(); AddChild(br);
+                var logs = (List<(Vector2 a, Vector2 b, float h)>)typeof(Breakables).GetField("_logs", f).GetValue(br);
+                logs.Add((new Vector2(97f, 99.5f), new Vector2(103f, 99.5f), 1f));
+                var car = new CarSim(p, ground); car.Reset(new Vector3(100f, 0.55f, 102f), 0f); car.Vel = new Vector3(0f, 0f, -12f);
+                car.Step(1f / 240f);
+                br.JoltsOther(car, true);
+                car.Pos = new Vector3(100f, car.Pos.Y, 100f);
+                float vy = car.Vel.Y; br.JoltsOther(car, true);
+                float kick = car.Vel.Y - vy; float thump = br.ThumpStrength; br.QueueFree();
+                return thump > 0f ? -1f : kick;
+            }
+            float other = KickOther();
+            Check(other > 0.1f && Math.Abs(other - onGround) < 0.05f, $"obstacle height: another car (the competition's) is kicked by a fallen trunk the same ({other:F2} vs {onGround:F2} m/s), with no thump for the player");
         }
 
         // 7. The traffic cones (Siberia's ice road): a cone knocked by a car on the road, not by one above its top.

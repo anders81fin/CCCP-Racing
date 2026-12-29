@@ -13,7 +13,7 @@ namespace CCCPRacing.UI;
 /// card with the changelog at launch (HudIntro.cs). Lan: the LAN RACE screens (HudLan.cs), over
 /// the title or, for the results, over the race.
 /// </summary>
-public enum HudMode { Title, Countdown, Race, Paused, Watch, Board, Gulag, Plan, Changelog, Keys, Intro, Lan, Card, Files, Lessons }
+public enum HudMode { Title, Countdown, Race, Paused, Watch, Board, Gulag, Plan, Changelog, Keys, Intro, Lan, Card, Files, Lessons, Comp }
 
 /// <summary>All 2D overlay drawing, in low-res viewport pixels with the bitmap font.</summary>
 public partial class Hud : Control
@@ -206,6 +206,7 @@ public partial class Hud : Control
             case HudMode.Keys: DrawRace(); break;
             case HudMode.Card: DrawRace(); break;
             case HudMode.Lan: DrawLan(); break;
+            case HudMode.Comp: DrawComp(); break;
         }
         bool inCar = Mode is HudMode.Countdown or HudMode.Race or HudMode.Paused or HudMode.Keys or HudMode.Card;
         if (inCar) DrawBubbles();
@@ -571,6 +572,7 @@ public partial class Hud : Control
     void DrawRace()
     {
         if (SchoolScenic) return;
+        if (CompOn) { DrawCompRace(); return; }      // SOCIALIST COMPETITION: its own stars and tags (HudComp.cs)
         var s = Screen;
 
         // Lap panel, top-left (a LAN race has its own).
@@ -597,7 +599,6 @@ public partial class Hud : Control
         }
 
         DrawMinimap();     // bottom-left (HudMinimap.cs)
-        DrawCameraLabel();      // under it
 
         // Top-right emblem.
         if (LanLaps > 0)
@@ -731,8 +732,8 @@ public partial class Hud : Control
                 PauseRowId.Norms => "       NORMS AND MEDALS",
                 PauseRowId.Leaderboards => "       LEADERBOARDS",
                 PauseRowId.Continue => P("ESC    ", "BACK   ") + "CONTINUE",
-                PauseRowId.Restart => P("R      ", "X      ") + "RESTART RACE",
-                PauseRowId.Exit => "       EXIT RACE",
+                PauseRowId.Restart => P("R      ", "X      ") + (CompOn ? "NEW MATCH" : "RESTART RACE"),
+                PauseRowId.Exit => CompOn ? "       EXIT COMPETITION" : "       EXIT RACE",
                 PauseRowId.Instructions => "       DRIVING SCHOOL",
                 _ => "       SETTINGS",
             };

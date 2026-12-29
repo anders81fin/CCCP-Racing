@@ -9,7 +9,7 @@ public partial class RaceScene
     bool _startClutchAccepted;
     bool StartRevving => _state == State.Countdown && _startRevLeft > 0;
     bool StartClutchWaiting => _state == State.Countdown && !StartRevving && !_showKeys
-        && !InSchool && !InLanRace && !_autodrive && !_padAuto && _clutchKickAt <= 0 && !_startClutchAccepted;
+        && !InSchool && !InLanRace && !InComp && !_autodrive && !_padAuto && _clutchKickAt <= 0 && !_startClutchAccepted;
 
     /// <summary>Hand over once per start. A clutch already held needs no extra press;
     /// after acceptance, an early release remains a real possible false start.</summary>

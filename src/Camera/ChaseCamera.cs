@@ -41,7 +41,9 @@ public partial class ChaseCamera : Camera3D
     public float ZoneTilt;
     public float ZoneTarget;
     float _zone;
-    Vector3 ArmFor(float zoom) => Offset * zoom;
+    /// <summary>The player's CAMERA DISTANCE (VISUALS): 1 is the standard view, below it the eye is nearer the car, above it farther. Set by the scene for the overhead drive cameras (directed, classic) and the road-aligned one.</summary>
+    public static float DistanceScale = 1f;
+    Vector3 ArmFor(float zoom) => Offset * zoom * DistanceScale;
     Vector3? _listener;
     AudioListener3D _ear;
 
@@ -264,7 +266,7 @@ public partial class ChaseCamera : Camera3D
         // turning towards or away from the view cannot push the car, already low in the picture, down to the edge.
         Vector3 focus = _focus;
         if (_zone > 0.001f) focus.Z = Mathf.Lerp(focus.Z, _carNow.Z, _zone);
-        Vector3 arm = _zone > 0.001f ? _viewOffset.Lerp(ZoneEye, _zone) : _viewOffset;      // (the zone's eye, eased in)
+        Vector3 arm = _zone > 0.001f ? _viewOffset.Lerp(ZoneEye * DistanceScale, _zone) : _viewOffset;      // (the zone's eye, eased in; CAMERA DISTANCE scales it as it does the standard arm)
         Vector3 look = -arm.Normalized();
         if (_zone > 0.001f) look = Tilted(look, ZoneTilt * _zone);      // (the view is tilted up from the line to the car by the same share)
         Basis view = Basis.LookingAt(look, Vector3.Up);

@@ -12,6 +12,8 @@ public partial class Hud
     public string RenderingName = "PIXEL";
     /// <summary>The chosen gameplay camera's name (null or empty: no camera row).</summary>
     public string VisualCameraName;
+    /// <summary>CAMERA DISTANCE: 0..10, 5 the standard view; left of it nearer the car, right of it farther.</summary>
+    public int CameraDistanceStep = 5;
     /// <summary>HUD visibility choices (VISUALS): visibility only, all on by default; the warnings, prompts, pause menu and map never depend on them.</summary>
     public bool CarInstrumentsOn = true, LapInfoOn = true, NormsCardOn = true;
 
@@ -48,6 +50,14 @@ public partial class Hud
             case VisualRowId.Map: label = "MAP"; value = MapOn ? "ON" : "OFF"; break;
             case VisualRowId.Comments: label = "COMMENTS"; value = Comments ? "ON" : "OFF"; break;
             case VisualRowId.Camera: label = "CAMERA"; value = "< " + VisualCameraName + " >"; break;
+            case VisualRowId.CameraDistance:
+            {
+                label = "CAMERA DISTANCE";
+                var bar = new char[11];
+                for (int i = 0; i < bar.Length; i++) bar[i] = i == CameraDistanceStep ? 'O' : '-';
+                value = "NEAR " + new string(bar) + " FAR";
+                break;
+            }
             case VisualRowId.Rendering: label = "RENDERING"; value = "< " + RenderingName + " >"; break;
             case VisualRowId.Edges: label = "EDGES"; value = "< " + AntialiasingName + " >"; break;
             case VisualRowId.Softening: label = "SOFTENING"; value = "< " + SofteningName + " >"; break;
