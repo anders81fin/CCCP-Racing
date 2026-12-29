@@ -5,10 +5,13 @@ config_version=5
 [application]
 
 config/name="CCCP Racing"
-config/version="0.943"
+config/version="0.944"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 boot_splash/show_image=true
+boot_splash/image="res://assets/ui/boot_splash.png"
+boot_splash/bg_color=Color(0.227, 0.031, 0.024, 1)
+boot_splash/use_filter=false
 
 [display]
 

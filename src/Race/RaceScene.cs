@@ -242,6 +242,7 @@ public partial class RaceScene : Node3D
 
     public override async void _Ready()
     {
+        LoadProf.Boot("RaceScene _Ready");
         if (!ViewerMode && InstructionTrack == null && CCCPRacing.Track.TrackCheck.FromCommandLine() is int trackCheckExit) { SetProcess(false); SetPhysicsProcess(false); GetTree().Quit(trackCheckExit); return; }      // --validate-track=: a custom track's check for its author's agent, then out (Track/TrackCheck.cs)
         if (!ViewerMode && InstructionTrack == null) StallWatch.ContextProvider = () => $"state {_state}, card {_card}, menu {_menu}/{_menuParent}, hidden {_titleMenuHidden}, settings {_hud?.SettingsOpen}/{_hud?.VisualOpen}/{_hud?.MixerOpen}, booting {_booting}, loading card {TrackLoadingScreen.Active != null}";
         if (!ViewerMode && InstructionTrack == null) { StallWatch.Start(OS.GetUserDataDir()); AudioDiag.Install(this); }      // (the watchdog thread, once: StallWatch.cs)
@@ -329,7 +330,7 @@ public partial class RaceScene : Node3D
         InitMinimap();    // RaceScene.Minimap.cs
         if (_state == State.Countdown) LabRunStarts();      // (a --start run began its countdown before the lab existed)
         LoadProf.Mark("InitMinimap");
-        if (_booting && LoadProf.On) { LoadProf.Report(_track.Id); if (LoadProf.Quit) CCCPRacing.Audio.AudioMix.Quit(this); }   // LOADPROF
+        if (LoadProf.On && (_booting || !ViewerMode)) { LoadProf.Boot("world built (title ready)"); LoadProf.Report(_track.Id); if (LoadProf.Quit) CCCPRacing.Audio.AudioMix.Quit(this); }   // LOADPROF (the title's own build is not sliced, so it reports too)
         LoadStepsEnd();      // RaceScene.LoadProgress.cs
         _booting = false;
         if (LanPlaybackSource!=null) { LanPlaybackEnter();return; }
@@ -1690,8 +1691,11 @@ public partial class RaceScene : Node3D
 
     // ------------------------------------------------------------ frame
 
+    bool _bootFrameLogged;
+
     public override void _Process(double delta)
     {
+        if (LoadProf.On && !_bootFrameLogged && !_booting && !ViewerMode) { _bootFrameLogged = true; LoadProf.Boot("first frame after the build"); }
         StallWatch.Beat();      // (the watchdog: a main thread that goes quiet is reported with what it was doing)
         if(LanPlaybackSource!=null) {if(!_lanPlaybackExternallyDriven) {if(!LanPlaybackCheckAccess()) return;if(!_booting) {LanExportTick();LanExportUiProbe();LanPlaybackFrame((float)delta);}}return;}
         if(!ViewerMode && InstructionTrack==null) LanReplayPoll();

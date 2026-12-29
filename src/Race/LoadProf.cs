@@ -9,8 +9,32 @@ using System.Linq;
 /// </summary>
 public static class LoadProf
 {
-    public static readonly bool On = System.Environment.GetEnvironmentVariable("CCCP_LOADPROF") is { Length: > 0 };
-    public static bool Quit => System.Environment.GetEnvironmentVariable("CCCP_LOADPROF") == "quit";
+    /// <summary>The switch: env CCCP_LOADPROF, or the command line --loadprof / --loadprof=full / --loadprof=quit (an Android phone has no environment: see the file switch below).</summary>
+    static string Switch()
+    {
+        try { return SwitchRead(); } catch { return ""; }
+    }
+
+    static string SwitchRead()
+    {
+        string env = System.Environment.GetEnvironmentVariable("CCCP_LOADPROF");
+        if (env is { Length: > 0 }) return env;
+        foreach (var a in OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()))
+            if (a == "--loadprof") return "1";
+            else if (a.StartsWith("--loadprof=")) return a["--loadprof=".Length..];
+        // Android: no environment and no way to pass arguments, so the switch is a file the owner pushes with adb:
+        //   adb shell "echo 1 > /sdcard/Android/data/fi.cccpracing.game/files/loadprof"   (the file's text is the mode: 1, full or quit)
+        try { const string f = "/sdcard/Android/data/fi.cccpracing.game/files/loadprof"; if (OS.GetName() == "Android" && System.IO.File.Exists(f)) return System.IO.File.ReadAllText(f).Trim() is { Length: > 0 } t ? t : "1"; } catch { }
+        return "";
+    }
+    static readonly string Mode = Switch();
+    public static readonly bool On = Mode.Length > 0;
+    public static bool Quit => Mode == "quit";
+    static bool Full => Mode == "full" || System.Environment.GetEnvironmentVariable("CCCP_LOADPROF_FULL") != null;
+
+    /// <summary>The start-up milestones, in the engine's own clock (ms since the engine started): where the time before the first frame goes (runtime and assembly load, scene construction, the build, the first frame).</summary>
+    public static void Boot(string label) { if (On) GD.Print($"LOADPROF boot {Time.GetTicksMsec()} ms  {label}"); }
+
     static readonly System.Diagnostics.Stopwatch Clock = new();
     static readonly System.Diagnostics.Stopwatch Total = new();
     static int _lastLine;
@@ -67,7 +91,7 @@ public static class LoadProf
         Checkpoint(-1, true);
         double total = Total.Elapsed.TotalMilliseconds;
         GD.Print($"LOADPROF track={track} total_ms={total:F0} checkpoints={Gaps.Count} slices={Slices.Count}");
-        if (System.Environment.GetEnvironmentVariable("CCCP_LOADPROF_FULL") != null) { int k = 0; foreach (var x in Gaps) { k++; GD.Print($"LOADPROF P {k} {(x.label.StartsWith("tail ") ? "C" : "M")} {x.ms:F2} {x.label}"); } }
+        if (Full) { int k = 0; foreach (var x in Gaps) { k++; GD.Print($"LOADPROF P {k} {(x.label.StartsWith("tail ") ? "C" : "M")} {x.ms:F2} {x.label}"); } }
         foreach (var (name, list) in new[] { ("gap", Gaps), ("slice", Slices) })
         {
             GD.Print($"LOADPROF {name}: max={list.Max(x => x.ms):F0} n>100={list.Count(x => x.ms > 100)} n>250={list.Count(x => x.ms > 250)} sum={list.Sum(x => x.ms):F0}");

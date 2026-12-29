@@ -50,6 +50,8 @@ assets/ui/loading_cover.jpg
 assets/ui/loading_cover.jpg.import
 assets/ui/loading_cover_c64.png
 assets/ui/loading_cover_c64.png.import
+assets/ui/boot_splash.png
+assets/ui/boot_splash.png.import
 assets/ui/mechanic-emblem.svg
 assets/ui/mechanic-emblem.svg.import
 assets/ui/mechanic-wrench.svg
@@ -1518,6 +1520,7 @@ third-party/godot-COPYRIGHT.txt
 third-party/godot-LICENSE.txt
 tools/art/convert_loading_cover_c64.gd
 tools/art/convert_loading_cover_c64.gd.uid
+tools/art/make_boot_splash.py
 tools/audio/ground_vehicle_review.gd
 tools/audio/ground_vehicle_review.gd.uid
 tools/audio/military_review.gd

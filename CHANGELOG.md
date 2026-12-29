@@ -3,6 +3,11 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.944
+
+- LOADING SCREEN: the plain Godot start-up picture is replaced on every platform by the cover of the game with a LOADING panel (THIS MIGHT TAKE A WHILE). On a phone the start takes about a minute, and the screen now says so
+- START-UP PROFILER: the switch --loadprof (or a file named loadprof in the Android app folder) prints where the start-up time goes. For development, not visible in the game
+
 ## 0.943
 
 - SOCIALIST COMPETITION: a new local multiplayer in MULTIPLAYER, 2 to 4 comrades on one screen (the keyboard halves WASD and arrows, pads, or the autopilot as a comrade). A lottery drum draws the fuel. Two players pull a rope of 8 stars, three or four play to 5 points. The car that is out of the picture is out of the round

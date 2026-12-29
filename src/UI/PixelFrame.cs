@@ -145,9 +145,12 @@ public partial class PixelFrame : Control
                 _vp.AddChild(_race);return;
             } catch(Exception e) {GD.PushError("LAN replay could not open: "+e.Message);CCCPRacing.Audio.AudioMix.Quit(this, 2);return;}
         }
+        LoadProf.Boot("PixelFrame: about to create the RaceScene");
         _race = new RaceScene { StartupMusic = _startupMusic };
+        LoadProf.Boot("PixelFrame: RaceScene created (all its field initializers have run)");
         if (_coverPlanned || _cover != null) _race.ProcessMode = ProcessModeEnum.Disabled;
         _vp.AddChild(_race);
+        LoadProf.Boot("PixelFrame: RaceScene added (its _Ready ran up to its first await)");
     }
 
     public override void _ExitTree() { if (_current == this) _current = null; }
