@@ -3,6 +3,19 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.945
+
+- KOLKHOZ OPENING FILM: the first start of a Socialist Rally on Ilyich now follows the one-page telegram with a film. A Mi-24 Hind lands at the barn, a comrade walks to the liaison officer, and the officer presents the track, the lap, the GAI post, the norms with their table and the car in 47 speech cards. The cards advance by themselves by the length of the text, LEFT / RIGHT browse, ESC skips. The first start no longer shows the DIESEL INFO and the posting letter
+- KOLKHOZ FILM: during the norms the camera visits the landmarks of the track (mill, well, water tower, the garden of the party dacha, the village gardens, the silo). The cameras keep out of the house walls
+- DIESEL INFO and the T TOUR of Ilyich use the same speech: the INFO plays the car cards, the T TOUR the film without the car, starting from the flight of the Hind
+- PEOPLE: the liaison officer, the comrades, the babushkas, the GAI police and the prisoner column are scaled down towards the real size of doors and the car
+- SOCIALIST RALLY: a destroyed car or a seized engine no longer ends the run. After ten seconds a new Pyatyorka stands on the start line and the plan pays the laps (2 for a destroyed car, 1 for a seized engine). If no laps are left, the GULAG follows as before
+- SINGLE PLAYER: the DRIVING SCHOOL row is gone from the menu (the schools are in the tracks of the rally)
+- START BARN: the hay bales rest on the ground, the floor is trodden earth and the joined roof is solid from below
+- LAN RACE: the host chooses the track, the fuel and the rules, there are no votes and no drum. A false start costs 3 s idling from the green light
+- LAUNCH: a loading card with a progress bar replaces the cover and the test-version card
+- SOUND: the engine of the background lap on the title fades out while its car idles, and the 3D sounds of the world are paused while the medal memo or the GULAG screen is up
+
 ## 0.944
 
 - LOADING SCREEN: the plain Godot start-up picture is replaced on every platform by the cover of the game with a LOADING panel (THIS MIGHT TAKE A WHILE). On a phone the start takes about a minute, and the screen now says so

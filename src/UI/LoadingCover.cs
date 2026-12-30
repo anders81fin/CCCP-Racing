@@ -34,6 +34,9 @@ public partial class LoadingCover : Control
     /// <summary>The modern cover has been fully visible for a moment (ModernHoldTime) and the world is built; show the launch notice over it.</summary>
     public event Action ReadyForNotice;
 
+    /// <summary>The launch card has run (PixelFrame.BootWithCard): a later scene reload (a track change) does not show it again.</summary>
+    public static void MarkShown() => _shown = true;
+
     /// <summary>A plain launch that has not shown it yet (--cover shows it with other flags too).</summary>
     public static bool Wanted
     {

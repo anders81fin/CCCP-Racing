@@ -389,6 +389,8 @@ src/Race/RaceScene.LanBoards.cs
 src/Race/RaceScene.LanBoards.cs.uid
 src/Race/RaceScene.LanBoardsTest.cs
 src/Race/RaceScene.LanBoardsTest.cs.uid
+src/Race/RaceScene.LanFalseStart.cs
+src/Race/RaceScene.LanFalseStart.cs.uid
 src/Race/RaceScene.LanKeep.cs
 src/Race/RaceScene.LanKeep.cs.uid
 src/Race/RaceScene.LanKeepTest.cs
@@ -1182,6 +1184,8 @@ src/Track/HindSorties.Model.cs
 src/Track/HindSorties.Model.cs.uid
 src/Track/HindSorties.Tape.cs
 src/Track/HindSorties.Tape.cs.uid
+src/Track/HeliArrival.cs
+src/Track/HeliArrival.cs.uid
 src/Track/HindSorties.cs
 src/Track/HindSorties.cs.uid
 src/Track/KgbOfficers.cs
@@ -1420,6 +1424,8 @@ src/UI/HudIntro.cs
 src/UI/HudIntro.cs.uid
 src/UI/HudKeys.cs
 src/UI/HudKeys.cs.uid
+src/UI/HudLoadingBoot.cs
+src/UI/HudLoadingBoot.cs.uid
 src/UI/HudLab.cs
 src/UI/HudLab.cs.uid
 src/UI/HudLan.cs
@@ -1731,6 +1737,15 @@ src/Tests/LanSession.WorldFixture.cs
 src/Tests/LanSession.WorldFixture.cs.uid
 src/Tests/PhysicsTest.LanWorld.cs
 src/Tests/PhysicsTest.Story.cs
+src/Tests/PhysicsTest.HeliArrival.cs
+src/Tests/PhysicsTest.HeliArrival.cs.uid
 src/Tests/PhysicsTest.LanWorld.cs.uid
 src/Net/LanEventLog.cs
 src/Net/LanEventLog.cs.uid
+
+src/Race/LiaisonSpeech.cs
+src/Race/LiaisonSpeech.cs.uid
+src/Race/RaceScene.LiaisonSpeech.cs
+src/Race/RaceScene.LiaisonSpeech.cs.uid
+src/Audio/StarterSound.cs
+src/Audio/StarterSound.cs.uid

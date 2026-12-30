@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using CCCPRacing.Race;
 
@@ -8,6 +10,18 @@ public partial class Hud
 {
     public bool TrackPreview, PreviewFullscreen, PreviewFocused, PreviewMovie;
     public string PreviewTitle, PreviewSubtitle, PreviewCaption, PreviewLoading;
+    /// <summary>The liaison officer is speaking (the Kolkhoz opening): the hint that Enter goes on.</summary>
+    public bool PreviewSpeech;
+    /// <summary>The Hind's arrival is on: the briefing's skip key skips only the arrival (to the officer's first words).</summary>
+    public bool BriefingSkipArrival, BriefingHeliFilm;
+    /// <summary>The norms table over the officer's speech about the norms and medals: -1 none, 0 targets, 1..3 the medal rows named so far, 4 the gulag line. SpeechNorms: the ladder's times.</summary>
+    public int SpeechTable = -1;
+    /// <summary>The car's technical data (KEY|VALUE rows) over the officer's words about the car; null: none.</summary>
+    public string[] SpeechSpecs;
+    public float[] SpeechNorms = System.Array.Empty<float>();
+    /// <summary>The beat's lines (up to two), shown as subtitles in a frame at the bottom of the picture.</summary>
+    public string[] PreviewSpeechLines;
+    string _speechKey = ""; float _speechSince;
     public Texture2D PreviewTexture;
     public Vector2? PreviewArrow;
     public string[] PreviewTell;
@@ -61,18 +75,109 @@ public partial class Hud
         else if (PreviewTell is { Length: > 0 })
             DrawLessonTell(r, PreviewTell, Array.Empty<SchoolKey>());
         else if (!string.IsNullOrEmpty(PreviewCaption)) { if (PreviewCaptionTyped) DrawTourCaption(PreviewCaption, r); else DrawLessonCaption(PreviewCaption, r); }
+        if (PreviewSpeech && !Clean && SpeechTable >= 0) DrawSpeechTable(r);
+        if (PreviewSpeech && !Clean && SpeechSpecs is { Length: > 0 }) DrawSpeechSpecs(r);
+        if (PreviewSpeech && !Clean && PreviewSpeechLines is { Length: > 0 }) DrawSpeechSubtitle(r);
         if (CarTour) DrawCarTourExtras(r);
         if (PreviewCardAlpha > 0) DrawPreviewCard(r);
         if (PreviewFullscreen && !PreviewMovie && BriefingOn)
         {
             // The rally's briefing (RaceScene.Briefing.cs): back to the choice that opened it at the top, SKIP BRIEFING as its own action at the bottom.
+            if (BriefingHeliFilm) { PixelFont.DrawCentered(this, P("ESC SKIP", "B SKIP"), s.X / 2, 7, Grey); return; }      // (the opening film: one key)
             PixelFont.DrawCentered(this, P("ESC BACK", "B BACK"), s.X / 2, 7, Grey);
-            PixelFont.DrawCentered(this, P("S: SKIP BRIEFING", "X: SKIP BRIEFING"), s.X / 2, s.Y - 8, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
+            PixelFont.DrawCentered(this, BriefingSkipArrival ? P("S: SKIP ARRIVAL", "X: SKIP ARRIVAL") : P("S: SKIP BRIEFING", "X: SKIP BRIEFING"), s.X / 2, s.Y - 8, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
         }
         else if (PreviewFullscreen && !PreviewMovie)
             PixelFont.DrawCentered(this, TourBeforeRun ? P("ESC SKIP", "B SKIP") : PreviewCardWaiting ? P("ESC BACK", "B BACK")
                 : CarTour ? (CarTourLocked ? P("ESC SKIP   THIS FUEL IS LOCKED", "B SKIP   THIS FUEL IS LOCKED") : P("ESC SKIP", "B SKIP"))
                 : P("ESC BACK   ENTER RACE HERE", "B BACK   A RACE HERE"), s.X / 2, 7, Grey);
+    }
+
+    /// <summary>
+    /// The liaison officer's words as subtitles (the Kolkhoz opening): centred at the bottom in a dark frame (no border), in plain off-white speech letters, so that they stand out from the world behind them; they type themselves out
+    /// in the frame's full size (it does not grow), the hint that Enter goes on blinks under it.
+    /// </summary>
+    /// <summary>The NORMS AND MEDALS table (as in the Party Meeting) at the top right, while the officer tells what the norms and the medals are: a medal's row is named when he names it.</summary>
+    void DrawSpeechTable(Rect2 r)
+    {
+        int n = SpeechNorms.Length;
+        if (n == 0) return;
+        float w = 168, h = 30 + n * 10 + (SpeechTable >= 4 ? 14 : 0);
+        var panel = new Rect2(Mathf.Floor(r.End.X - w - 10), Mathf.Floor(r.Position.Y + 22), w, h);
+        DrawRect(panel, new Color(0f, 0f, 0f, 0.72f));
+        PixelFont.DrawCentered(this, "NORMS AND MEDALS", panel.GetCenter().X, panel.Position.Y + 6, Paper);
+        for (int i = 0; i < n; i++)
+        {
+            int row1 = i + 1;
+            int level = row1 == n ? 3 : row1 == NormPlan.SilverAt ? 2 : row1 == NormPlan.BronzeAt ? 1 : 0;
+            string medal = level == 3 ? "GOLD" : level == 2 ? "SILVER" : level == 1 ? "BRONZE" : "";
+            bool named = level > 0 && SpeechTable >= level, lit = named && SpeechTable == level;
+            float y = panel.Position.Y + 22 + i * 10;
+            PixelFont.Draw(this, $"{row1,2}  < {LapTimer.Format(SpeechNorms[i])}", new Vector2(panel.Position.X + 8, y), lit ? Gold : Paper, 1, new Color(0, 0, 0));
+            if (named) PixelFont.Draw(this, medal, new Vector2(panel.End.X - 8 - PixelFont.Measure(medal, 1), y), lit ? Gold : Paper, 1, new Color(0, 0, 0));
+        }
+        if (SpeechTable >= 4) PixelFont.DrawCentered(this, "NO MEDAL: THE GULAG", panel.GetCenter().X, panel.End.Y - 13, new Color(0.95f, 0.35f, 0.3f));
+    }
+
+    /// <summary>The car's technical data (the car tour's card) at the top right: the key in grey, its value beside it.</summary>
+    void DrawSpeechSpecs(Rect2 r)
+    {
+        var rows = SpeechSpecs;
+        float keyW = 0, valW = 0;
+        foreach (var row in rows)
+        {
+            var kv = row.Split('|');
+            keyW = Math.Max(keyW, PixelFont.Measure(kv[0], 1));
+            valW = Math.Max(valW, PixelFont.Measure(kv.Length > 1 ? kv[1] : "", 1));
+        }
+        float w = Math.Min(r.Size.X - 20, 22 + keyW + 8 + valW), h = 26 + rows.Length * 10;
+        var panel = new Rect2(Mathf.Floor(r.End.X - w - 10), Mathf.Floor(r.Position.Y + 22), w, h);
+        DrawRect(panel, new Color(0f, 0f, 0f, 0.72f));
+        PixelFont.DrawCentered(this, "TECHNICAL DATA", panel.GetCenter().X, panel.Position.Y + 6, Paper);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var kv = rows[i].Split('|');
+            float y = panel.Position.Y + 20 + i * 10;
+            PixelFont.Draw(this, kv[0], new Vector2(panel.Position.X + 8, y), Grey, 1, new Color(0, 0, 0));
+            if (kv.Length > 1) PixelFont.Draw(this, kv[1], new Vector2(panel.Position.X + 8 + keyW + 8, y), Paper, 1, new Color(0, 0, 0));
+        }
+    }
+
+    void DrawSpeechSubtitle(Rect2 r)
+    {
+        var lines = PreviewSpeechLines;
+        string key = string.Join("|", lines);
+        if (key != _speechKey) { _speechKey = key; _speechSince = _clock; }
+        // One size for every card: scale 2. A card whose lines are too wide for it is wrapped again to more lines of the same size (words moved down), never shrunk; scale 1 only if a single word does not fit.
+        float room = r.Size.X - 28;
+        int scale = 2;
+        if (lines.Any(l => PixelFont.Measure(l, 2) > room)) lines = WrapSubtitle(lines, room);
+        float widest = 0;
+        foreach (var l in lines) widest = Math.Max(widest, PixelFont.Measure(l, 2));
+        if (widest > room)
+        {
+            scale = 1; lines = PreviewSpeechLines; widest = 0;
+            foreach (var l in lines) widest = Math.Max(widest, PixelFont.Measure(l, 1));
+        }
+        float cx = r.GetCenter().X, w = Mathf.Ceil(widest) + 22, h = 11 * scale * lines.Length + 8;
+        float y = Mathf.Floor(r.End.Y - 36 - h);
+        var panel = new Rect2(Mathf.Floor(cx - w / 2), y, w, h);
+        DrawRect(panel, new Color(0f, 0f, 0f, 0.72f));
+        DrawTypedLines(lines, cx, y + 5, 1f, _clock - _speechSince, 30f, scale, new Color(0.96f, 0.95f, 0.9f), new Color(0, 0, 0));
+        PixelFont.DrawCentered(this, P("LEFT / RIGHT: BROWSE", "D-PAD: BROWSE"), cx, panel.End.Y + 5, (int)(_clock * 2) % 2 == 0 ? Paper : Grey);
+    }
+
+    /// <summary>The subtitle's words filled into lines no wider than <paramref name="room"/> at scale 2 (greedy).</summary>
+    static string[] WrapSubtitle(string[] lines, float room)
+    {
+        var rows = new List<string>(); string row = "";
+        foreach (var word in string.Join(" ", lines).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string tryRow = row.Length == 0 ? word : row + " " + word;
+            if (row.Length > 0 && PixelFont.Measure(tryRow, 2) > room) { rows.Add(row); row = word; } else row = tryRow;
+        }
+        if (row.Length > 0) rows.Add(row);
+        return rows.ToArray();
     }
 
     void DrawPreviewCard(Rect2 r)

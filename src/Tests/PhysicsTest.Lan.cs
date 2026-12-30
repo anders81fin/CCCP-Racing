@@ -52,10 +52,10 @@ public partial class PhysicsTest
 
         host.FixtureHello(4, "NEW", rookie);
         host.FixtureOpenBallot();
-        host.FixtureVote(4, Training.PercentForKey(2), true, false, "ilyich");
-        bool refused = !host.Players[4].Voted;
-        host.FixtureVote(4, Training.PercentForKey(1), true, false, "ilyich");
-        Check(refused && host.Players[4].Voted, "ballot: a vote for a fuel that is not on offer does not count, one for an offered fuel does");
+        host.Vote(Training.PercentForKey(2), true, false, "ilyich");
+        bool refused = !host.Players[1].Voted;
+        host.Vote(Training.PercentForKey(1), true, false, "ilyich");
+        Check(refused && host.Players[1].Voted, "ballot: a decision for a fuel that is not on offer does not count, one for an offered fuel does");
         var tied = LanBallot.Tally(new[] { LanBallot.Abstain }, out _, host.OfferedFuels);
         Check(tied.SequenceEqual(host.OfferedFuels), "ballot: with no vote the drum has only the offered fuels");
     }
@@ -139,24 +139,33 @@ public partial class PhysicsTest
         for (int s = 0; s < 8000; s++) firsts[Array.IndexOf(ids, LanBallot.Shuffle(ids, s)[0])]++;
         Check(firsts.All(f => Math.Abs(f / 2000f - 1f) < 0.08f), $"grid by lot: everyone gets the pole equally often ({string.Join("/", firsts)})");
 
-        var tl = new LanBallot.Timeline(3, true);
-        Check(tl.Tally > 3 * LanBallot.Step && tl.Drum > tl.Tally && tl.Announce >= tl.Drum + LanBallot.DrumSpin && tl.End > tl.Grid,
-            $"count timeline: ballots, tally {tl.Tally:F1} s, drum {tl.Drum:F1} s, chosen {tl.Announce:F1} s, grid {tl.Grid:F1} s, end {tl.End:F1} s");
-        // Every decision that is drawn by lot has its own drum, one after the other (fuel, track, damage, moving obstacles).
-        var none = LanSession.AbstentionFixture(3, "ilyich", "siberia", "atomgrad", "bonus"); none.TestSeed = 123; none.StartBallot(); none.BallotDeadline(none.BallotEndsHost);
-        var nd = none.Reveal.Draws;
-        Check(nd.Select(d => d.Title).SequenceEqual(new[] { "FUEL", "TRACK", "DAMAGE", "MOVING OBSTACLES" }) && nd[0].Options.Count == LanBallot.AllFuels.Count && nd[1].Options.Count == none.Reveal.TrackTied.Count
-              && nd[1].Options[nd[1].Winner] == CCCPRacing.Track.TrackIds.Label(none.Reveal.Track) && nd[2].Winner == (none.Reveal.Damage ? 0 : 1) && nd[3].Winner == (none.Reveal.Obstacles ? 0 : 1),
-            "count drums: with no votes the fuel, track, damage and obstacles are each drawn on a drum and the reels stop on the real result");
-        Check(none.Reveal.Timeline.Announce - none.Reveal.Timeline.Drum >= 4 * LanBallot.Timeline.DrumSlot - 0.001f, "count drums: the timeline has a slot for every drum");
-        var clear = LanSession.AbstentionFixture(3, "siberia"); clear.TestSeed = 5; clear.StartBallot();
-        clear.Vote(100, true, false, "siberia", true); clear.FixtureVote(2, 100, true, false, "siberia", true); clear.FixtureVote(3, 100, true, false, "siberia", true);
-        Check(clear.Reveal != null && clear.Reveal.Draws.Count == 0 && Math.Abs(clear.Reveal.Timeline.Announce - clear.Reveal.Timeline.Drum) < 0.001f, "count drums: a clear vote on everything has no drum");
-        var tie = LanSession.AbstentionFixture(2, "siberia"); tie.TestSeed = 5; tie.StartBallot();
-        tie.Vote(100, true, false, "siberia", true); tie.FixtureVote(2, 100, false, false, "siberia", true);
-        Check(tie.Reveal != null && tie.Reveal.Draws.Select(d => d.Title).SequenceEqual(new[] { "DAMAGE" }) && tie.Reveal.Draws[0].Winner == (tie.Reveal.Damage ? 0 : 1),
-            "count drums: a one-against-one damage vote is drawn on its own drum, and the others are clear");
-        none.Free(); clear.Free(); tie.Free();
+        var tl = new LanBallot.Timeline(true);
+        Check(tl.Tally == 0 && tl.Drum == 0 && tl.Announce == 0 && tl.Grid > 0 && tl.End > tl.Grid, $"count timeline: the host's decision opens at once (no tally, no drum), grid {tl.Grid:F1} s, end {tl.End:F1} s");
+        // The host decides the track, the fuel and the rules: a comrade's vote is ignored, nothing is drawn by lot.
+        var host = LanSession.AbstentionFixture(3, "ilyich", "siberia", "atomgrad", "bonus"); host.TestSeed = 123; host.StartBallot();
+        host.FixtureVote(2, 200, false, false, "bonus", false); host.FixtureVote(3, 50, false, false, "atomgrad", false);
+        Check(host.Reveal == null && !host.Players[2].Voted && !host.Players[3].Voted && host.State == LanSession.Phase.Ballot, "host decides: votes from comrades are ignored and do not close the ballot");
+        host.Vote(100, false, false, "siberia", false);
+        var hr = host.Reveal;
+        Check(hr != null && hr.Track == "siberia" && hr.Power == 100 && !hr.Damage && !hr.Obstacles && hr.Draws.Count == 0 && hr.TrackTied.Count == 1 && hr.Tied.Count == 1 && !hr.NoVotes,
+            "host decides: the host's choice of track, fuel and rules is the count at once, with no tie and no drum");
+        Check(hr.Timeline.Announce == 0 && hr.Ballots.Count(b => LanBallot.Voted(b.pct)) == 1 && hr.Grid.Count == 3, "host decides: the decision card opens at once, one decision, every comrade on the grid");
+        // Time up without a confirmation: the choice on the host's card stands; without a card the first track and fuel on offer, rules ON. Never a draw.
+        bool never = true, same = true;
+        string firstOutcome = null;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var d = LanSession.AbstentionFixture(3, "siberia", "bonus"); d.TestSeed = seed; d.StartBallot(); d.BallotDeadline(d.BallotEndsHost);
+            never &= d.Reveal != null && d.Reveal.Draws.Count == 0 && d.Reveal.Track == "siberia" && d.Reveal.Damage && d.Reveal.Obstacles;
+            string o = $"{d.Reveal.Track} {d.Reveal.Power} {d.Reveal.Damage} {d.Reveal.Obstacles}"; firstOutcome ??= o; same &= o == firstOutcome;
+            d.Free();
+        }
+        Check(never && same, $"host decides: time up with no card is the same default on every seed, never drawn ({firstOutcome})");
+        var late = LanSession.AbstentionFixture(2, "siberia", "bonus"); late.StartBallot(); late.HostDraft = (200, false, "bonus", false); late.BallotDeadline(late.BallotEndsHost - 1);
+        Check(late.Reveal == null, "host decides: before the deadline nothing is decided for the host");
+        late.BallotDeadline(late.BallotEndsHost);
+        Check(late.Reveal != null && late.Reveal.Track == "bonus" && late.Reveal.Power == 200 && !late.Reveal.Damage && !late.Reveal.Obstacles && late.Reveal.Draws.Count == 0, "host decides: time up keeps the choice on the host's card");
+        host.Free(); late.Free();
         // A wreck in a LAN race is not replaced: the driver is DNF at once, and the race is over when the other one is in (RaceScene.LanAuthority.cs, LanSession.DnfFor).
         {
             var race = LanSession.LoadingFixture("ilyich");

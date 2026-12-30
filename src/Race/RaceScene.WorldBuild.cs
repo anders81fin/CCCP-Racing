@@ -23,6 +23,7 @@ public partial class RaceScene
     TrackDef BuildBoot()
     {
         _booting = ViewerMode || LanPlaybackSource!=null || TrackLoadingScreen.Active != null || OS.HasEnvironment("FORCEBOOT");   // FORCEBOOT: test the loading path headless; a viewer always builds in slices
+        _bootCard = TrackLoadingScreen.Active is { IsBoot: true };
         _loadingWorkSlice.Restart();
         LoadStepsBegin();      // RaceScene.LoadProgress.cs
         LoadProf.Start();   // LOADPROF
@@ -376,7 +377,7 @@ public partial class RaceScene
 
     StartIntent ApplyCommandLine()
     {
-        bool start = false, training = false, watch = false, board = false, intro = true;
+        bool start = false, training = false, watch = false, board = false, intro = false;      // (the TEST VERSION card is only for --intro: the plain launch goes from the loading card straight to the menu, 2026-12-30)
         foreach (string a in InstructionTrack == null ? CmdArgs() : Array.Empty<string>())
         {
             if (a == "--start") start = true;
@@ -420,7 +421,8 @@ public partial class RaceScene
             else if (a == "--leaderboard") board = true;                  // test: start on the leaderboard screen
             else if (a.StartsWith("--replay-next-at=") && !_replayNextDone) _replayNextAt = float.Parse(a["--replay-next-at=".Length..], System.Globalization.CultureInfo.InvariantCulture);  // test: at this time select the replay line and press Right (once)
             else if (a.StartsWith("--board-track=")) _boardTrackArg = a["--board-track=".Length..];  // test: ...showing this track's boards
-            else if (a == "--no-intro") intro = false;                    // test: skip the test-version card
+            else if (a == "--intro") intro = true;                        // the test-version card at launch
+            else if (a == "--no-intro") intro = false;
             else if (a == "--menu-single") _menuSingleTest = true;         // test: the title opens on the SINGLE PLAYER row (its hint box)
             else if (a.StartsWith("--data-dir=")) _dataDir = a["--data-dir=".Length..];  // test: keep ghost, leaderboard and signature in this directory instead of user://
             else if (a.StartsWith("--leaderboard-file=")) _boardPath = a["--leaderboard-file=".Length..];  // test: use this leaderboard file instead of the real one

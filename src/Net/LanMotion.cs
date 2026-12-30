@@ -15,21 +15,24 @@ namespace CCCPRacing.Net;
 /// <summary>One host-decided change to a joined driver's car. Serials are per driver and round, from 1.</summary>
 public sealed class LanCarEvent
 {
-    public enum Type : byte { Nudge = 0, Transfer = 1 }
+    public enum Type : byte { Nudge = 0, Transfer = 1, Penalty = 2 }
     public uint Serial;
     public Type Kind;
     public Vector3 DPos, DVel, DAngVel;       // Nudge: world-frame change made by host-only interactions
     public float Impact;                       // Nudge: contact speed (m/s) for the hit feedback; 0 when none
     public Vector3 HitLocal, HitDir;           // Nudge: body-frame hit point and direction (CarSim.LastImpactLocal/Dir)
     public byte[] State = Array.Empty<byte>(); // Transfer: the complete CarSim network state
+    public float Seconds;                      // Penalty: idle seconds counted from the green light (a false start)
+    public const float MaxPenalty = 10f;
 
     public const int MaxState = 4096;
-    public int WireSize => Kind == Type.Transfer ? 4 + 1 + 2 + State.Length : 4 + 1 + 9 * 4 + 4 + 6 * 4;
+    public int WireSize => Kind == Type.Transfer ? 4 + 1 + 2 + State.Length : Kind == Type.Penalty ? 4 + 1 + 4 : 4 + 1 + 9 * 4 + 4 + 6 * 4;
 
     public void Write(BinaryWriter w)
     {
         w.Write(Serial); w.Write((byte)Kind);
         if (Kind == Type.Transfer) { w.Write((ushort)State.Length); w.Write(State); return; }
+        if (Kind == Type.Penalty) { w.Write(Seconds); return; }
         V(w, DPos); V(w, DVel); V(w, DAngVel); w.Write(Impact); V(w, HitLocal); V(w, HitDir);
     }
 
@@ -41,6 +44,12 @@ public sealed class LanCarEvent
         {
             int n = r.ReadUInt16(); if (n == 0 || n > MaxState) throw new InvalidDataException("transfer state length");
             e.State = r.ReadBytes(n); if (e.State.Length != n) throw new EndOfStreamException();
+            return e;
+        }
+        if (e.Kind == Type.Penalty)
+        {
+            e.Seconds = r.ReadSingle();
+            if (!float.IsFinite(e.Seconds) || e.Seconds <= 0 || e.Seconds > MaxPenalty) throw new InvalidDataException("car penalty");
             return e;
         }
         if (e.Kind != Type.Nudge) throw new InvalidDataException("car event kind");
@@ -160,7 +169,7 @@ public sealed class LanEventInbox
             var e = _waiting[first];
             _waiting.Remove(first);
             Applied = first;
-            if (e.Kind == LanCarEvent.Type.Transfer) Transfers++; else Nudges++;
+            if (e.Kind == LanCarEvent.Type.Transfer) Transfers++; else if (e.Kind == LanCarEvent.Type.Nudge) Nudges++;
             ready.Add(e);
         }
         return ready;
@@ -236,6 +245,14 @@ public sealed class LanEventOutbox
         _defPos = _defVel = _defAng = _defHitLocal = _defHitDir = Vector3.Zero; _defImpact = 0;      // and so is a waiting change: the state includes it
         _pending.Add(e);
         TransferSerial = e.Serial;
+        return e;
+    }
+
+    /// <summary>A false start's penalty: the driver idles this many seconds from the green light. It keeps its place in the ordered stream, so a lost packet resends it.</summary>
+    public LanCarEvent Penalty(float seconds)
+    {
+        var e = new LanCarEvent { Serial = ++Issued, Kind = LanCarEvent.Type.Penalty, Seconds = Math.Clamp(seconds, 0.1f, LanCarEvent.MaxPenalty) };
+        _pending.Add(e);
         return e;
     }
 

@@ -27,7 +27,7 @@ public partial class RaceScene
         if (ViewerMode) return;
         _loadSteps++;
         if (_loadCard != null && IsInstanceValid(_loadCard) && TrackLoadingScreen.Active == _loadCard)
-            _loadCard.ReportBuild(LoadProgress.Fraction(_track?.Id ?? _trackId, _loadSteps));
+            _loadCard.ReportBuild(LoadProgress.Fraction(_track?.Id ?? _trackId, _loadSteps, _bootCard));
     }
 
     void LoadStepsEnd()

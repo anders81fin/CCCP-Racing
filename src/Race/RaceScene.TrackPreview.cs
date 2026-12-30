@@ -168,9 +168,20 @@ public partial class RaceScene
         _hud.PreviewFocused = _previewFocus;
         _hud.PreviewCardAlpha = DroneCardAlpha;
         _hud.PreviewCardWaiting = _droneWait;
+        _hud.PreviewSpeech = _speechOn;
+        _hud.SpeechSpecs = _speechOn && !_speechNoCar && LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)].Specs ? Array.FindAll(CarSpecRows(_rallyFuel), r => !r.StartsWith("STATUS|")) : null;
+        _hud.SpeechTable = _speechOn ? LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)].Table : -1;
+        if (_hud.SpeechTable >= 0)
+        {
+            // the table of the fuel chosen for the rally (the run that follows sets the same ladder), with the climate's allowance of that fuel
+            NormPlan.UseFuel(_rallyFuel);
+            float allowance = (_dayNight?.ClimateAllowance ?? 0f) * ClimateScale();
+            _hud.SpeechNorms = Array.ConvertAll(NormPlan.Ladder, t => t + allowance);
+        }
+        _hud.PreviewSpeechLines = _speechOn ? Array.ConvertAll(LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)].Lines, l => l.Replace("{NAME}", StoryName)) : null;
         _hud.PreviewTitle = _previewTitle ? (_trackId == "ilyich" ? "THE KOLKHOZ" : _trackId == "siberia" ? "WELCOME TO SIBERIA" : TrackName(_trackId)) : null;
         _hud.PreviewSubtitle = null;
-        if (BriefingFilm && _droneTour && _film != null && _droneT < BriefingNameUntil && _film.CardBig.Length > 0)
+        if (BriefingFilm && _droneTour && _film != null && !_briefingHeliFilm && _droneT < BriefingNameUntil && _film.CardBig.Length > 0)
         {
             // The briefing has no black card: the track's name is in its opening shot (the Ilyich's barn; the other tracks' flight's first seconds: RaceScene.Briefing.cs).
             _hud.PreviewTitle = _film.CardBig[^1];
@@ -219,7 +230,8 @@ public partial class RaceScene
         if (film)
         {
             StartDroneCardWait();      // the black card waits for a key (or a minute); then the world is built and the flight starts
-            if (_previewMovie || BriefingFilm) ReleaseDroneCard();      // (a --tour-movie has no keys; the briefing's tour has no black card: the name is in its first shot)
+            if (_previewMovie || BriefingFilm || BriefingAtBarn) ReleaseDroneCard();      // (the Ilyich's T TOUR starts at once in the Hind's flight too)
+            // (a --tour-movie has no keys; the briefing's tour has no black card: the name is in its first shot)
         }
         else if (_sc.Steps.Length > 0) BeginEnvironmentTour();
     }

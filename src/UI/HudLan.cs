@@ -259,6 +259,7 @@ public partial class Hud
     void DrawLanBallot()
     {
         var v = Lan;
+        if (!v.IsHost) { DrawLanBallotWaiting(); return; }
         bool narrow = Screen.X < 300;
         float w = Math.Min(370, Screen.X - 8), inner = w - 16;
         // Rows top to bottom: track, fuel, damage, fuel consumption, moving obstacles. Row ids in v.Sel: 3 track, 0 fuel, 1 damage, 2 fuel consumption, 4 moving obstacles.
@@ -273,7 +274,7 @@ public partial class Hud
         int fuelLines = (offered.Count + fuelCols - 1) / fuelCols;
         float choices = (trackLines + fuelLines + 3) * ChoicePitch + (trackLines > 0 ? 4 : 0) + 4;
         var r = LanPanel(w, 42 + choices + 13 + Math.Max(4, v.Players.Count) * 11 + 34);
-        LanHeading(r, "SECRET BALLOT", Screen.X<330?"VOTE TOGETHER":"CHOOSE THE TRACK AND RULES FOR ALL");
+        LanHeading(r, "THE HOST DECIDES", Screen.X<330?"YOUR CALL FOR ALL":"CHOOSE THE TRACK, FUEL AND RULES FOR ALL");
         float cx = r.Position.X + r.Size.X / 2, x0 = r.Position.X + 8, y = r.Position.Y + 42;
         if (tracks > 1)
         {
@@ -299,17 +300,32 @@ public partial class Hud
             DrawLanChoices(yn, on ? 0 : 1, v.Sel == row, gx + labelW + gap, 2 * yesNo, 2, y);
             y += ChoicePitch;
         }
-        PixelFont.DrawCentered(this, v.Voted ? "YOUR BALLOT IS IN THE BOX" : P(Screen.X<330?"ARROWS CHANGE  ENTER VOTE":"UP/DOWN ROW  < > CHANGE  ENTER VOTE", "D-PAD CHANGE  A VOTE"), cx, y, v.Voted ? Green : Paper);
-        LanPlayerRows(r, y + 13, true);
+        PixelFont.DrawCentered(this, v.Voted ? "YOUR DECISION STANDS" : P(Screen.X<330?"ARROWS CHANGE  ENTER OK":"UP/DOWN ROW  < > CHANGE  ENTER CONFIRM", "D-PAD CHANGE  A CONFIRM"), cx, y, v.Voted ? Green : Paper);
+        LanPlayerRows(r, y + 13, false);
         if (v.BallotLeft >= 0)
             LanFooter(r, BallotFooter(v.BallotLeft, Screen.X<330));
     }
 
-    /// <summary>The deadline: an unsubmitted ballot is NOT VOTED, there are no default votes.</summary>
-    internal static string BallotFooter(float left, bool compact)
+    /// <summary>The host's time: when it is up the choice on the card stands (never a draw). A comrade's footer says who decides.</summary>
+    internal static string BallotFooter(float left, bool compact, bool host = true)
     {
         int s = (int)MathF.Ceiling(left);
-        return compact ? $"{s} S - NO BALLOT = NOT VOTED" : $"{s} S - NO BALLOT BY THE DEADLINE = NOT VOTED";
+        if (!host) return compact ? $"{s} S - THE HOST DECIDES" : $"{s} S - THE HOST IS CHOOSING";
+        return compact ? $"{s} S - THEN IT STANDS" : $"{s} S - THEN THE CHOICE ON THE CARD STANDS";
+    }
+
+    /// <summary>A comrade's page while the host chooses: nothing to vote on, nothing drawn.</summary>
+    void DrawLanBallotWaiting()
+    {
+        var v = Lan;
+        float w = Math.Min(330, Screen.X - 8);
+        var r = LanPanel(w, 42 + 32 + Math.Max(4, v.Players.Count) * 11 + 34);
+        LanHeading(r, "THE HOST DECIDES", Screen.X<330?"TRACK, FUEL, RULES":"TRACK, FUEL AND RULES ARE THE HOST'S CALL");
+        float cx = r.Position.X + r.Size.X / 2, y = r.Position.Y + 42;
+        if ((int)(_clock * 2) % 2 == 0) PixelFont.DrawCentered(this, "WAITING FOR THE HOST...", cx, y, Gold);
+        LanPlayerRows(r, y + 20, false);
+        if (v.BallotLeft >= 0)
+            LanFooter(r, BallotFooter(v.BallotLeft, Screen.X<330, false));
     }
 
     /// <summary>
@@ -326,7 +342,7 @@ public partial class Hud
         var r = LanPanel(Math.Min(370,Screen.X-8), 238);
         bool compact=r.Size.X<300;
         float cx = r.Position.X + r.Size.X / 2;
-        LanHeading(r, "THE COUNT", t >= tl.Announce && t < tl.Grid ? null : (c.TrackDraw?"TRACK DRAW: ":"TRACK: ")+c.Track);
+        LanHeading(r, "THE DECISION", t >= tl.Announce && t < tl.Grid ? null : "TRACK: "+c.Track);
         float y = r.Position.Y + 40;
         if (t < tl.Announce)
         {
@@ -374,7 +390,7 @@ public partial class Hud
             if (a > 0.1f || (int)(a * 20) % 2 == 0)
             {
                 // No ballot at all: no majority to announce, the lot chose.
-                PixelFont.DrawCentered(this, c.NoVotes ? "NO VOTES CAST" : "THE PEOPLE HAVE CHOSEN", cx, y + 20, Paper, compact?1:2, new Color(0.35f, 0, 0));
+                PixelFont.DrawCentered(this, "THE HOST HAS DECIDED", cx, y + 20, Paper, compact?1:2, new Color(0.35f, 0, 0));
                 string choice = Race.Training.FuelName(c.Power) + " IN " + c.Track;
                 int choiceScale = compact ? 1 : 2;
                 PixelFont.DrawCentered(this, choice, cx, y + 44, Gold, choiceScale, new Color(0.35f, 0, 0));

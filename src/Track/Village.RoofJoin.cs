@@ -96,6 +96,7 @@ public static partial class Village
         // Duplicate the cached material so other white/roof meshes are unaffected.
         var roofMaterial = (StandardMaterial3D)sheet.MaterialOverride.Duplicate();
         roofMaterial.VertexColorUseAsAlbedo = true;
+        roofMaterial.CullMode = BaseMaterial3D.CullModeEnum.Disabled;      // (a single sheet: seen from below, at the eaves and the gable's overhang, it must not be see-through)
         sheet.MaterialOverride = roofMaterial;
         root.AddChild(sheet);
 

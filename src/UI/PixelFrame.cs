@@ -19,11 +19,10 @@ public partial class PixelFrame : Control
     SubViewport _vp;
     TextureRect _rect;
     RaceScene _race;
-    LoadingCover _cover;
     RadioMusic _startupMusic;
     SubViewport _overlay;
     TextureRect _overlayRect;
-    bool _previewLayout, _fullLayout, _coverIntro, _coverPlanned;
+    bool _previewLayout, _fullLayout, _coverPlanned;
 
     public int PixelScale { get; private set; } = 1;
 
@@ -114,25 +113,32 @@ public partial class PixelFrame : Control
         GetViewport().SizeChanged += Relayout;
         Relayout();
         UpdateMouse();
-        if (LoadingCover.Wanted && !Array.Exists(OS.GetCmdlineUserArgs(),a=>a.StartsWith("--lan-replay=")))
-        {
-            // Keep Godot's boot splash up while the synchronous world build runs. The game cover
-            // is added only when the world is ready, so its transition can animate from its first frame.
-            _coverPlanned = true;
-            AudioMix.Setup(null);
-            AudioMix.MuteSfx(true);
-            _startupMusic = new RadioMusic { Subtle = true, VolumeDb = 2f };
-            // EnterTitle calls Play during BuildRace: initialize the shared player first.
-            AddChild(_startupMusic);
-            BuildRace();
-            _cover = new LoadingCover();
-            _cover.Gone += () => { _cover = null; _race.CoverSetsProcessMode(ProcessModeEnum.Inherit); };      // (a replay viewer open over the world keeps it frozen)
-            _cover.ReadyForNotice += ShowCoverIntro;
-            AddChild(_cover);
-            _cover.Loaded();
-            _startupMusic.Play(immediate: true);
-        }
+        if (LoadingCover.Wanted && !Array.Exists(OS.GetCmdlineUserArgs(),a=>a.StartsWith("--lan-replay="))) BootWithCard();
         else BuildRace();
+    }
+
+    /// <summary>
+    /// A plain launch: the launch card (cover, LOADING, a bar) is drawn first, the world builds in slices behind it (the main thread yields a frame between slices, so the bar moves), and the game cover
+    /// is added when the world is ready, so its transition can animate from its first frame. Before this, Godot's boot splash stayed up through one synchronous build and nothing moved.
+    /// </summary>
+    async void BootWithCard()
+    {
+        LoadingCover.MarkShown();
+        _coverPlanned = true;
+        AudioMix.Setup(null);
+        AudioMix.MuteSfx(true);
+        _startupMusic = new RadioMusic { Subtle = true, VolumeDb = 2f };
+        // EnterTitle calls Play during BuildRace: initialize the shared player first.
+        AddChild(_startupMusic);
+        var card = TrackLoadingScreen.ShowBoot(this);
+        await card.PresentBoot();
+        BuildRace();
+        while (_race != null && IsInstanceValid(_race) && _race.Booting) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // The world and the title replay start under the dissolving card; the launch banner's descent follows right after it (its bare-world hold is mostly spent).
+        if (IsInstanceValid(card)) card.Dissolve(0.45f);
+        _race.PrepareStartupArchive(1.1f);
+        _race.CoverSetsProcessMode(ProcessModeEnum.Inherit);      // (a replay viewer open over the world keeps it frozen)
+        _startupMusic.Play(immediate: true);
     }
 
     void BuildRace()
@@ -148,7 +154,7 @@ public partial class PixelFrame : Control
         LoadProf.Boot("PixelFrame: about to create the RaceScene");
         _race = new RaceScene { StartupMusic = _startupMusic };
         LoadProf.Boot("PixelFrame: RaceScene created (all its field initializers have run)");
-        if (_coverPlanned || _cover != null) _race.ProcessMode = ProcessModeEnum.Disabled;
+        if (_coverPlanned) _race.ProcessMode = ProcessModeEnum.Disabled;
         _vp.AddChild(_race);
         LoadProf.Boot("PixelFrame: RaceScene added (its _Ready ran up to its first await)");
     }
@@ -162,27 +168,6 @@ public partial class PixelFrame : Control
 
     public void RequestQuit(int exitCode = 0) => AudioMix.Quit(this, exitCode);
 
-    void ShowCoverIntro()
-    {
-        if (!_race.StartupIntroVisible) { _cover.Dismiss(); return; }
-        _coverIntro = true;
-        // The actual launch HUD runs above the cover while the world stays paused.
-        _race.PreviewHudLayer.Reparent(_overlay);
-        MoveChild(_overlayRect, GetChildCount() - 1);
-        Relayout();
-    }
-
-    void CloseCoverIntro()
-    {
-        _coverIntro = false;
-        _race.PrepareStartupArchive();
-        _race.PreviewHudLayer.Reparent(_race);
-        Relayout();
-        // Start the title replay beneath the cover's fade so no frozen menu/world frame is exposed.
-        _race.CoverSetsProcessMode(ProcessModeEnum.Inherit);
-        _cover.Dismiss();
-    }
-
     void Relayout()
     {
         Vector2 s = GetViewportRect().Size;
@@ -191,7 +176,7 @@ public partial class PixelFrame : Control
         int k = RenderScale;
         Fit(_overlay, size, k);
         _overlayRect.Size = size * PixelScale;
-        bool overlayVisible = _previewLayout || _coverIntro;
+        bool overlayVisible = _previewLayout;
         _overlayRect.Visible = overlayVisible;
         _overlay.RenderTargetUpdateMode = overlayVisible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         var video = _previewLayout && !_fullLayout ? Hud.PreviewRect(size) : new Rect2(Vector2.Zero, size);
@@ -205,7 +190,6 @@ public partial class PixelFrame : Control
         if (ExportChild.Active) CCCPRacing.Export.ExportWindowHider.EnsureCurrentProcessHidden();
         UpdatePointers(GetGlobalTransformWithCanvas().AffineInverse() * GetViewport().GetMousePosition());      // also refresh after a resize/warp when the OS emits no motion event
         if (_race == null || _race.Booting) return;
-        if (_coverIntro) return;     // keep the launch notice above the cover until it is dismissed
         if (_previewLayout == _race.PresentationActive && _fullLayout == _race.PresentationFullscreen) return;
         _previewLayout = _race.PresentationActive;
         _fullLayout = _race.PresentationFullscreen;
@@ -245,16 +229,6 @@ public partial class PixelFrame : Control
         else if (TrackLoadingScreen.Active != null)
         {
             TrackLoadingScreen.Active.Press(e);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (_cover != null)
-        {
-            if (_coverIntro)
-            {
-                _race.RawInput(e);
-                if (!_race.StartupIntroVisible) CloseCoverIntro();
-            }
-            else _cover.Press(e);
             GetViewport().SetInputAsHandled();
         }
         else _race?.RawInput(e);

@@ -35,12 +35,13 @@ public partial class RaceScene
         EnterFiles();
         (_menu, _menuParent) = (menu, parent);           // the main menu comes up where it would have
         _filesAtLaunch = true;
-        _hud.BeginStartupBanner();
+        _hud.BeginStartupBanner(_archiveBannerHead);
         FilesHud();
     }
 
     /// <summary>Open the launch archive as soon as the test-version card closes, before the cover is removed.</summary>
-    public void PrepareStartupArchive() => ArchiveAtLaunch();
+    public void PrepareStartupArchive(float bannerHead = 0f) { _archiveBannerHead = bannerHead; ArchiveAtLaunch(); }
+    float _archiveBannerHead;
 
     void EnterFiles()
     {

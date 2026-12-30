@@ -29,7 +29,7 @@ public static partial class Village
     /// (FadeUnder), the line painted inside line metres ahead of the middle, START and FINISH
     /// banners on the far loft and lamps that glow at night.
     /// </summary>
-    public static Node3D StartBarn(float half, float length, float line, float yaw = 0, float stripeY = 0.03f, float[] rise = null, float reach = 0f)
+    public static Node3D StartBarn(float half, float length, float line, float yaw = 0, float stripeY = 0.03f, float[] rise = null, float reach = 0f, Func<float, float, float> ground = null)
     {
         var n = new Node3D();
         float wx = half + 0.25f;
@@ -43,11 +43,25 @@ public static partial class Village
             foreach (float e in new[] { -1f, 1f })
                 n.AddChild(Props.Part(Props.Box(0.7f, BarnHeight + 0.2f, 0.7f), Timber, new Vector3(s * wx, BarnHeight / 2f, e * length / 2f)));
         }
-        // Hay along the inside of the walls, clear of the road.
+        // Hay along the inside of the walls, clear of the road. A bale rests on the lowest ground under it (the same samples as the line below): the verge falls away
+        // towards the ditch beside the wall, and a bale at road level hung in the air there.
+        float GroundAt(float x)
+        {
+            if (rise == null || rise.Length < 2 || reach <= 0f) return 0f;
+            float f = Math.Clamp((x + reach) / (2f * reach), 0f, 1f) * (rise.Length - 1);
+            int i = Math.Min((int)f, rise.Length - 2);
+            return Mathf.Lerp(rise[i], rise[i + 1], f - i);
+        }
         foreach (float s in new[] { -1f, 1f })
             for (float z = -length / 2f + 2f; z < length / 2f - 1f; z += 4.5f)
                 if (MathF.Abs(z - line) > 3f)
-                    n.AddChild(Props.Part(Props.Box(1.1f, 0.9f, 1.6f), new Color(0.82f, 0.7f, 0.34f), new Vector3(s * (wx - 0.9f), 0.45f, z)));
+                {
+                    float bx = s * (wx - 0.9f);
+                    // The ground under the bale's whole footprint (the terrain along the barn's length too, not only across the line): the lowest of its corners and centre.
+                    float low = ground == null ? MathF.Min(GroundAt(bx - 0.55f), MathF.Min(GroundAt(bx), GroundAt(bx + 0.55f)))
+                        : MathF.Min(ground(bx, z), MathF.Min(MathF.Min(ground(bx - 0.55f, z - 0.8f), ground(bx + 0.55f, z - 0.8f)), MathF.Min(ground(bx - 0.55f, z + 0.8f), ground(bx + 0.55f, z + 0.8f))));
+                    n.AddChild(Props.Part(Props.Box(1.1f, 0.9f, 1.6f), new Color(0.82f, 0.7f, 0.34f), new Vector3(bx, low - 0.05f + 0.45f, z)));
+                }
         // The line and the banner over it.
         if (rise == null || rise.Length < 2)
             n.AddChild(Props.Part(Props.Box(half * 2f - 1.6f, 0.02f, 0.5f), Line, new Vector3(0, stripeY, line)));

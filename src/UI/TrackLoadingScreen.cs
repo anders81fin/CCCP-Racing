@@ -9,6 +9,9 @@ namespace CCCPRacing.UI;
 public partial class TrackLoadingScreen : CanvasLayer
 {
     public static TrackLoadingScreen Active { get; private set; }
+    /// <summary>The launch's card (ShowBoot): no menu behind it, no controls, no key; the launch code closes it.</summary>
+    public bool IsBoot { get; private set; }
+    ColorRect _backdrop;
     SubViewport _viewport;
     TextureRect _image;
     TextureRect _background;
@@ -42,6 +45,25 @@ public partial class TrackLoadingScreen : CanvasLayer
         from.CutNow();
     }
 
+    /// <summary>
+    /// The card of a plain launch: the cover picture on the boot splash's dark red with the LOADING panel and the bar, shown while the world builds in slices (PixelFrame.BootWithCard).
+    /// It takes no screenshot (there is no menu yet) and a key press does nothing.
+    /// </summary>
+    public static TrackLoadingScreen ShowBoot(Node parent)
+    {
+        var screen = new TrackLoadingScreen { Layer = 100, IsBoot = true, _menuTexture = null };
+        Active = screen;
+        parent.AddChild(screen);      // (the root is still setting up its children while PixelFrame starts: the card belongs to PixelFrame)
+        return screen;
+    }
+
+    /// <summary>Lets the first frames of the card be drawn before the world build starts to hold the main thread.</summary>
+    public async Task PresentBoot()
+    {
+        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
     public static TrackLoadingScreen Show(SceneTree tree, bool pad)
     {
         var screen = new TrackLoadingScreen
@@ -58,11 +80,17 @@ public partial class TrackLoadingScreen : CanvasLayer
 
     public override void _Ready()
     {
+        if (IsBoot)
+        {
+            _backdrop = new ColorRect { Color = new Color(0.227f, 0.031f, 0.024f), MouseFilter = Control.MouseFilterEnum.Ignore };      // (the boot splash's colour: project.godot boot_splash/bg_color)
+            AddChild(_backdrop);
+        }
         _background = new TextureRect
         {
-            Texture = _menuTexture, TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            Texture = IsBoot ? GD.Load<Texture2D>("res://assets/ui/loading_cover.jpg") : _menuTexture,
+            TextureFilter = IsBoot ? CanvasItem.TextureFilterEnum.Linear : CanvasItem.TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Scale,
+            StretchMode = IsBoot ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         AddChild(_background);
@@ -74,7 +102,7 @@ public partial class TrackLoadingScreen : CanvasLayer
             CanvasItemDefaultTextureFilter = Viewport.DefaultCanvasItemTextureFilter.Nearest,
         };
         AddChild(_viewport);
-        _hud = new Hud { LoadingTrack = true };
+        _hud = new Hud { LoadingTrack = true, LoadingBoot = IsBoot, LoadingBarShown = IsBoot };
         _viewport.AddChild(_hud);
         _image = new TextureRect
         {
@@ -92,6 +120,7 @@ public partial class TrackLoadingScreen : CanvasLayer
     {
         Vector2 s = GetTree().Root.GetVisibleRect().Size;
         _background.Size = s;
+        if (_backdrop != null) _backdrop.Size = s;
         int scale = Math.Max(1, (int)MathF.Round(s.Y / PixelFrame.TargetHeight));
         var size = new Vector2I((int)MathF.Ceiling(s.X / scale), (int)MathF.Ceiling(s.Y / scale));
         _viewport.Size = size;
@@ -132,6 +161,16 @@ public partial class TrackLoadingScreen : CanvasLayer
         _continue = null;
         Cancel();
         resume();
+    }
+
+    /// <summary>The launch card melts away over the live world (the cut from card to world was abrupt); it takes no input from the first moment.</summary>
+    public void Dissolve(float seconds)
+    {
+        if (Active == this) Active = null;
+        var tween = CreateTween().SetParallel();
+        foreach (CanvasItem c in new CanvasItem[] { _backdrop, _background, _image })
+            if (c != null) tween.TweenProperty(c, "modulate:a", 0f, seconds);
+        tween.Chain().TweenCallback(Callable.From(QueueFree));
     }
 
     public void Cancel()

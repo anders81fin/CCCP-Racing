@@ -23,11 +23,17 @@ public static class LoadProgress
     // (Headless with FORCEBOOT counts more: 930/391/278/282. The windowed numbers are the ones a player has.)
 
     /// <summary>The bar for a track after this many checkpoints: 0..Cap, never decreasing in steps.</summary>
-    public static float Fraction(string track, int steps)
+    /// <summary>
+    /// The launch's build counts more checkpoints than a track load (the title's world: the A35 passed 1175 on ilyich where the table has 780, so the bar sat at the cap for a third of the wait).
+    /// Measured 2026-12-30 on ilyich only; the other tracks use the same ratio until measured (LOADSTEPS prints the count).
+    /// </summary>
+    const float BootScale = 1180f / 780f;
+
+    public static float Fraction(string track, int steps, bool boot = false)
     {
         if (steps <= 0) return 0f;
         if (ExpectedSteps.TryGetValue(track ?? "", out int total) && total > 0)
-            return Math.Min(Cap, Cap * steps / total);
+            return Math.Min(Cap, Cap * steps / (boot ? total * BootScale : total));
         return Cap * 0.9f * (1f - MathF.Exp(-steps / 120f));      // unknown track: a slow saturating curve, always below the cap
     }
 }

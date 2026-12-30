@@ -10,11 +10,13 @@ namespace CCCPRacing.UI;
 public partial class Hud
 {
     public bool LoadingTrack, LoadingTrackReady;
+    /// <summary>The launch's card (TrackLoadingScreen.ShowBoot, HudLoadingBoot.cs): the cover, LOADING and the bar, no controls and no key to press.</summary>
+    public bool LoadingBoot;
     /// <summary>The loading card's bar, 0..1 (an estimate by build checkpoints; 1 only when ready).</summary>
     public float LoadingProgress;
     /// <summary>The bar belongs to the normal single-player card only: a LAN card keeps its old layout (set by TrackLoadingScreen, never by the LAN override).</summary>
     public bool LoadingBarShown;
-    string LoadingTrackHeading => LoadingTrackReady ? "TRACK READY" : "LOADING TRACK...";
+    string LoadingTrackHeading => LoadingBoot ? "LOADING..." : LoadingTrackReady ? "TRACK READY" : "LOADING TRACK...";
     // While loading, the heading types itself out again and again (a short pause with the full line each round); "TRACK READY" types once.
     float LoadingHeadingElapsed => LoadingTrackReady ? _loadingHeadingClock
         : _loadingHeadingClock % (LoadingTrackHeading.Length / HeadingRate + .7f);
@@ -22,6 +24,7 @@ public partial class Hud
 
     void DrawLoadingTrack()
     {
+        if (LoadingBoot) { DrawLoadingBoot(); return; }
         var s = Screen;
         var controls = SchoolScript.Recap(SchoolCourse.Driving).Append((SchoolKey.Camera, "CAMERA")).ToArray();      // (the camera's key beside BACK ON THE ROAD, as on the controls card)
         int rows = (controls.Length + 2) / 3;

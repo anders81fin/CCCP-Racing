@@ -326,6 +326,22 @@ public static partial class TrackBuilder
         }
         }
 
+        // The start/finish barn's floor is trodden earth right to its walls (the road is narrower than the barn: the ground beside it inside was grass).
+        if (def.StartBarn is { } floorBarn)
+        {
+            Vector2 fdir = t.CenterDir(0), fside = new(-fdir.Y, fdir.X);
+            Vector2 fc = t.Center[0] + fdir * (floorBarn.Length / 2f - floorBarn.Before);
+            float fhalf = t.HalfWidth[0] + floorBarn.Room + 0.5f + t.Tile * 0.5f, flen = floorBarn.Length / 2f + t.Tile * 0.5f;
+            for (int iz = 0; iz < n; iz++)
+                for (int ix = 0; ix < n; ix++)
+                {
+                    var q = new Vector2((ix + 0.5f) * t.Tile, (iz + 0.5f) * t.Tile) - fc;
+                    if (MathF.Abs(q.Dot(fdir)) > flen || MathF.Abs(q.Dot(fside)) > fhalf) continue;
+                    var cur = t.Surf[iz * n + ix];
+                    if (cur is SurfaceType.Grass or SurfaceType.Mud or SurfaceType.DeadGrass) t.Surf[iz * n + ix] = winter ? SurfaceType.Snow : SurfaceType.Dirt;
+                }
+        }
+
         // Pads get their own surface, except where the road runs through them.
         foreach (var pad in pads)
         {

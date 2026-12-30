@@ -495,7 +495,7 @@ public partial class RaceScene
                 break;
             case LanPage.Ballot:
                 if (esc) AskLanLeave();
-                else if (_lanVoted) break;
+                else if (!_net.IsHost || _lanVoted) break;      // (the host decides the track, fuel and rules: a comrade only waits)
                 else if (up || down) StepLanBallotRow(up);
                 else if (PowerKey(k) is > 0 and var pn && pn <= LanRace.FuelCount && first) { if (LanFuelKeyOffered(pn)) _lanChoice = pn; _lanBallotRow = 0; }
                 else if (left || right)
@@ -543,7 +543,7 @@ public partial class RaceScene
 
     void LanVote()
     {
-        if (_lanVoted || _net.State != LanSession.Phase.Ballot) return;
+        if (_lanVoted || !_net.IsHost || _net.State != LanSession.Phase.Ballot) return;
         _lanVoted = true;
         _net.Vote(Training.PercentForKey(_lanChoice), _lanDamageVote, false,_net.TrackOptions[_lanTrackChoice], _lanObstaclesVote);
         LanLog($"voted (key {_lanChoice})");
@@ -915,6 +915,8 @@ public partial class RaceScene
                 v.Choice = _lanChoice;
                 v.Sel = _lanBallotRow; v.Damage = _lanDamageVote; v.Obstacles = _lanObstaclesVote;
                 v.Voted = _lanVoted;
+                if (_net.IsHost && !_lanVoted && _net.State == LanSession.Phase.Ballot && _net.TrackOptions.Count > 0)      // (the choice on the card is the decision when the time is up)
+                    _net.HostDraft = (Training.PercentForKey(_lanChoice), _lanDamageVote, _net.TrackOptions[Math.Clamp(_lanTrackChoice, 0, _net.TrackOptions.Count - 1)], _lanObstaclesVote);
                 v.BallotLeft = _net.State == LanSession.Phase.Ballot ? (float)Math.Max(0, _net.BallotEndsHost - LanNow) : -1;
                 break;
             case LanPage.Reveal:

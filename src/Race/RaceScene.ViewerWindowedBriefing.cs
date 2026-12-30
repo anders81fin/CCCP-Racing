@@ -198,6 +198,42 @@ public partial class RaceScene
         VwBriefingRaceChecks();
     }
 
+    /// <summary>Windowed scenario "wreck-respawn": in the rally a destroyed car costs two laps and a new one stands on the start line after ten seconds; with one lap left the wreck ends the plan.</summary>
+    IEnumerable VwWreckRespawn()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        _vwDrv.SetControl(true);
+        Input.ParseInputEvent(VwKey(Key.Enter, true, 0));
+        for (int i = 0; i < 30 && !StoryActive; i++) yield return null;
+        Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
+        Input.ParseInputEvent(VwKey(Key.S, true, 0)); yield return null;
+        Input.ParseInputEvent(VwKey(Key.S, false, 0)); yield return null;
+        _vwDrv.SetControl(false);
+        foreach (var x in VwBriefingToRace()) yield return x;
+        for (int i = 0; i < 120; i++) yield return null;
+        _car.Reset(_track.CenterPos(300) + Vector3.Up * 0.7f, CCCPRacing.Track.TrackData.YawFor(_track.CenterDir(300)));      // (out on the road: the new car must not simply stay where it is)
+        for (int i = 0; i < 30; i++) yield return null;
+        int left = _norms.Left;
+        DestroyCar(_car.Pos + _car.Forward * 1.2f + Vector3.Up * 0.2f, "TEST SHELL");
+        for (int i = 0; i < 30; i++) yield return null;
+        VwCheck(_wreck && _state == State.Racing && _norms.Left == left - 2, $"a destroyed car costs two laps and the run goes on (wreck {_wreck}, state {_state}, laps {left} -> {_norms.Left})");
+        for (int i = 0; i < 60 * 11; i++) yield return null;
+        float away = _car.Pos.DistanceTo(_track.StartPos);
+        VwCheck(!_wreck && _state == State.Racing && away < 4f && _health.Health > 0.99f, $"a new Pyatyorka stands on the start line (wreck {_wreck}, {away:F1} m from it, health {_health.Health:F2})");
+        // one lap left: the next wreck has no lap to pay for
+        for (int i = 0; i < 60 * 4; i++) yield return null;      // (the new car's grace period: direct hits only dent)
+        _norms.Penalize(_norms.Left - 1);
+        DestroyCar(_car.Pos + _car.Forward * 1.2f + Vector3.Up * 0.2f, "TEST SHELL");
+        for (int i = 0; i < 60 * 12; i++) yield return null;
+        VwLog("wreck-end", ("state", _state), ("planStop", _planStop), ("left", _norms.Left));
+        VwCheck(_planStop || _state == State.Failed, $"with no lap left the wreck ends the plan (planStop {_planStop}, state {_state})");
+    }
+
     IEnumerable VwBriefingSkip()
     {
         foreach (var x in VwWaitReady()) yield return x;

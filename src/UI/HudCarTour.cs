@@ -30,7 +30,7 @@ public partial class Hud
     /// <summary>The caption's lines typing out letter by letter, as the menus' headings do: every line is anchored by its whole width so the letters already there stay where they are; the key sound follows the letters.</summary>
     void DrawCaptionTyped(string[] lines, float cx, float y, float alpha) => DrawTypedLines(lines, cx, y, alpha, CarTourCaptionAge, CarCaptionRate, 1);
 
-    void DrawTypedLines(string[] lines, float cx, float y, float alpha, float age, float rate, int scale)
+    void DrawTypedLines(string[] lines, float cx, float y, float alpha, float age, float rate, int scale, Color? ink = null, Color? outline = null)
     {
         int left = Math.Max(0, (int)(age * rate));
         float step = 11 * scale;
@@ -41,9 +41,9 @@ public partial class Hud
             _typewriterSound.Letters(lines[i], n);
             if (n <= 0) continue;
             float x = Mathf.Floor(cx - PixelFont.Measure(lines[i], scale) * 0.5f);
-            PixelFont.Draw(this, lines[i][..n], new Vector2(x, y + step * i), new Color(Gold, alpha), scale, new Color(0.3f, 0, 0, alpha));
+            PixelFont.Draw(this, lines[i][..n], new Vector2(x, y + step * i), ink is { } c ? new Color(c, alpha) : new Color(Gold, alpha), scale, outline is { } o ? new Color(o, alpha) : new Color(0.3f, 0, 0, alpha));
             if (n < lines[i].Length && (int)(_clock * 3) % 2 == 0)
-                DrawRect(new Rect2(x + PixelFont.Measure(lines[i][..n], scale) + scale, y, 3 * scale, 7 * scale), new Color(Gold, alpha));      // (the cursor)
+                DrawRect(new Rect2(x + PixelFont.Measure(lines[i][..n], scale) + scale, y, 3 * scale, 7 * scale), ink is { } c2 ? new Color(c2, alpha) : new Color(Gold, alpha));      // (the cursor)
         }
     }
 

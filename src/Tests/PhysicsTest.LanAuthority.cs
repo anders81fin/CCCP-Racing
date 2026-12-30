@@ -17,9 +17,9 @@ public partial class PhysicsTest
             int fuel=CCCPRacing.Race.Training.PercentForKey(key);
             var grade=(CCCPRacing.Race.FuelGrade)(key-1);
             var host=LanSession.BallotFixture("ilyich");host.StartBallot();
-            host.Vote(fuel);host.CapacityVote(2,fuel);
+            host.Vote(fuel);
             var client=new LanSession();client.OnPacket(1,host.RevealFixturePacket(true));
-            Check(host.Reveal.Power==fuel && client.Reveal.Power==fuel && client.Reveal.Ballots.All(b=>b.pct==fuel), $"LAN fuel {grade}: actual ballot and reveal preserve the distinct fuel ID");
+            Check(host.Reveal.Power==fuel && client.Reveal.Power==fuel && client.Reveal.Ballots.Where(b=>LanBallot.Voted(b.pct)).All(b=>b.pct==fuel) && client.Reveal.Ballots.Any(b=>b.pct==fuel), $"LAN fuel {grade}: actual ballot and reveal preserve the distinct fuel ID");
             var p=new CarParams();var car=new CarSim(p,track);LanRace.ConfigureCar(car,client.Reveal.Power);
             var solo=new CarParams();CCCPRacing.Race.FuelGrades.ApplyEngine(solo,grade);
             Check(p.Redline==solo.Redline && p.MaxTorque==solo.MaxTorque && p.FinalDrive==solo.FinalDrive && p.DriveFront==solo.DriveFront && p.CenterLock==solo.CenterLock && p.TurboKick==solo.TurboKick && car.PowerScale==CCCPRacing.Race.FuelGrades.PhysicsPercent(grade)/100f && car.TurboGain==CCCPRacing.Race.FuelGrades.TurboGainFor(grade), $"LAN fuel {grade}: authority and prediction use solo engine, turbo and drivetrain");
@@ -167,6 +167,18 @@ public partial class PhysicsTest
         rejected=false;
         try {Wire(new LanCarEvent {Serial=0,Kind=LanCarEvent.Type.Nudge}.Write,LanCarEvent.Read);} catch(InvalidDataException) {rejected=true;}
         Check(rejected,"LAN motion: serial 0 is never an event");
+        var pen=new LanEventOutbox().Penalty(3f);
+        var p2=Wire(pen.Write,LanCarEvent.Read);
+        Check(p2.Kind==LanCarEvent.Type.Penalty && p2.Serial==1 && p2.Seconds==3f && pen.WireSize==9,"LAN false start: a penalty event carries its idle seconds and keeps its serial");
+        rejected=false;
+        try {Wire(new LanCarEvent {Serial=9,Kind=LanCarEvent.Type.Penalty,Seconds=60f}.Write,LanCarEvent.Read);} catch(InvalidDataException) {rejected=true;}
+        bool rejected0=false;
+        try {Wire(new LanCarEvent {Serial=9,Kind=LanCarEvent.Type.Penalty,Seconds=0f}.Write,LanCarEvent.Read);} catch(InvalidDataException) {rejected0=true;}
+        Check(rejected && rejected0,"LAN false start: a penalty of 0 or over 10 seconds is rejected by the reader");
+        var penBox=new LanEventInbox();
+        penBox.Receive(1,3,false,new[]{new LanCarEvent {Serial=3,Kind=LanCarEvent.Type.Penalty,Seconds=3f},new LanCarEvent {Serial=2,Kind=LanCarEvent.Type.Nudge,DVel=new(1,0,0)},new LanCarEvent {Serial=1,Kind=LanCarEvent.Type.Nudge,DVel=new(1,0,0)}});
+        var penGot=penBox.Take();
+        Check(penGot.Count==3 && penGot[2].Kind==LanCarEvent.Type.Penalty && penBox.Applied==3,"LAN false start: a penalty arrives in order with the nudges around it, once");
         var report=new LanMotionReport {StateSeq=120,EventAck=7,State=car.NetworkState()};
         report.Claims.Add(new LanBreakClaim {Index=42,Impact=18,Vel=new(10,0,0),Pos=new(1,2,3)});
         var r2=Wire(report.Write,LanMotionReport.Read);

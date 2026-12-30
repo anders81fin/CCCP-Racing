@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using CCCPRacing.Audio;
 using CCCPRacing.Track;
 using Godot;
 
@@ -20,6 +21,8 @@ public partial class RaceScene
     // In the game the first black card waits for a key (or a minute) before the flight starts (RaceScene.TrackPreview.cs).
     bool _droneWait;
     float _droneWaitT, _droneDelay;
+    /// <summary>How many times a tour has been set up (a test reads it: the Kolkhoz opening must be set up once).</summary>
+    internal int _droneSetups;
     ulong _droneReleaseFrame;
     const float DroneWaitMax = 60f;
     float _droneIntroEnd, _dronePathEnd;
@@ -66,7 +69,7 @@ public partial class RaceScene
         HitFeedback(dt, ev.Pothole, ev.Suspension);
         UpdateBackfire(dt);
         _fx.Emit(_car, dt);
-        if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
+        if (_speechCarOff) { } else if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
     }
 
     DroneCut[] _droneCuts;      // the in-game tour's cut list (DroneCuts.cs); null: the baked drone flight and the chase drone, as the film and the capture have them
@@ -168,7 +171,13 @@ public partial class RaceScene
         LoadDroneData();
         // The track's tour has the environment up already (music, silent engine, the car in its barn); a capture builds it here.
         bool preview = _scEnvironment;
-        _droneDelay = preview ? (BriefingAtBarn ? BriefingOpenSec : 0f) : _film.FilmDelay;      // a capture holds the card for FilmDelay seconds; the game held it already (until a key); the briefing opens on the barn first
+        _droneSetups++;
+        _heli?.QueueFree();
+        _heli = preview && BriefingAtBarn ? HeliArrival.Create(this, _track, _fx) : null;      // (the Kolkhoz opening: the Hind brings the comrade to the barn, RaceScene.Briefing.cs)
+        _briefingHeliFilm = _heli != null; _heliFlight = _heli?.Flight; _speechOn = false; _speechPressed = false; _speechNoCar = _heli != null && !BriefingFilm;
+        _speechCarOff = _heli != null; _speechPrevMode = LiaisonSpeech.CarEngine.Off; _speechModeAge = 0f; _speechThr = 0f;
+        if (_heli != null && _starter == null) { _starter = new StarterSound(); AddChild(_starter); }
+        _droneDelay = preview ? (BriefingAtBarn ? BriefingOpening : 0f) : _film.FilmDelay;      // a capture holds the card for FilmDelay seconds; the game held it already (until a key); the briefing opens on the barn first
         _briefingEndAt = -1f;
         if (!preview) ScFresh();
         _droneTour = true;
@@ -228,7 +237,7 @@ public partial class RaceScene
             }
         // A capture's world also runs while its card holds (FilmDelay), so its prerolls are that much shorter; in the game
         // the flight starts the moment the card is released, so the staging has to cover the card's hold too.
-        float extra = inGame ? Math.Max(0f, _film.FilmDelay - (BriefingAtBarn ? BriefingOpenSec : 0f)) : 0f;      // (the briefing's opening shot runs the world for its seconds before the flight)
+        float extra = inGame ? Math.Max(0f, _film.FilmDelay - (BriefingAtBarn ? BriefingOpening : 0f)) : 0f;      // (the briefing's opening shot runs the world for its seconds before the flight)
         foreach (var (actor, seconds) in _film.Prerolls)
             Preroll(DroneFloat("--drone-preroll-" + actor, seconds) + extra, DroneActorTick(actor));
         // Cues before the film starts (negative film time) happen now, and their actors run on for as long as they would have.
@@ -303,6 +312,8 @@ public partial class RaceScene
     {
         if (!_droneTour) return;
         _droneTour = false; _droneGhostLap = false;
+        _heli?.QueueFree(); _heli = null; _briefingHeliFilm = false; _speechOn = false; _speechNoCar = false; _speechCarOff = false; _starter?.QueueFree(); _starter = null;
+        if (_kgb != null) _kgb.Gaze = null;
         foreach (var (actor, tick) in _droneTicks) actor.Tick = tick;
         _droneTicks.Clear();
         foreach (var (marker, visible) in _droneMarkers) marker.Visible = visible;
@@ -368,7 +379,7 @@ public partial class RaceScene
     }
 
     /// <summary>The black name card at the start (1 = opaque), fading out into the flight; 0 once it is gone.</summary>
-    public float DroneCardAlpha => _film == null || BriefingFilm ? 0f : _droneWait ? 1f : !_droneTour ? 0f
+    public float DroneCardAlpha => _film == null || BriefingFilm || BriefingAtBarn ? 0f : _droneWait ? 1f : !_droneTour ? 0f
         : _droneDelay == 0f ? Mathf.Clamp(1f - _droneT / 0.8f, 0f, 1f)      // in the game: held until a key, it fades as the flight starts
         : _droneT < _film.CardEnd - 0.8f ? 1f : Mathf.Clamp((_film.CardEnd - _droneT) / 0.8f, 0f, 1f);
     public bool DroneCardWaiting => _droneWait;
@@ -376,6 +387,7 @@ public partial class RaceScene
     bool DroneDrive(float t, float dt)
     {
         _droneT = t;
+        if (_briefingHeliFilm) return HeliFilmDrive(t, dt);      // (the Kolkhoz opening: the Hind, the comrade's walk, the officer's speech; no drone lap, RaceScene.LiaisonSpeech.cs)
         if (_briefingEndAt >= 0)
         {
             // The briefing's last shot: back at the barn, the player's car on the line ticking over (RaceScene.Briefing.cs); then the run.

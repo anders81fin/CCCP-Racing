@@ -14,7 +14,7 @@ namespace CCCPRacing.Track;
 /// </summary>
 public partial class KgbOfficers : Node3D
 {
-    const float SizeScale = 1.75f;               // cartoon-sized, a touch bigger than the babushkas
+    const float SizeScale = 1.3f;               // cartoon-sized, 2026-12-30: 1.3 (was 1.75), nearer the real size of the doors and the car
     const float Radius = 0.45f * SizeScale;      // obstacle circle
     const float VergeGap = 2.6f;                 // metres beyond the road edge
     const float BeforeLine = 4.5f;               // metres before the line, towards the grid
@@ -82,10 +82,22 @@ public partial class KgbOfficers : Node3D
     public Vector2 ClerkPosition => _clerk.Pos;
     public Vector2 SupervisorPosition => _boss.Pos;
     public Vector2 LiaisonPosition => _liaison.Pos;
+    /// <summary>Set by the Kolkhoz opening film: the point on the ground the supervisor and the liaison officer look at (instead of the car); null otherwise.</summary>
+    public Vector2? Gaze;
     /// <summary>The liaison officer's collision circle in the track's obstacle list.</summary>
     public int LiaisonObstacle { get; private set; }
     /// <summary>The liaison officer's figure (hidden with the norms).</summary>
     public Node3D Liaison => _liaison.Root;
+
+    /// <summary>Where the supervisor and the liaison officer stand at the start (the same places Init puts them): the Hind's comrade walks to them (HeliArrival.cs).</summary>
+    public static (Vector2 Supervisor, Vector2 Liaison) StandingPlaces(TrackData t)
+    {
+        Vector2 line = t.Center[0], dir = t.CenterDir(0);
+        Vector2 right = new(-dir.Y, dir.X);
+        Vector2 at = line - dir * BeforeLine;
+        float off = t.HalfWidth[0] + VergeGap;
+        return (at + right * off, at - dir * LiaisonBack + right * off);
+    }
 
     public void Init(TrackData t, TyreEffects fx)
     {
@@ -223,10 +235,12 @@ public partial class KgbOfficers : Node3D
         var carPos = new Vector2(car.Pos.X, car.Pos.Z);
         CheckLine(carPos);
         TickClerk(dt, carPos);
-        TickBoss(dt, car, carPos);
+        // The Kolkhoz opening film: the supervisor and the liaison officer look at whatever it names (the Hind, the comrade), however far.
+        var watch = Gaze ?? carPos;
+        TickBoss(dt, car, watch, Gaze != null);
         // The liaison officer turns a little towards a car close by, and back to the road.
         var li = _liaison;
-        float lw = carPos.DistanceTo(li.Pos) < 30f ? TurnToward(li, carPos, 0.6f) : li.RestYaw;
+        float lw = Gaze != null || carPos.DistanceTo(li.Pos) < 30f ? TurnToward(li, watch, Gaze != null ? 1.2f : 0.6f) : li.RestYaw;
         li.Yaw = Mathf.LerpAngle(li.Yaw, lw, Math.Min(1f, dt * 2f));
         Pose(dt);
         if (_debug && (int)(_time * 2) != (int)((_time - dt) * 2))
@@ -269,11 +283,11 @@ public partial class KgbOfficers : Node3D
         o.Yaw = Mathf.LerpAngle(o.Yaw, want, Math.Min(1f, dt * 5f));
     }
 
-    void TickBoss(float dt, CarSim car, Vector2 carPos)
+    void TickBoss(float dt, CarSim car, Vector2 carPos, bool gazing = false)
     {
         var o = _boss;
         float d = carPos.DistanceTo(o.Pos);
-        bool watching = d < WatchRange && d > 0.5f;
+        bool watching = gazing || d < WatchRange && d > 0.5f;
         float want = watching ? TurnToward(o, carPos, 1.5f) : o.RestYaw;
         o.Yaw = Mathf.LerpAngle(o.Yaw, want, Math.Min(1f, dt * 2.5f));
         // The head keeps his eyes on the car past what the body turns.

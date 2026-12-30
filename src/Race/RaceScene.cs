@@ -220,7 +220,8 @@ public partial class RaceScene : Node3D
     int _viewerDiagFrames;
     public bool Booting => _booting;
 
-    const int LoadingWorkSliceMs = 25;
+    const int LoadingWorkSliceMs = 25, BootWorkSliceMs = 80;      // (the launch card: a longer slice, so a phone's frames do not take much of the build; the bar still moves several times a second)
+    bool _bootCard;
     readonly System.Diagnostics.Stopwatch _loadingWorkSlice = new();
 
     // Builders offer checkpoints, not mandatory frames. Share one work budget across all
@@ -230,7 +231,7 @@ public partial class RaceScene : Node3D
         StallWatch.Load(_trackId, _loadSteps, profLine);
         if (AudioMix.Closing) throw new OperationCanceledException("Application shutdown");
         if (_booting) LoadStep();      // RaceScene.LoadProgress.cs: one more checkpoint for the loading card's bar
-        if (!_booting || _loadingWorkSlice.ElapsedMilliseconds < LoadingWorkSliceMs) { LoadProf.Checkpoint(profLine, false); return; }   // LOADPROF
+        if (!_booting || _loadingWorkSlice.ElapsedMilliseconds < (_bootCard ? BootWorkSliceMs : LoadingWorkSliceMs)) { LoadProf.Checkpoint(profLine, false); return; }   // LOADPROF
         LoadProf.Checkpoint(profLine, true);   // LOADPROF
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (AudioMix.Closing) throw new OperationCanceledException("Application shutdown");
@@ -2087,7 +2088,7 @@ public partial class RaceScene : Node3D
         _snd.AntiLag = AntiLagWhistle(paused);
         // The five-cylinder shows: the whole car trembles in a beat of five at idle and the fat pipe glows under boost (cosmetic only: RaceScene.cs, CarVisual.cs).
         bool five = EngineFuel == FuelGrade.Sputnik && !paused;
-        _carVis.Shudder = paused ? 0f : Math.Clamp(1f - (_car.Rpm - _params.IdleRpm) / 2500f, 0f, 1f) * (_car.Throttle < 0.4f ? 1f : 0.35f) * FuelGrades.IdleShudder(EngineFuel);      // (every engine trembles at idle, the others half as hard as the Sputnik's five)
+        _carVis.Shudder = paused || _speechCarOff ? 0f : Math.Clamp(1f - (_car.Rpm - _params.IdleRpm) / 2500f, 0f, 1f) * (_car.Throttle < 0.4f ? 1f : 0.35f) * FuelGrades.IdleShudder(EngineFuel);      // (every engine trembles at idle, the others half as hard as the Sputnik's five)
         _carVis.PipeGlow(five ? Math.Clamp(_car.Boost * 0.9f, 0f, 1f) : 0f);
         _snd.Grade = EngineFuel == FuelGrade.Sputnik ? (int)FuelGrade.Rocket : (int)EngineFuel;      // (the Sputnik has the jet fuel's voice)
         _snd.Boosted = !paused && !Replaying && !ViewerMode && _boostLeft > 0;
@@ -2115,6 +2116,18 @@ public partial class RaceScene : Node3D
         _horn.Pressed = honk || !paused && _honkLeft > 0f
                         || _state == State.Racing && _hornAt >= 0 && _raceClock >= _hornAt && _raceClock < _hornAt + _hornHold;
         _snd.BrakeSqueal = paused || _state == State.Countdown ? 0 : Math.Max(_car.Brake, _car.Handbrake * 0.5f) * brakeSpeed;
+        TitleIdleGate(dt);
+    }
+
+    float _titleGate = 1f;
+
+    /// <summary>The title's background lap is silent while its car idles (waiting at the line, or standing still): the engine fades out in 0.4 s and back in 0.25 s when the car drives. Only the title's replay: a race, the car tour and the Party Meeting keep their engine.</summary>
+    void TitleIdleGate(float dt)
+    {
+        bool idle = _state == State.Title && Replaying && !_hud.MixerOpen && !CarTourActive
+                    && _car.Speed < 2f && _car.Throttle < 0.2f;
+        _titleGate = Mathf.MoveToward(_titleGate, idle ? 0f : 1f, dt / (idle ? 0.4f : 0.25f));
+        _snd.Gate = _titleGate;
     }
 
     void Screenshot()

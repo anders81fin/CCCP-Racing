@@ -16,7 +16,7 @@ namespace CCCPRacing.Track;
 /// </summary>
 public partial class PrisonerColumn : Node3D
 {
-    const float Walk = 1.4f, Spacing = 2.1f, SizeScale = 1.6f, Radius = 0.42f * SizeScale;
+    const float Walk = 1.4f, Spacing = 2.1f, SizeScale = 1.2f, Radius = 0.42f * SizeScale;
     const float EdgeIn = 1.0f, Aside = 2.4f;
     static readonly Color Quilt = new(0.33f, 0.34f, 0.33f), QuiltDark = new(0.26f, 0.27f, 0.27f), Felt = new(0.2f, 0.19f, 0.18f);
     static readonly Color Skin = new(0.84f, 0.66f, 0.56f), Greatcoat = new(0.36f, 0.33f, 0.22f), Fur = new(0.3f, 0.24f, 0.18f);

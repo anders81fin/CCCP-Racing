@@ -4,7 +4,7 @@ Up to six players race on Ilyich, Siberia, Atomgrad or Poligon 17. All
 participants need the same game version and LAN protocol: the join handshake
 compares the full version string plus the protocol (currently 17), so a host and
 a client of different releases are refused with VERSION MISMATCH. Every player sends what the campaign has opened (tracks and
-fuels) with the hello, and the SECRET BALLOT offers the tracks and fuels of the
+fuels) with the hello, and the host's choice offers the tracks and fuels of the
 player with the most opened of both (a tie goes to the lowest slot, the host
 first). Joining players do not need their own medals for the selected track.
 
@@ -13,9 +13,10 @@ IP address. The host needs UDP **24105** for game traffic and **24106** for
 discovery. This is a local-network mode; it does not provide matchmaking,
 Internet relay or host migration.
 
-The SECRET BALLOT allows 60 seconds to choose the track, fuel, damage, fuel
-consumption and moving obstacles. Unsubmitted choices are NOT VOTED; when
-nobody votes, the settings are chosen randomly. Players then load the selected track while
+The host alone decides the track, fuel, damage and moving obstacles, from what the
+lobby offers; the other players only wait, see the choice and cannot vote. Nothing
+is drawn by lot for these (only the starting grid order is). The host has 60
+seconds; when the time is up the choice on the host's card stands. Players then load the selected track while
 remaining connected. The host waits for matching track signatures and for all
 drivers to hold the clutch. A shared countdown starts the round. Session
 standings count victories across rounds; only the host continues or ends the

@@ -16,7 +16,7 @@ public partial class SpeedTrap : Node3D
 {
     public const float RadarMax = 300f;          // km/h: the Soviet radar's end of the scale
     const float Edge = 2.4f, BoothOut = 9f, SignBefore = 40f, Bubble = 3f;    // the booth beyond the ditch and any roadside fence
-    const float SizeScale = 1.6f;               // cartoon-sized like the other people, so he reads from the high camera
+    const float SizeScale = 1.2f;               // 2026-12-30: 1.2 (was 1.6), like the babushkas
 
     static readonly Color Uniform = new(0.3f, 0.36f, 0.46f), UniformDark = new(0.22f, 0.26f, 0.34f);
     static readonly Color Skin = new(0.88f, 0.68f, 0.55f), Black = new(0.08f, 0.08f, 0.08f);

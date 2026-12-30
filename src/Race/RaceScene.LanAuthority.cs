@@ -42,6 +42,8 @@ public partial class RaceScene
         public readonly List<LanBreakClaim> Claims=new();
         public readonly Dictionary<int,double> ClaimedAt=new();      // a claim repeats in every report for a second: handled once
         public bool Held;                       // the mechanic holds this car (sent to its driver)
+        public bool FalseStart, PenaltyHeldWas;   // RaceScene.LanFalseStart.cs: crossed the line before the green; the idle hold is on
+        public float PenaltyLeft, PrevNose = -1;
         public uint EventStamp;                 // CarEvents packets sent to this driver (the newest decides the hold)
         public bool NewEvent;
         public Vector3 MarkPos, MarkVel, MarkAng, DPos, DVel, DAng;
@@ -176,7 +178,7 @@ public partial class RaceScene
     void LanAuthorityInit()
     {
         _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanDrivers.Clear();_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
-        _lanInbox.Reset();_lanClaims.Clear();_lanHeldWas=false;_lanContactEvents=0;_lanOwnPull=_lanHostGap=_lanTransferJump=0;_lanNonFinite=0;
+        _lanInbox.Reset();_lanClaims.Clear();_lanHeldWas=false;_lanPenaltyLeft=0;_lanPenaltyHeldWas=false;_lanContactEvents=0;_lanOwnPull=_lanHostGap=_lanTransferJump=0;_lanNonFinite=0;
         _lanWorld?.Free();_lanWorld=new LanWorld(this);
         _lanReadyCount=0;
         LanServiceMarkers(_lanReveal.Fuel && InWorld(Actors.Depot));
@@ -342,6 +344,7 @@ public partial class RaceScene
                 _lanTransferJump=Math.Max(_lanTransferJump,before.DistanceTo(_car.Pos));
                 LanLog($"transfer {e.Serial} applied: {before.DistanceTo(_car.Pos):F2} m");
             }
+            else if(e.Kind==LanCarEvent.Type.Penalty) LanPenaltyIn(e.Seconds);
             else
             {
                 _car.Pos+=e.DPos;_car.Vel+=e.DVel;_car.AngVel+=e.DAngVel;
@@ -518,6 +521,7 @@ public partial class RaceScene
             if(LanGridWaiting && _lanReadyCount==_lanDrivers.Count && _lanReadyCount>0) _net.StartCountdown();
             if(LanGridWaiting) foreach(var d in _lanDrivers.Values)
                 if(!d.Last.Clutch) {d.Car.Neutral=true;d.Car.ThrottleTarget=0;}
+            LanFalseStartTick(dt,racing);
             _lanCars.Clear();
             if(racing) foreach(var d in _lanDrivers.Values) if(!d.Finished && !d.Health.Dead) _lanCars.Add(d.Car);
             // From here on, whatever moves a joined car other than its own physics step is the host's event for it (LanAccumulate).
@@ -634,6 +638,7 @@ public partial class RaceScene
             }
             command.Apply(_car);
             if(LanGridWaiting && !command.Clutch) {_car.Neutral=true;_car.ThrottleTarget=0;}
+            LanPenaltyHold(dt);
             // What the host's corrections used to impose on the own car, now applied here from the host's rulings:
             // the engine's power (fuel grade, damage, empty tank), a wreck or the results rolling to a stop, the mechanic's hold.
             _car.PowerScale=_tank.Empty?0:FuelGrades.PhysicsPercent(LanRace.Grade(_power))/100f*_health.PowerFactor;

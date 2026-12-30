@@ -11,11 +11,208 @@ namespace CCCPRacing.Race;
 public partial class RaceScene
 {
     /// <summary>
+    /// A look at the Kolkhoz opening's Hind (HeliArrival.cs): the letters and the DIESEL INFO are marked seen on the fresh profile, so the SOCIALIST RALLY goes straight to the Ilyich first-start tour,
+    /// and a picture is taken at chosen seconds of the arrival film (--viewer-windowed=heli-look; the pictures land in the media folder; no checks beyond the film being there).
+    /// </summary>
+    IEnumerable VwHeliLook()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        _campaign.MarkStorySeen("intro"); _campaign.MarkFuelInfoSeen(FuelGrade.Diesel); _campaign.MarkStorySeen("intro_posting");
+        for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 60 * 30 && !(_tourOpen && BriefingFilm && _droneTour && _heli != null); i++) yield return null;
+        VwCheck(_heli != null, $"the arrival film is there (tour {_tourOpen}, film {BriefingFilm}, heli {_heli != null})");
+        if (_heli == null) yield break;
+        float len = _heli.Duration;
+        VwLog("heli-look", ("duration", len), ("walk_start", _heli.Flight.WalkStart), ("follow", _heli.Flight.FollowAt), ("cruise", _heli.Flight.CruiseSec), ("cut", _heli.Flight.CutAt));
+        foreach (float at in new[] { 0.5f, 3f, 5.5f, 7.5f, 33f, 36f, 44f, 50f, 57f })
+        {
+            while (_droneT < at && _heli != null) yield return null;
+            if (_heli == null) break;
+            VwGrab(GetTree().Root, $"heli-{at:00.0}");
+            VwLog("heli-shot", ("t", _droneT), ("heli", _heli.Flight.At(_droneT).Pos), ("eye", _cam.GlobalPosition));
+        }
+        // the officer's speech: a picture a beat (the captions type themselves out first), Enter between
+        for (int i = 0; i < 60 * 40 && !_speechOn; i++)
+        {
+            if (_droneT - CCCPRacing.Track.HeliArrivalFlight.IntroSec > _heli.Flight.FilmSec - 0.4f) VwLog("speech-pre", ("t", _droneT), ("eye", _cam.GlobalPosition), ("fov", _cam.Fov));
+            yield return null;
+        }
+        for (int i = 0; i < 10 && _speechOn; i++) { VwLog("speech-first", ("beat", _speechBeat), ("age", _speechAge), ("eye", _cam.GlobalPosition), ("fov", _cam.Fov)); yield return null; }
+        VwCheck(_speechOn, "the officer's speech begins after the Hind and the walk");
+        {
+            // the first card, ten seconds: any frame whose camera jumps, or is not the scene's own, is logged (the owner saw the Lenin statue flash in it)
+            Vector3 last = _cam.GlobalPosition; int jumps = 0;
+            Color prevMean = default; int saved = 0;
+            for (int i = 0; i < 600 && _speechOn && _speechBeat == 0; i++)      // (the first card only: it goes on by itself after its reading time)
+            {
+                yield return null;
+                if (_speechBeat != 0) break;      // (the card changed in this frame: its own cut, not a glitch)
+                // the whole picture's mean colour each frame: a frame that is not the officer's shot (the statue's greens and greys against the barn's dark red) is saved
+                var img = GetViewport().GetTexture().GetImage(); img.Resize(16, 9, Image.Interpolation.Bilinear);
+                Color mean = default; for (int y = 0; y < 9; y++) for (int x = 0; x < 16; x++) mean += img.GetPixel(x, y);
+                mean /= 144f;
+                if (i > 0 && (Math.Abs(mean.R - prevMean.R) + Math.Abs(mean.G - prevMean.G) + Math.Abs(mean.B - prevMean.B)) > 0.08f && saved < 8)
+                { saved++; VwLog("speech-glitch", ("frame", i), ("mean", mean), ("prev", prevMean)); VwGrab(GetTree().Root, $"glitch-{i:000}"); }
+                prevMean = mean;
+                var now = _cam.GlobalPosition;
+                if (now.DistanceTo(last) > 0.5f || GetViewport().GetCamera3D() != _cam || _speechBeat != 0)
+                { jumps++; VwLog("speech-jump", ("frame", i), ("beat", _speechBeat), ("from", last), ("to", now), ("cam3d_is_ours", GetViewport().GetCamera3D() == _cam)); }
+                last = now;
+            }
+            VwCheck(jumps == 0, $"the first card's camera stays on the officer (jumps {jumps})");
+        }
+        int before = _speechBeat;      // (the first card has gone on by itself: browse relative to where the speech is)
+        _speechBrowse = 1; yield return null; yield return null; _speechBrowse = 1; yield return null; yield return null;
+        VwCheck(_speechBeat == before + 2, $"the right arrow goes forward a card (card {_speechBeat + 1}, was {before + 1})");
+        _speechBrowse = -1; yield return null; yield return null; _speechBrowse = -1; yield return null; yield return null; _speechBrowse = -1; yield return null; yield return null;
+        VwCheck(_speechBeat == 0, $"the left arrow goes back a card and stops at the first (card {_speechBeat + 1})");
+        for (int beat = 0; beat < LiaisonSpeech.Beats.Length && _speechOn; beat++)
+        {
+            bool look = beat == 0 || beat == 6 || beat >= 36;
+            for (int i = 0; i < (look ? 100 : 4); i++) yield return null;
+            if (look) VwGrab(GetTree().Root, $"speech-{beat + 1:00}");
+            VwLog("speech-shot", ("beat", beat + 1), ("sb", _speechBeat), ("eye", _cam.GlobalPosition), ("fov", _cam.Fov));
+            if (LiaisonSpeech.Beats[beat].Engine != LiaisonSpeech.CarEngine.Off)
+            {
+                VwLog("speech-engine", ("beat", beat + 1), ("sb", _speechBeat), ("mode", _speechPrevMode), ("modeAge", _speechModeAge), ("rpm", _car.Rpm), ("throttle", _car.Throttle), ("volume", _snd.Volume), ("off", _speechCarOff), ("crank", _starter?.Cranking ?? false));
+                for (int i = 0; i < 150; i++) yield return null;
+                VwGrab(GetTree().Root, $"speech-{beat + 1:00}b");
+                VwLog("speech-engine", ("beat", beat + 1), ("sb", _speechBeat), ("mode", _speechPrevMode), ("modeAge", _speechModeAge), ("rpm", _car.Rpm), ("throttle", _car.Throttle), ("volume", _snd.Volume), ("off", _speechCarOff), ("crank", _starter?.Cranking ?? false));
+            }
+            _speechPressed = true;
+            yield return null; yield return null;
+        }
+        for (int i = 0; i < 90; i++) yield return null;
+    }
+
+    /// <summary>
     /// The rally's briefing on a fresh profile (docs/rallin-lahtomaarays.md, RaceScene.Briefing.cs), watched to the end with Enter: the opening letter (a fresh press in its first frame is read, a pad button
     /// and its key twin in one frame are one press), ISSUED on the acknowledgement and the diesel under it, the DIESEL INFO with no black card and its name in the first shot, the diesel ticking over under
     /// the posting letter, POSTED, the Ilyich tour with no black card (Enter does nothing in it), its last shot back at the barn, then the loading card, the clutch and the race on the DIESEL. Each part is
     /// marked only at its own end. cards: every fuel and track open (CHOOSE FUEL and CHOOSE TRACK are still asked after the letters).
     /// </summary>
+    /// <summary>
+    /// Windowed scenario "heli-flow": the real way in. A fresh profile, SOCIALIST RALLY, the telegram acknowledged, then the Kolkhoz opening film by itself: how many times it is set up, and what the speech does with real
+    /// Enter presses (one press, one card; the first card shown once).
+    /// </summary>
+    IEnumerable VwHeliFlow()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (the rally: the telegram)
+        for (int i = 0; i < 60 && !StoryActive; i++) yield return null;
+        for (int i = 0; i < 30; i++) yield return null;
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (the page whole)
+        for (int i = 0; i < 30; i++) yield return null;
+        foreach (var x in VrTap(Key.Enter)) yield return x;      // (acknowledged: ISSUED)
+        // (a track other than the Ilyich was loaded: the world is rebuilt for the film, a new RaceScene: follow it)
+        var driver = _vwDrv; var tree = GetTree(); RaceScene r = this;
+        for (int i = 0; i < 60 * 150; i++)
+        {
+            yield return null;
+            r = VwFindLive(tree.Root) ?? r;
+            if (r._tourOpen && r._heli != null) break;
+        }
+        r._vwDrv = driver;
+        VwCheck(r._heli != null && r.BriefingFilm, $"the telegram goes straight on to the opening film (rebuilt {r != this}, setups {r._droneSetups})");
+        for (int i = 0; i < 60 * 120 && !r._speechOn; i++) yield return null;
+        VwCheck(r._speechOn, "the speech begins");
+        VwLog("flow-first", ("setups", r._droneSetups), ("beat", r._speechBeat), ("sim", r._sc.Sim), ("age", r._speechAge));
+        // no Enter: the first card holds for its own time, then the next comes by itself; Enter does nothing; Right browses on, Left back
+        int first = r._speechBeat; float hold = LiaisonSpeech.HoldSec(LiaisonSpeech.Beats[0]);
+        foreach (var x in r.VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 30; i++) yield return null;
+        VwCheck(r._speechBeat == 0, $"Enter does not go on (beat {r._speechBeat})");
+        for (int i = 0; i < (int)((hold - 1.2f) * 60); i++) yield return null;
+        VwCheck(r._speechBeat == 0, $"the first card is held for its reading time ({hold:F1} s) (beat {r._speechBeat})");
+        for (int i = 0; i < 150; i++) yield return null;
+        VwLog("flow-auto", ("beat", r._speechBeat), ("hold", hold), ("setups", r._droneSetups));
+        VwCheck(r._speechBeat == 1, $"the next card comes by itself (beat {r._speechBeat})");
+        foreach (var x in r.VrTap(Key.Right)) yield return x;
+        for (int i = 0; i < 20; i++) yield return null;
+        VwCheck(r._speechBeat == 2, $"Right goes on at once (beat {r._speechBeat})");
+        foreach (var x in r.VrTap(Key.Left)) yield return x;
+        for (int i = 0; i < 20; i++) yield return null;
+        VwCheck(r._speechBeat == 1 && r._droneSetups == 1, $"Left goes back, and the opening was set up once (beat {r._speechBeat}, setups {r._droneSetups})");
+    }
+
+    /// <summary>Windowed scenario "diesel-info": I on the DIESEL of CHOOSE FUEL plays the car part of the Kolkhoz speech (cards on by themselves, the starter and idle, the technical data) and ends by itself.</summary>
+    IEnumerable VwDieselInfo()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        SetCheatUnlock(true);
+        foreach (var id in StoryScript.Ids) _campaign.MarkStorySeen(id);
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenRallyStart();
+        _cardSel = (int)FuelGrade.Diesel;
+        for (int i = 0; i < 20; i++) yield return null;
+        foreach (var x in VrTap(Key.I)) yield return x;
+        for (int i = 0; i < 30; i++) yield return null;
+        var (first, last) = LiaisonSpeech.CarRange();
+        VwCheck(_carTourOpen && _ctSpeech && _speechOn && _speechBeat == first, $"I on the DIESEL opens the speech's car part (open {_carTourOpen}, speech {_ctSpeech}, beat {_speechBeat}, first {first})");
+        float total = 0; for (int b = first; b <= last; b++) total += LiaisonSpeech.HoldSec(LiaisonSpeech.Beats[b]) * (b == last ? 2f : 1f);
+        int frames = 0; int grabbed = 0; int lastBeat = -1;
+        for (; frames < 60 * 200 && _carTourOpen; frames++)
+        {
+            yield return null;
+            if (_speechBeat != lastBeat)
+            {
+                lastBeat = _speechBeat;
+                for (int k = 0; k < 90 && _carTourOpen; k++) yield return null;
+                if (grabbed < 12 && (_speechBeat == first || _speechBeat == first + 2 || _speechBeat == first + 6 || _speechBeat == last)) { VwGrab(GetTree().Root, $"dinfo-{_speechBeat}"); grabbed++; }
+                VwLog("dinfo-beat", ("beat", _speechBeat), ("mode", _speechPrevMode), ("rpm", _car.Rpm), ("off", _speechCarOff));
+            }
+        }
+        VwLog("dinfo-end", ("frames", frames), ("seconds", frames / 60f), ("expected", total));
+        VwCheck(!_carTourOpen && !_speechOn && !_ctSpeech && _starter == null, $"the speech ends by itself and leaves nothing on (open {_carTourOpen}, speechOn {_speechOn})");
+        VwCheck(_card == TitleCard.RallyFuel || _card == TitleCard.Track, $"back on the fuel card or on to the track card (card {_card})");
+    }
+
+    /// <summary>Windowed scenario "kolkhoz-tour": T on the Ilyich's track card plays the film (the Hind, the walk, the speech) without the car's cards; the right arrow browses it to its end.</summary>
+    IEnumerable VwKolkhozTour()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        SetCheatUnlock(true);
+        foreach (var id in StoryScript.Ids) _campaign.MarkStorySeen(id);
+        foreach (var t in Tracks) _campaign.MarkTourSeen(t.id);
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenTrackCard(MenuItem.Race);
+        _cardSel = Array.FindIndex(Tracks, t => t.id == BriefingTrack);
+        for (int i = 0; i < 20; i++) yield return null;
+        foreach (var x in VrTap(Key.T)) yield return x;
+        for (int i = 0; i < 120; i++) yield return null;
+        VwCheck(!_droneWait && _heli != null, $"T starts in the Hind's flight with no black card (waiting {_droneWait}, hind {_heli != null})");
+        for (int i = 0; i < 60 * 150 && !_speechOn; i++) yield return null;
+        VwCheck(_speechOn && _heli != null && _speechNoCar && !_briefingTour, $"T plays the film with the car left out (speech {_speechOn}, hind {_heli != null}, noCar {_speechNoCar})");
+        var (first, last) = LiaisonSpeech.CarRange();
+        var seen = new System.Collections.Generic.List<int>();
+        bool carSeen = false; int firstBeat = _speechBeat;
+        for (int n = 0; n < 80 && _tourOpen && _speechOn; n++)
+        {
+            seen.Add(_speechBeat); if (_speechBeat >= first && _speechBeat <= last) carSeen = true;
+            for (int k = 0; k < 6; k++) yield return null;
+            if (n == 2) VwGrab(GetTree().Root, "ktour-3");
+            _speechBrowse = 1;
+            for (int k = 0; k < 6; k++) yield return null;
+        }
+        VwLog("ktour-seen", ("beats", string.Join(",", seen)), ("tourOpen", _tourOpen));
+        VwCheck(!carSeen && seen.Count > 30, $"the car's cards are skipped ({seen.Count} cards seen, car seen {carSeen})");
+        VwCheck(!_tourOpen, "Right on the last card ends the tour");
+    }
+
     IEnumerable VwRallyDirect(bool cards = false)
     {
         foreach (var x in VwWaitReady()) yield return x;
@@ -39,25 +236,21 @@ public partial class RaceScene
         Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
         yield return null; yield return null;
         _vwDrv.SetControl(false);
-        VwCheck(StoryActive && _briefingChain && _hud.StoryPages == 2 && _hud.StoryPage == 0 && !_hud.StoryTyping && _storyPressFrame <= opened + 2,
+        VwCheck(StoryActive && _briefingChain && _hud.StoryPages == 1 && _hud.StoryPage == 0 && !_hud.StoryTyping && _storyPressFrame <= opened + 2,
             $"the opening letter is up and a fresh press in its first frame is read: the page shows whole and does not turn (page {_hud.StoryPage}, typing {_hud.StoryTyping}, opened {opened}, read {_storyPressFrame})");
         VwCheck(_hud.BriefingOn, "the letter shows the briefing's keys (S SKIP BRIEFING, ESC BACK)");
         foreach (var x in VrShot("briefing-intro")) yield return x;
-        foreach (var x in VrTap(Key.Enter)) yield return x;
-        VwCheck(StoryActive && _hud.StoryPage == 1 && _hud.StoryTitle == "YOUR CAR", "Enter turns to YOUR CAR");
-        // a pad button and the key Steam Input makes of it, in one frame: one press (the page shows whole, it is not acknowledged at once)
+        VwCheck(!_campaign.StorySeen("intro"), "the opening letter is not marked before it is acknowledged");
+        // a pad button and the key Steam Input makes of it, in one frame: one press (the telegram's only page is whole, so it is acknowledged: ISSUED)
         _vwDrv.SetControl(true);
         Input.ParseInputEvent(VwPadB(JoyButton.A, true, _driver.Device)); Input.ParseInputEvent(VwKey(Key.Enter, true, 0));
         yield return null;
         Input.ParseInputEvent(VwPadB(JoyButton.A, false, _driver.Device)); Input.ParseInputEvent(VwKey(Key.Enter, false, 0));
         yield return null; yield return null;
         _vwDrv.SetControl(false);
-        VwCheck(StoryActive && _hud.StoryPage == 1 && !_hud.StoryTyping && !_storyAcked && _hud.StoryStamp == null, $"a pad press and its key twin in one frame count once: YOUR CAR shows whole, no stamp yet (acked {_storyAcked})");
-        VwCheck(!_campaign.StorySeen("intro"), "the opening letter is not marked before it is acknowledged");
-        foreach (var x in VrTap(Key.Enter)) yield return x;
         VwCheck(_storyAcked && _hud.StoryStamp == "ISSUED" && _hud.StoryStamped && _campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel), "the acknowledgement lands ISSUED: the letter is read, the car not yet");
         foreach (var x in VrTap(Key.Enter)) yield return x;      // (a second press under the stamp is no second acknowledgement)
-        VwCheck(StoryActive && _storyAcked && _hud.StoryPage == 1, "a press under the stamp changes nothing");
+        VwCheck(StoryActive && _storyAcked && _hud.StoryPage == 0, "a press under the stamp changes nothing");
         bool knock = false;
         for (int i = 0; i < 400 && StoryActive; i++) { yield return null; knock |= _carTourOpen && StoryActive; }
         VwCheck(knock, "the diesel is started under the ISSUED stamp before the letter goes");

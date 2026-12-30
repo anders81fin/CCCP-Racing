@@ -15,7 +15,7 @@ public partial class PhysicsTest
         GD.Print("Story: the Ministry's letters");
         string[] wanted = { "intro", "intro_posting", "post_atomgrad", "post_siberia", "post_bonus", "fuel_petrol", "fuel_rocket", "fuel_sputnik", "finale" };
         foreach (string id in wanted) Check(StoryScript.For(id) is { Length: > 0 }, $"story: beat {id} exists");
-        Check(StoryScript.For("intro").Length == 2 && StoryScript.For("intro_posting").Length == 2 && StoryScript.For("post_ilyich") == null && StoryScript.PostingOf("bonus") == "post_bonus" && StoryScript.FuelOf(FuelGrade.Rocket) == "fuel_rocket", "story: the opening letter has two pages and the posting two (the Kolkhoz has no letter of its own), the ids follow the tracks and fuels");
+        Check(StoryScript.For("intro").Length == 1 && StoryScript.For("intro_posting").Length == 2 && StoryScript.For("post_ilyich") == null && StoryScript.PostingOf("bonus") == "post_bonus" && StoryScript.FuelOf(FuelGrade.Rocket) == "fuel_rocket", "story: the opening letter (the telegram) has one page and the posting two (the Kolkhoz has no letter of its own), the ids follow the tracks and fuels");
         Check(StoryScript.For(StoryScript.FuelOf(FuelGrade.Diesel)) == null, "story: DIESEL has no page of its own (the car is in the opening letter)");
 
         Check(StoryScript.For("finale") is { Length: 3 } fin && fin[2].Stamp == "CASE CLOSED" && fin.Take(2).All(p => p.Stamp == null), "story: the finale has three pages and the CASE CLOSED stamp on the last only");

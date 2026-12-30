@@ -184,8 +184,11 @@ public partial class RaceScene
         if (OS.HasEnvironment("ENGINEDBG")) GD.Print($"mission failed: {reason} at {_clock:F2} s, lap {_timer.LapsDone + 1}, clock {_timer.LapTime:F2}");
     }
 
-    /// <summary>A wreck ends the run (the rally; not the school, not a LAN race), unless the plan already has the car.</summary>
-    bool WreckIsTheEnd => !InSchool && !InLanRace && _norms.Enabled && !PlanHasCar;
+    /// <summary>
+    /// A wreck no longer ends the rally's run (owner, 2026-12-30): a new Pyatyorka comes to the start line after ten seconds and the plan pays laps for it (DestroyedLaps, SeizedLaps); only when no lap is left
+    /// the plan's own ending follows (the GULAG, or the medal memo with a bronze). WreckToGulag (the old GAME OVER) is no longer reached.
+    /// </summary>
+    bool WreckIsTheEnd => false;
 
     /// <summary>The rally's wreck: no new car. The clock stops, the wreck burns (or steams) and the truck comes for the saboteur.</summary>
     void WreckToGulag(string reason)
@@ -230,6 +233,9 @@ public partial class RaceScene
         return true;
     }
 
+    /// <summary>The Socialist Rally's new car after a wreck comes to the start line, not to the road where the old one died.</summary>
+    bool RallyRespawnAtStart => !InSchool && !InLanRace && _norms.Enabled;
+
     /// <summary>Ten seconds are up: bring a new car, or end an exhausted plan.</summary>
     void EndWreck()
     {
@@ -239,7 +245,16 @@ public partial class RaceScene
             PlanOutOfLaps(alert: true);
             return;
         }
-        Rescue(0);
+        if (RallyRespawnAtStart)
+        {
+            // the rally: the new car stands on the start line (the lap in progress was voided with the wreck; it ends at the next crossing, as after a tow)
+            _rescue.Reset();
+            _car.Reset(_track.StartPos, _track.StartYaw);
+            _cam.Snap(_car.Pos);
+            _timer.ResetMovementHistory();
+            _timer.SkipToLine();
+        }
+        else Rescue(0);
         _car.Neutral = false;
         _health.Reset(true);
         _carVis.Damage?.Reset();
@@ -451,7 +466,27 @@ public partial class RaceScene
         _hud.GulagAsk = _gulagAsk; _hud.GulagYes = true;
         _snd.Volume = 0f;
         _carRadio.Suspend(true);
+        GulagAudioHush();
         if (OS.HasEnvironment("ENGINEDBG")) GD.Print($"GULAG screen at {_clock:F2} s: {_failReason}");
+    }
+
+    readonly System.Collections.Generic.List<(AudioStreamPlayer3D player, bool wasPaused)> _gulagHushed = new();
+
+    /// <summary>The GULAG screen and the medal memo are silent: the car's engine and the radio are off, and the world's own 3D sounds (tractors, bus, guard, lorry) would otherwise drone on at the last state they had
+    /// (their actors no longer tick when the screen comes up from the Party Meeting), the only thing left to hear. Measured 2026-12-30: 47.8 dB below full scale on the Diesel bus once the engine and radio were off.</summary>
+    void GulagAudioHush()
+    {
+        GulagAudioResume();
+        foreach (var node in FindChildren("*", "AudioStreamPlayer3D", true, false))
+            if (node is AudioStreamPlayer3D player) { _gulagHushed.Add((player, player.StreamPaused)); player.StreamPaused = true; }
+    }
+
+    /// <summary>The screen is left: the world's sounds go back as they were (a run goes on in the same world, or the title shows it).</summary>
+    void GulagAudioResume()
+    {
+        foreach (var (player, wasPaused) in _gulagHushed)
+            if (GodotObject.IsInstanceValid(player)) player.StreamPaused = wasPaused;
+        _gulagHushed.Clear();
     }
 
     /// <summary>GULAG screen: any key, mouse or joypad button returns to the Single Player menu.</summary>
@@ -466,7 +501,7 @@ public partial class RaceScene
             int answer = GulagAnswer(e);      // 1 YES, 2 NO, 0 the choice moved or nothing
             _hud.GulagYes = _gulagYes;
             if (answer == 0) return true;
-            _gulag = _gulagAsk = false;
+            _gulag = _gulagAsk = false; GulagAudioResume();
             _hud.GulagAsk = false;
             _overlayExitFrame = Engine.GetProcessFrames();
             if (answer == 1) { _chosenRunTrack = _trackId; _rallyFuelPicked = true; _forceReload = true; StartRallyRun(); }
@@ -476,7 +511,7 @@ public partial class RaceScene
         bool press = e is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true }
             or InputEventJoypadButton { Pressed: true };
         if (!press) return true;
-        _gulag = false;
+        _gulag = false; GulagAudioResume();
         _overlayExitFrame = Engine.GetProcessFrames();
         if (_lastPlayed == MenuItem.Race) ReturnRallyToTrackSelect();
         else if (_lastPlayed == MenuItem.Training) ReturnLapsToFuelSelect();

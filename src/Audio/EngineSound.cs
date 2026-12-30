@@ -29,6 +29,8 @@ public partial class EngineSound : Node
     public SurfaceType? Ground;
     public float Scrape;       // body on ground 0..1
     public float Volume = 0.8f;
+    /// <summary>A second, smoothly moving factor on the whole voice (0 silent, 1 as it is): the title's background lap fades its engine out while the car idles.</summary>
+    public float Gate = 1f;
     /// <summary>The rally's fuel: 0 diesel (a duller, heavier voice with the knock of the combustion), 1 petrol (the voice as it has always been), 2 rocket fuel
     /// (a turbo that spools up with the throttle and the revs, whistles and blows off on the lift).</summary>
     public int Grade = 1;
@@ -989,7 +991,7 @@ public partial class EngineSound : Node
             _hallJointPhase=(_hallJointPhase+Math.Abs(Speed)/(4*MixRate))%1;
             _hallJointNoise+=(noise-_hallJointNoise)*.06f;
             float joint=_hallJointNoise*MathF.Exp(-_hallJointPhase*35)*Math.Clamp(Speed/16,0,1)*.18f;
-            float dry=(machinery*SoundBalance.EngineGain*(FiveCylinder?SputnikLoudness:1f)+(road+joint*_hallMix)*SoundBalance.RoadGain)*Volume;
+            float dry=(machinery*SoundBalance.EngineGain*(FiveCylinder?SputnikLoudness:1f)+(road+joint*_hallMix)*SoundBalance.RoadGain)*Volume*Gate;
             float echo=_hallEcho[(_hallCursor+4096-1000)%4096]*.12f+_hallEcho[(_hallCursor+4096-2200)%4096]*.08f;
             _hallEcho[_hallCursor]=dry;_hallCursor=(_hallCursor+1)%4096;
             return Math.Clamp(dry+echo*_hallMix,-1f,1f);

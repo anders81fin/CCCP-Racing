@@ -12,7 +12,7 @@ namespace CCCPRacing.Race;
 
 /// <summary>
 /// Windowed replay-viewer scenarios (flag --viewer-windowed=NAME in a child game started from PhysicsTest.tscn; PhysicsTest.ViewerWindowed.cs launches and judges them).
-/// Ownership part (this file): the production PixelFrame + LoadingCover path, real input events through the window's viewport, and the
+/// Ownership part (this file): the production PixelFrame + launch loading card path, real input events through the window's viewport, and the
 /// track-loading card, against the session owner (RaceScene.ReplayViewer.cs). The GPU/frame part is RaceScene.ViewerWindowedGpu.cs.
 /// The child starts as PhysicsTest.tscn, adds a driver under the root and changes to the real Main.tscn (PixelFrame); the driver survives the change
 /// and runs the script beside the live scene (it keeps running while the live scene is Disabled). Line format: "VIEWERWIN: tag|key=value|...".
@@ -104,7 +104,7 @@ public partial class RaceScene
 
     // ------------------------------------------------------------------ entry (called by the one-line hook in PhysicsTest._Ready)
 
-    /// <summary>Child entry: a driver beside the scene, then the real Main scene (PixelFrame, LoadingCover).</summary>
+    /// <summary>Child entry: a driver beside the scene, then the real Main scene (PixelFrame with its launch loading card).</summary>
     public static void ViewerWindowedBegin(Node host)
     {
         var tree = host.GetTree();
@@ -175,6 +175,11 @@ public partial class RaceScene
             "rally-start" => live.VwRallyStart(false),
             "rally-briefing-cross-track" => live.VwBriefingCrossTrack(),
             "rally-direct" => live.VwRallyDirect(),
+            "heli-look" => live.VwHeliLook(),
+            "heli-flow" => live.VwHeliFlow(),
+            "diesel-info" => live.VwDieselInfo(),
+            "kolkhoz-tour" => live.VwKolkhozTour(),
+            "wreck-respawn" => live.VwWreckRespawn(),
             "rally-newfuel" => live.VwRallyDirect(true),
             "rally-briefing-back" => live.VwBriefingBack(),
             "rally-briefing-skip" => live.VwBriefingSkip(),
@@ -404,8 +409,8 @@ public partial class RaceScene
 
     PixelFrame VwPixelFrame() => GetParent()?.GetParent() as PixelFrame;
     static object VwField(object o, string name) => o?.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(o);
-    LoadingCover VwCover() => VwField(VwPixelFrame(), "_cover") as LoadingCover;
-    bool VwCoverNotice() => VwField(VwPixelFrame(), "_coverIntro") is true;
+    /// <summary>The launch's loading card (PixelFrame.BootWithCard) while it is up: null once it starts to dissolve (TrackLoadingScreen.Dissolve clears Active at once).</summary>
+    static TrackLoadingScreen VwBootCard() => TrackLoadingScreen.Active is { IsBoot: true } c ? c : null;
 
     IEnumerable VwWaitReady(int maxFrames = 60 * 60)
     {
@@ -455,103 +460,74 @@ public partial class RaceScene
         }
     }
 
-    // ------------------------------------------------------------------ scenario: the real cover with the launch notice (title)
+    // ------------------------------------------------------------------ scenario: the launch loading card (title)
 
-    /// <summary>Task 1 (a)/(b)/(c) on the production start-up path: LoadingCover + the TEST VERSION notice, so the world resumes in CloseCoverIntro before the cover is Gone.</summary>
+    /// <summary>
+    /// The production start-up path (PixelFrame.BootWithCard, 2026-12-30: the C64 cover and the TEST VERSION notice are gone): while the launch card is up the live world is Disabled
+    /// and a viewer open is refused without touching anything; when the world is built it resumes at once under the dissolving card and a viewer opens, plays and closes as usual.
+    /// </summary>
     IEnumerable VwCoverIntro()
     {
         var lap = VwFixtureLap(VlArg("--vw-lap") ?? _trackId);
         if (lap == null) { VwLog("fatal", ("why", "no fixture lap")); yield break; }
-        // wait for the cover
         int w = 0;
-        while ((VwCover() == null || _hud == null) && w++ < 60 * 30) yield return null;
-        VwCheck(VwCover() != null, "the production PixelFrame created a LoadingCover (windowed, --cover)");
-        VwCheck(ProcessMode == ProcessModeEnum.Disabled, $"start-up phase: the live world is Disabled under the cover (mode {ProcessMode})");
-        // (a) refused at start-up, touches nothing
-        for (int attempt = 0; attempt < 3; attempt++)
-        {
-            string before = VwTouch();
-            var s0 = OpenReplayViewer(lap, out string err);
-            string after = VwTouch();
-            VwCheck(s0 == null && !string.IsNullOrEmpty(err), $"start-up phase #{attempt + 1}: the open is refused with a reason ({err})");
-            VwCheck(before == after, $"start-up phase #{attempt + 1}: a refused open touched nothing" + (before == after ? "" : " [changed]"));
-            foreach (var x in VwFrames(90)) yield return x;
-        }
-        // wait for the launch notice over the cover, press Enter until the production code resumes the world (CloseCoverIntro)
+        while ((VwBootCard() == null || _hud == null) && w++ < 60 * 30) yield return null;
+        var card = VwBootCard();
+        VwCheck(card != null, "the production PixelFrame showed the launch loading card (windowed, --cover)");
+        VwCheck(ProcessMode == ProcessModeEnum.Disabled, $"start-up phase: the live world is Disabled under the card (mode {ProcessMode})");
+        // refused at start-up, touches nothing; the frame the card starts to dissolve (Active cleared) is watched on its own: the world resumes in that very frame
+        int attempts = 0, refusedOk = 0; bool dissolving = false; ProcessModeEnum modeAtDissolve = ProcessModeEnum.Disabled; bool aliveAtDissolve = false;
         w = 0;
-        while (!(VwCoverNotice() && StartupIntroVisible) && w++ < 60 * 40) yield return null;
-        VwLog("intro", ("frames_waited", w), ("cover_intro", VwCoverNotice()), ("notice_visible", StartupIntroVisible), ("mode", ProcessMode));
-        VwCheck(VwCoverNotice() && StartupIntroVisible, "the launch notice is shown above the cover (PixelFrame._coverIntro)");
-        var cover = VwCover();
-        VwCheck(ProcessMode == ProcessModeEnum.Disabled, "while the notice is up the world is still Disabled");
+        while (w++ < 60 * 120)
         {
-            string before = VwTouch();
-            var s0 = OpenReplayViewer(lap, out string err);
-            VwCheck(s0 == null && before == VwTouch(), $"with the notice up: the open is refused and touches nothing ({err})");
-        }
-        ulong goneFrame = 0; string goneInfo = null; ReplayViewerSession session = null; ProcessModeEnum goneMode = ProcessModeEnum.Inherit; ReplayViewerState goneState = ReplayViewerState.Closed; bool gone = false;
-        cover.Gone += () => { gone = true; goneFrame = Engine.GetProcessFrames(); goneMode = ProcessMode; goneState = session?.State ?? ReplayViewerState.Closed; goneInfo = $"mode {ProcessMode}, viewer {(session == null ? "none" : session.State.ToString())}"; };
-        _vwDrv.SetControl(true);
-        w = 0;
-        while (ProcessMode != ProcessModeEnum.Inherit && w++ < 60 * 10)
-        {
-            if (w % 30 == 1) { Input.ParseInputEvent(VwKey(Key.Enter, true, 0)); }
-            else if (w % 30 == 3) { Input.ParseInputEvent(VwKey(Key.Enter, false, 0)); }
+            if (VwBootCard() == null) { modeAtDissolve = ProcessMode; aliveAtDissolve = IsInstanceValid(card); dissolving = aliveAtDissolve; break; }
+            if (w % 4 == 0 && attempts < 3)
+            {
+                string before = VwTouch();
+                var s0 = OpenReplayViewer(lap, out string err);
+                attempts++;
+                bool ok = s0 == null && !string.IsNullOrEmpty(err) && before == VwTouch();
+                if (ok) refusedOk++; else s0?.Close();
+            }
             yield return null;
         }
-        _vwDrv.SetControl(false);
-        bool fading = IsInstanceValid(cover) && !gone;
-        VwLog("resumed", ("frames", w), ("mode", ProcessMode), ("cover_alive", IsInstanceValid(cover)), ("gone", gone), ("cover_alpha", IsInstanceValid(cover) ? cover.Modulate.A : -1f));
-        VwCheck(ProcessMode == ProcessModeEnum.Inherit && fading, $"CloseCoverIntro resumed the world (Inherit) while the cover is still fading (mode {ProcessMode}, cover alive {IsInstanceValid(cover)}, Gone seen {gone})");
-        if (!fading) yield break;
+        VwCheck(attempts > 0 && refusedOk == attempts, $"start-up phase: every open under the card was refused with a reason and touched nothing ({refusedOk} of {attempts})");
+        VwLog("resumed", ("frames", w), ("mode", modeAtDissolve), ("card_alive", aliveAtDissolve));
+        VwCheck(modeAtDissolve == ProcessModeEnum.Inherit && dissolving, $"the world resumed (Inherit) in the frame the card starts to dissolve (mode {modeAtDissolve}, card alive {aliveAtDissolve})");
+        if (!dissolving) yield break;
         var sigBeforeOpen = VwSig();
-        session = VwOpen(lap, "cover-intro", out string openErr);
-        VwCheck(session != null, $"the viewer opened over the fading cover (error {openErr})");
+        var session = VwOpen(lap, "cover-intro", out string openErr);
+        VwCheck(session != null, $"the viewer opened over the dissolving card (error {openErr})");
         if (session == null) yield break;
-        // during the fade PixelFrame gives all input to the cover (LoadingCover.Press), not RawInput: production behaviour, labelled
-        int fadeRouted0 = session.RoutedInputCount; var fadeSig0 = VwSig();
-        int fadeFrames = 0;
-        while (!gone && fadeFrames < 60 * 3)
-        {
-            if (fadeFrames < 6) Input.ParseInputEvent(VwKey(Key.Enter, fadeFrames % 2 == 0));      // (the cover takes it)
-            fadeFrames++; yield return null;
-        }
-        VwLog("fade", ("frames", fadeFrames), ("session_state_at_gone", goneState), ("routed_during_fade", session.RoutedInputCount - fadeRouted0), ("sig_diff", VwDiff(fadeSig0, VwSig())));
-        VwCheck(gone, "the cover's Gone fired while the viewer was open");
-        VwCheck(goneMode == ProcessModeEnum.Disabled, $"at Gone (PixelFrame's handler has run CoverSetsProcessMode(Inherit)) the live ProcessMode is still Disabled [{goneInfo}]");
-        VwCheck(goneState is ReplayViewerState.Building or ReplayViewerState.Playing, $"Gone fired with the viewer Building or Playing (was {goneState})");
-        VwCheck(goneState == ReplayViewerState.Building, $"the fade ended while the viewer was still Building (was {goneState}; Playing would also keep the world frozen)");
-        VwCheck(VwDiff(fadeSig0, VwSig(), "mode") == "" , "the fade (input to the cover): the live scene did not change");
-        // (b) after the cover is gone: Building (if still), Playing
-        if (session.State == ReplayViewerState.Building) foreach (var x in VwMatrixPhase(session, "cover-intro building (after Gone)")) yield return x;
+        w = 0; while (IsInstanceValid(card) && w++ < 60 * 5) yield return null;
+        VwCheck(!IsInstanceValid(card), "the launch card is freed after its dissolve");
+        if (session.State == ReplayViewerState.Building) foreach (var x in VwMatrixPhase(session, "cover-intro building (after the card)")) yield return x;
         w = 0; while (session.State == ReplayViewerState.Building && w++ < 60 * 120) yield return null;
         VwCheck(session.State == ReplayViewerState.Playing, $"the viewer reached Playing (state {session.State}, error {session.Error})");
         if (session.State != ReplayViewerState.Playing) { session.Close(); yield break; }
-        VwCheck(ProcessMode == ProcessModeEnum.Disabled, "Playing: the live ProcessMode is still Disabled after the cover is gone");
+        VwCheck(ProcessMode == ProcessModeEnum.Disabled, "Playing: the live world is frozen while the viewer plays");
         foreach (var _ in VwFrames(40)) yield return null;
         foreach (var x in VwMatrixPhase(session, "cover-intro playing")) yield return x;
         foreach (var x in VwFloodClose(session, sigBeforeOpen, "cover-intro close")) yield return x;
         foreach (var x in VwControl("cover-intro")) yield return x;
-        // (c) more rapid cycles from the title: close at once, close in the middle of the build
+        // more rapid cycles from the title: close at once, close in the middle of the build
         foreach (var x in VwRapidCycles(lap, "cover-intro")) yield return x;
     }
 
-    // ------------------------------------------------------------------ scenario: --start under the cover (racing), also the refusal during the fade
+    // ------------------------------------------------------------------ scenario: --start under the launch card (racing), also the refusal while the card is up
 
     IEnumerable VwCoverStart()
     {
         var lap = VwFixtureLap(VlArg("--vw-lap") ?? _trackId);
         if (lap == null) { VwLog("fatal", ("why", "no fixture lap")); yield break; }
         int w = 0;
-        while ((VwCover() == null || _hud == null) && w++ < 60 * 30) yield return null;
-        var cover = VwCover();
-        VwCheck(cover != null && ProcessMode == ProcessModeEnum.Disabled, $"start-up: the production cover is up and the live world is Disabled (mode {ProcessMode})");
-        bool gone = false; ProcessModeEnum goneMode = ProcessModeEnum.Disabled;
-        if (cover != null) cover.Gone += () => { gone = true; goneMode = ProcessMode; };
-        // Without the notice the cover fades as soon as it is ready: the world is Disabled during the whole fade and resumes only at Gone. Open must be refused at every frame of it.
-        int refused = 0, attempts = 0; bool refusedInFade = false; ulong fadeSeen = 0;
+        while ((VwBootCard() == null || _hud == null) && w++ < 60 * 30) yield return null;
+        var card = VwBootCard();
+        VwCheck(card != null && ProcessMode == ProcessModeEnum.Disabled, $"start-up: the launch card is up and the live world is Disabled (mode {ProcessMode})");
+        // While the card is up the world is Disabled: an open must be refused every time and touch nothing.
+        int refused = 0, attempts = 0;
         w = 0;
-        while (!gone && w++ < 60 * 60)
+        while (VwBootCard() != null && w++ < 60 * 120)
         {
             if (w % 15 == 0)
             {
@@ -559,15 +535,13 @@ public partial class RaceScene
                 var s0 = OpenReplayViewer(lap, out string err);
                 attempts++;
                 if (s0 == null && before == VwTouch()) refused++;
-                if (IsInstanceValid(cover) && cover.Modulate.A < 0.999f) { refusedInFade = true; fadeSeen++; }
                 else if (s0 != null) { s0.Close(); }
             }
             yield return null;
         }
-        VwLog("startup-refusals", ("attempts", attempts), ("refused_untouched", refused), ("during_fade_seen", fadeSeen));
-        VwCheck(attempts > 0 && refused == attempts, $"start-up: every open attempt under the cover was refused and touched nothing ({refused} of {attempts})");
-        VwCheck(refusedInFade, "start-up: at least one refused attempt happened while the cover was already fading (world still Disabled)");
-        VwCheck(gone && goneMode == ProcessModeEnum.Inherit, $"no viewer: Gone resumes the world (CoverSetsProcessMode applies at once; mode {goneMode})");
+        VwLog("startup-refusals", ("attempts", attempts), ("refused_untouched", refused));
+        VwCheck(attempts > 0 && refused == attempts, $"start-up: every open attempt under the card was refused and touched nothing ({refused} of {attempts})");
+        VwCheck(ProcessMode == ProcessModeEnum.Inherit, $"no viewer: the world resumes as the card dissolves (mode {ProcessMode})");
         foreach (var x in VwRacingFlow(lap, "cover-start", withStick: true)) yield return x;
     }
 
@@ -719,7 +693,7 @@ public partial class RaceScene
         var lap = VwFixtureLap(VlArg("--vw-lap") ?? _trackId);
         if (lap == null) { VwLog("fatal", ("why", "no fixture lap")); yield break; }
         int w = 0;
-        while (VwCover() != null && w++ < 60 * 90) yield return null;
+        while (VwBootCard() != null && w++ < 60 * 90) yield return null;
         while (_state != State.Racing && w++ < 60 * 150) yield return null;
         foreach (var _ in VwFrames(30)) yield return null;
         VwCheck(_state == State.Racing, $"loadcard-a: racing before the card (state {_state})");
@@ -742,7 +716,7 @@ public partial class RaceScene
         var lap = VwFixtureLap(VlArg("--vw-lap") ?? _trackId);
         if (lap == null) { VwLog("fatal", ("why", "no fixture lap")); yield break; }
         int w = 0;
-        while (VwCover() != null && w++ < 60 * 90) yield return null;
+        while (VwBootCard() != null && w++ < 60 * 90) yield return null;
         while (_state != State.Racing && w++ < 60 * 150) yield return null;
         foreach (var _ in VwFrames(30)) yield return null;
         var sigBefore = VwSig();

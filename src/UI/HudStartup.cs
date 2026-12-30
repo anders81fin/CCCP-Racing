@@ -15,9 +15,10 @@ public partial class Hud
     public bool StartupVideoOnly => _startupBannerAge >= 0 && _startupBannerAge < VideoHoldTime;
     public bool StartupArchivePending => _startupBannerAge >= 0 && _startupBannerAge < ArchiveStartTime;
 
-    public void BeginStartupBanner()
+    /// <summary>head: seconds of the bare-world hold already spent (the launch card dissolving over the world).</summary>
+    public void BeginStartupBanner(float head = 0f)
     {
-        _startupBannerAge = 0;
+        _startupBannerAge = head;
         _menuTextClock = 0;
     }
 

@@ -104,6 +104,14 @@ public static class LanBallot
         /// <summary>The first drum starts at <see cref="Drum"/>; every further drum (a tied fuel, track, damage or obstacle vote) follows after this long.</summary>
         public const float DrumSlot = DrumSpin + DrumHold;
 
+        /// <summary>The host's decision: no tally and no drum, the decision card opens at once, then the grid.</summary>
+        public Timeline(bool hostDecided)
+        {
+            Tally = Drum = Announce = 0;
+            Grid = AnnounceHold;
+            End = Grid + GridHold;
+        }
+
         public Timeline(int ballots, bool drum) : this(ballots, drum ? 1 : 0) { }
 
         public Timeline(int ballots, int drums)

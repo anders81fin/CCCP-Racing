@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.944**: [v0.944](https://github.com/anders81fin/CCCP-Racing/tree/v0.944).
+Source for version **0.945**: [v0.945](https://github.com/anders81fin/CCCP-Racing/tree/v0.945).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track
@@ -66,7 +66,7 @@ PARTY MEETING settings use compact OFF/ON switches for boolean choices: Left sel
 Car radio: Backspace on/off; in PARTY MEETING > SETTINGS > SOUNDS choose the STATION row and use left/right to change stations (RADIO on/off and RADIO VOLUME are there too). Stations are the mp3 files in
 `assets/music/radio/` (sorted by file name; the file name is shown as the song title), and the menu's theme song, "He katsoivat länteen", is the last station: sixth of six.
 
-Title menu: SINGLE PLAYER (DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS), MULTIPLAYER, SETTINGS, PARTY OFFICE (KGB FILES: PERSONNEL,
+Title menu: SINGLE PLAYER (STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS), MULTIPLAYER, SETTINGS, PARTY OFFICE (KGB FILES: PERSONNEL,
 LEADERBOARDS with the 10 fastest laps and their drivers, RECORDINGS; CREDITS; RESIGN). A first launch stands on SINGLE PLAYER > SOCIALIST RALLY;
 after that the menu stands on the mode you played last, also between launches. A hint box explains the selected mode (the rally's: beat lap norms to earn medals) and, for the top row,
 MULTIPLAYER (LAN / INTERNET opens the LAN RACE start, SOCIALIST COMPETITION the local game on one screen; Esc comes back to MULTIPLAYER) and PARTY OFFICE (driver files, records and saved replays). Esc or B always goes back ONE step with your
@@ -89,8 +89,8 @@ LAN RACE (title menu): up to 6 players race on the local network with the rally'
 vehicles and hazards. Cars collide with one another and the world; damage affects engine power,
 and a wreck respawns after ten seconds. The host simulates all cars and actors and validates laps;
 clients predict their own steering and reconcile with the host. One hosts, the others join from the list
-of games found on the network or by typing the host's IP. Players vote for the track
-from those opened by the host's medals, plus power, damage and fuel. Ties use a lottery.
+of games found on the network or by typing the host's IP. The host chooses the track
+from those opened by the host's medals, plus power, damage and fuel and the other rules.
 The connection stays intact while all machines load the selected track. Race results lead
 to session standings by victories; the host chooses another race or ends the session
 with a shared champion screen. The host's firewall must allow UDP 24105
@@ -115,7 +115,7 @@ driven anticlockwise, ice, packed and deep snow, soft snow banks, the frozen riv
 with its MiKs, the labour camp, snowploughs) and BONUS
 (tracks/bonus.json), opened by a gold on any track. A rally bronze opens
 the next track for STAKHANOV LAPS, its SOCIALIST RALLY takes a silver. The track card in STAKHANOV LAPS and
-the rally chooses, opening on the first track, a locked one in black and white (LAN votes among the host's available tracks). The DRIVING SCHOOL (SINGLE PLAYER) teaches car control on Ilyich's Lamp: the clutch start,
+the rally chooses, opening on the first track, a locked one in black and white (a LAN race uses the host's choice). The DRIVING SCHOOL (Party Meeting, ESC during a run) teaches car control on Ilyich's Lamp: the clutch start,
 steering, brakes, the slide techniques, R. Each track has its own rally school, offered before a
 rally there, with only what is new on it (Ilyich's Lamp and Poligon 17 so far); Stakhanov laps have none. The title's LEADERBOARD and record-lap replay cover every track. Medals per
 track in user://campaign.cfg (bronze 4 norms, silver 7, gold the plan). In the rally a lap strictly under the bronze norm's time takes a run straight to the bronze (4 norms, never
@@ -150,9 +150,10 @@ Left/Right browses the other fuels without changing the car or track, and Esc (p
 Existing known-fuel results are retained; unknown legacy results stay unclassified. The first upgraded save preserves the original
 Stakhanov board as `leaderboard_<track>_stakhanov.cfg.before-fuel-top10`. LAN sharing includes all fuel boards in the lobby.
 I INFO (a pad: Y) on the rally's FUEL card plays the car of the highlighted fuel as a CAR TOUR (RaceScene.CarTour.cs, the scripts in CarTourScript.cs): a black card, close-ups with a dry caption each, the engine revved and lifted so that its voice, whistle, pops and smoke are heard, and a card of its data. A locked fuel's tour can be watched; Esc (a pad: B) skips it back to the card and no key starts a run from it; nothing is raced or recorded. Test hooks: `--car-tour=diesel|petrol|rocket|sputnik` (with `--car-tour-nocard`, `--car-tour-at=SECONDS` and `--car-tour-check`).
-Beat the last norm and you move on (the next track is under construction); run out of laps, kill the engine
-(it has health: crashes hurt it, smoke at 25 %, oil at 0 %) or get the car destroyed
-(tank shell, missile, a crashing MiK-21) and the truck takes you to the gulag. Training laps
+Beat the last norm and you move on (the next track is under construction); run out of laps and the truck takes you to the gulag.
+A car with no health left (crashes hurt it, smoke at 25 %, oil at 0 %) or a destroyed car
+(tank shell, missile, a crashing MiK-21) is replaced by a new one on the start line after ten
+seconds, and the plan pays for it: two laps for a destroyed car, one for a seized engine. Training laps
 are forgiving. Two of the babushkas are somebody's mother — you'll find out.
 
 Changing the road's shape archives the old record and leaderboard as `*_v02` files (never

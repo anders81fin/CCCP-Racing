@@ -21,7 +21,7 @@ public partial class Babushkas : Node3D
 
     const float TriggerDistance = 12f;
     const float TriggerSpeed = 11f;          // m/s, ~40 km/h
-    const float SizeScale = 1.6f;               // cartoon-sized so she reads from the high camera
+    const float SizeScale = 1.2f;               // 2026-12-30: 1.2 (was 1.6), nearer the real size of the doors and the car; still a little cartoon-sized for the high camera
     const float Radius = 0.45f * SizeScale;
     /// <summary>Her collision radius (m) against the car's body circles.</summary>
     public const float BodyRadius = Radius;

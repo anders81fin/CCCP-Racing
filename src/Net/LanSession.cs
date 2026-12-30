@@ -68,7 +68,8 @@ public class LanReveal
             return l;
         }
     }
-    public LanBallot.Timeline Timeline => new(Ballots.Count, Draws.Count);
+    /// <summary>The host decides everything: the decision card opens at once (no tally, no drum), then the grid.</summary>
+    public LanBallot.Timeline Timeline => new(true);
 }
 
 public class LanResult
@@ -333,7 +334,6 @@ public partial class LanSession : Node
         Broadcast(Msg.Left, w => { w.Write(id); w.Write(p.Name); });
         PlayerLeft?.Invoke(id, p.Name);
         RefreshOptions();
-        if (State == Phase.Ballot && Players.Values.All(x => x.Voted)) Tally();
         if(State==Phase.Loading) TryFinishLoading();
         CheckRaceOver();
         _dirty = true;
@@ -753,38 +753,46 @@ public partial class LanSession : Node
         return true;
     }
 
-    /// <summary>The own ballot (power in percent): to the host only.</summary>
+    /// <summary>
+    /// The host's decision for the race (power in percent, rules, track). Only the host decides: a comrade never sends one, and a vote that still
+    /// arrives from a joined peer is ignored. The decision is counted at once; nothing is drawn by lot (the grid order is the one lot left).
+    /// </summary>
     public void Vote(int pct, bool damage = true, bool fuel = false, string track = null, bool obstacles = true)
     {
-        if (State != Phase.Ballot) return;
+        if (State != Phase.Ballot || !IsHost) return;
         track ??= TrackOptions[0];
-        if (IsHost) CastVote(Players[1], pct, damage, fuel, track, obstacles);
-        else Send(1, Msg.Vote, w => { w.Write((ushort)pct); w.Write(damage); w.Write(fuel); w.Write(track); w.Write(obstacles); });
+        CastVote(Players[1], pct, damage, fuel, track, obstacles);
     }
+
+    /// <summary>Host: the choice as it stands on the host's own card; it is the decision when the time is up (the UI keeps it current).</summary>
+    public (int pct, bool damage, string track, bool obstacles)? HostDraft;
 
     void CastVote(LanPlayer p, int pct, bool damage, bool fuel, string track, bool obstacles)
     {
+        if (p.Id != 1) { Log($"{p.Name}: a vote from a comrade is ignored, the host decides"); return; }
         if (State != Phase.Ballot || p.Voted || !LanRace.ValidFuel(pct) || !FuelOffered(pct) || !TrackOptions.Contains(track)) return;
         p.Voted = true;
         p.Vote = pct;
         p.DamageVote = damage; p.FuelVote = false; p.TrackVote=track; p.ObstaclesVote=obstacles;
-        Log($"{p.Name} voted");
+        Log($"{p.Name} (host) decided: {pct}%, damage {damage}, obstacles {obstacles}, track {track}");
         _dirty = true;
-        if (Players.Values.All(x => x.Voted)) Tally();
-    }
-
-    /// <summary>Host: the 60 s are up; whoever has not submitted is NOT VOTED (no default ballot).</summary>
-    internal void BallotDeadline(double now)
-    {
-        if (!IsHost || State != Phase.Ballot || now < BallotEndsHost) return;
-        Log($"ballot deadline: {Players.Values.Count(p => !p.Voted)} of {Players.Count} NOT VOTED");
         Tally();
     }
 
+    /// <summary>Host: the time is up and the host has not confirmed: the choice on the host's card stands (never a draw); with no card, the first track and fuel on offer, rules ON.</summary>
+    internal void BallotDeadline(double now)
+    {
+        if (!IsHost || State != Phase.Ballot || now < BallotEndsHost) return;
+        var d = HostDraft;
+        int pct = d is { } dd && LanRace.ValidFuel(dd.pct) && FuelOffered(dd.pct) ? dd.pct : OfferedFuels.FirstOrDefault();
+        string track = d is { } dt && TrackOptions.Contains(dt.track) ? dt.track : TrackOptions[0];
+        Log("ballot deadline: the host's own choice stands");
+        CastVote(Players[1], pct, d?.damage ?? true, false, track, d?.obstacles ?? true);
+    }
+
     /// <summary>
-    /// Host: count the ballots, draw the drum and the grid, fix GO; everyone gets the same count.
-    /// Only submitted ballots count; the unsubmitted keep their grid place and show NOT VOTED.
-    /// With no ballot at all the drum draws among every fuel, both rules and every host track.
+    /// Host: take the host's decision, draw the grid and fix GO; everyone gets the same count.
+    /// Only the host's ballot counts, so there is no tie and no drum; the comrades keep their grid place.
     /// </summary>
     void Tally()
     {

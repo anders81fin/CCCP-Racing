@@ -1,4 +1,5 @@
 using System;
+using CCCPRacing.Track;
 using CCCPRacing.UI;
 using Godot;
 
@@ -42,6 +43,11 @@ public partial class RaceScene
     ulong _briefingKeyFrame;
     /// <summary>The Ilyich tour's opening (seconds of the barn before the flight) and its last shot (seconds back at the barn after the finish line); the other tracks' name stays over the flight's first seconds.</summary>
     const float BriefingOpenSec = 3.5f, BriefingEndSec = 3.0f;
+    /// <summary>The Kolkhoz opening's Hind (HeliArrival.cs): it brings the comrade before the barn shot; null where there is none.</summary>
+    HeliArrival _heli;
+    /// <summary>The seconds before the flight: the Hind's arrival (when it is there) and the barn shot.</summary>
+    float BriefingOpening => (_heli?.Duration ?? 0f) + BriefingOpenSec;
+
     /// <summary>The tour's lap is over and the last shot holds on the barn (the tour's clock when it began; -1: not yet).</summary>
     float _briefingEndAt = -1f;
     /// <summary>After the ISSUED thud the engine starts under the stamp for this long before the cut to the car.</summary>
@@ -65,7 +71,8 @@ public partial class RaceScene
     bool BriefingFilm => _briefingTour && _tourRunMode != null;
 
     /// <summary>The briefing's tour on the Ilyich: it opens on the barn and its last shot is the barn again (fitted to the Ilyich's start, the pilot).</summary>
-    bool BriefingAtBarn => BriefingFilm && _trackId == BriefingTrack;
+    /// <summary>2026-12-30: the T TOUR of the Ilyich, opened by hand, is the same film (the Hind, the walk and the speech) without the car's cards (_speechNoCar).</summary>
+    bool BriefingAtBarn => (BriefingFilm || _tourOpen && !_briefingTour && _tourRunMode == null) && _trackId == BriefingTrack;
 
     /// <summary>The opening's start goes to the Ilyich with nothing to ask (only DIESEL and the first track open, no saved rally there).</summary>
     bool BriefingStartDecided => OnlyDieselOpen() && OnlyFirstRallyTrackOpen() && !RallyResume.Exists(FileDir, BriefingTrack, _rallyFuel);
@@ -83,7 +90,11 @@ public partial class RaceScene
     bool PlayRallyIntro(Action then)
     {
         if (!BriefingFree) return false;
-        if (!BeginBriefing(BriefingKind.Opening, "intro", FuelGrade.Diesel, "intro_posting", then)) return false;
+        // 2026-12-30 (owner): the telegram is followed at once by the Kolkhoz opening film (the Hind, the walk, the officer's speech with the car's presentation); the DIESEL INFO and the posting letter are not
+        // shown any more (the speech tells what they told), and are marked seen with the telegram so that nothing asks for them later.
+        if (!BeginBriefing(BriefingKind.Opening, "intro", null, null, then)) return false;
+        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
+        _campaign.MarkStorySeen("intro_posting");
         _briefingOpener = default;      // (opened from the SOCIALIST RALLY row)
         return true;
     }
@@ -280,12 +291,14 @@ public partial class RaceScene
     /// </summary>
     bool BriefingRawInput(InputEvent e)
     {
-        if (!BriefingPresentation) return false;
+        if (!BriefingPresentation) return SpeechRawInput(e);      // (the T TOUR's speech takes the arrows too)
+        if (SpeechRawInput(e)) return true;
         if (e is InputEventJoypadButton jb) PadSeen(jb.Device, jb.Pressed);
         else if (e is InputEventKey { Pressed: true } k0 && k0.Device != PadKeyDevice) _padMode = false;
         bool back = e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start or JoyButton.Back };
-        bool skip = e is InputEventKey { Pressed: true, Echo: false } sk && (sk.Keycode == Key.S || sk.PhysicalKeycode == Key.S) && !sk.AltPressed && !sk.CtrlPressed
-            || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X };
+        bool skip = !_briefingHeliFilm && (e is InputEventKey { Pressed: true, Echo: false } sk && (sk.Keycode == Key.S || sk.PhysicalKeycode == Key.S) && !sk.AltPressed && !sk.CtrlPressed
+            || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X });
+        if (_briefingHeliFilm && back) { back = false; skip = true; }      // (the opening film has one key: Esc / B / Start / VIEW skip)
         if (!back && !skip) return false;      // (the letter's pages; in the films A/Enter does nothing: CarTourInput, TourInput)
         if (_previewReload) return true;      // (the track is being built for the tour: a moment)
         ulong frame = Engine.GetProcessFrames();
@@ -304,9 +317,16 @@ public partial class RaceScene
         if (_briefingPending != 0)
         {
             int what = _briefingPending; _briefingPending = 0;
-            if (BriefingPresentation) { if (what == 1) BriefingBack(); else BriefingSkip(); }
+            if (BriefingPresentation)
+            {
+                if (what == 1) BriefingBack();
+                else if (_briefingHeliFilm && !_speechOn && _heliFlight != null) _sc.Sim = HeliArrivalFlight.IntroSec + _heliFlight.FilmSec + 0.05f;      // (SKIP ARRIVAL: the Hind and the walk are over, on to the officer's first words)
+                else BriefingSkip();
+            }
         }
         _hud.BriefingOn = BriefingPresentation && !(_ctBridge && _story == null);
+        _hud.BriefingSkipArrival = _briefingHeliFilm && !_speechOn;
+        _hud.BriefingHeliFilm = _briefingHeliFilm;
         if (_briefingChain && (_state != State.Title || _story == null && !_carTourOpen))
         {
             BriefingLog("dropped (nothing on the screen)");
@@ -335,8 +355,10 @@ public partial class RaceScene
     {
         if (!BriefingAtBarn) return false;
         float k;
+        if (_briefingHeliFilm) return HeliFilmCamera(dt);      // (the Hind's film and the officer's speech: RaceScene.LiaisonSpeech.cs)
+        float heli = _heli?.Duration ?? 0f;
         if (_briefingEndAt >= 0) k = 1f;      // the last shot: where the opening came to rest
-        else if (_droneT < _droneDelay) k = Mathf.SmoothStep(0, 1, Math.Clamp(_droneT / _droneDelay, 0f, 1f));
+        else if (_droneT < _droneDelay) k = Mathf.SmoothStep(0, 1, Math.Clamp((_droneT - heli) / BriefingOpenSec, 0f, 1f));
         else return false;
         BriefingBarnPose(k, out Vector3 eye, out Vector3 target, out float fov);
         _droneAnglesReady = false;      // (the gimbal starts afresh at the cut to the flight)
@@ -348,7 +370,7 @@ public partial class RaceScene
     }
 
     /// <summary>The seconds of the tour's start the track's name is shown over (the Ilyich's barn shot; the other tracks' flight).</summary>
-    float BriefingNameUntil => BriefingAtBarn ? _droneDelay : BriefingOpenSec;
+    float BriefingNameUntil => _heli != null ? 5f : BriefingAtBarn ? _droneDelay : BriefingOpenSec;
 
     /// <summary>
     /// The tour's lap crossed the finish line: back to the barn, the recorded car leaves the picture and the player's own car waits on the line (its fuel is the rally's: EngineFuel), engine ticking over.

@@ -20,12 +20,12 @@ public partial class RaceScene
     enum MenuItem { Race, Training, Lan, Board, Single, Multi, Quit, School, Files, Office, Credits, Custom, Comp }
 
     static readonly MenuItem[] TopItems = { MenuItem.Single, MenuItem.Multi, MenuItem.Office };
-    static readonly MenuItem[] SingleItems = { MenuItem.School, MenuItem.Training, MenuItem.Race, MenuItem.Custom };      // (the owner's order, 2026-12-11: DRIVING SCHOOL, STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS)
+    static readonly MenuItem[] SingleItems = { MenuItem.Training, MenuItem.Race, MenuItem.Custom };      // (the owner's order, 2026-12-11: STAKHANOV LAPS, SOCIALIST RALLY, CUSTOM TRACKS; DRIVING SCHOOL left this row 2026-12-30: it stays in the Party Meeting and as each rally track's school)
     static readonly MenuItem[] MultiItems = { MenuItem.Lan, MenuItem.Comp };
     static readonly MenuItem[] OfficeItems = { MenuItem.Files, MenuItem.Credits, MenuItem.Quit };
     static readonly string[] TopLabels = { "SINGLE PLAYER", "MULTIPLAYER", "PARTY OFFICE" }, TopShort = { "1 PLAYER", "MULTI", "OFFICE" };
     static readonly string[] OfficeLabels = { "KGB FILES", "CREDITS", "RESIGN" }, OfficeShort = { "FILES", "CREDITS", "RESIGN" };
-    static readonly string[] SingleLabels = { "DRIVING SCHOOL", Hud.TrainingLabel, Hud.RaceLabel, Hud.CustomLabel }, SingleShort = { "SCHOOL", Hud.TrainingShort, Hud.RaceShort, Hud.CustomShort };
+    static readonly string[] SingleLabels = { Hud.TrainingLabel, Hud.RaceLabel, Hud.CustomLabel }, SingleShort = { Hud.TrainingShort, Hud.RaceShort, Hud.CustomShort };
     static readonly string[] MultiLabels = { Hud.LanLabel, Hud.CompLabel }, MultiShort = { Hud.LanShort, Hud.CompShort };
 
     MenuItem _menu = MenuItem.Single;      // a first launch: SINGLE PLAYER, and in it SOCIALIST RALLY (the owner's order, 2026-11-19)
@@ -114,6 +114,7 @@ public partial class RaceScene
     {
         // Back from a PARTY OFFICE screen opened elsewhere (the leaderboard after a lap): stand on its row's parent.
         for (int up = 0; up < 3 && _menuParent == null && Array.IndexOf(TopItems, _menu) < 0; up++) _menu = ParentOf(_menu);
+        if (_menuParent == MenuItem.Single && Array.IndexOf(SingleItems, _menu) < 0) _menu = MenuItem.Race;      // (the cursor was left on the DRIVING SCHOOL, which is not a row here any more: the last played, or a lesson tree's return)
         var row = MenuRow;
         bool top = _menuParent == null;
         _hud.MenuLabels = top ? TopLabels : _menuParent switch { MenuItem.Single => SingleLabels, MenuItem.Office => OfficeLabels, _ => MultiLabels };

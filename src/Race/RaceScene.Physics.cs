@@ -68,7 +68,7 @@ public partial class RaceScene
         SceneryFeedback();
         UpdateBackfire(dt);
         _fx.Emit(_car, dt);
-        if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
+        if (_speechCarOff) { } else if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
         if (_tapeObsCount != null) _tapeReplayQueries += _tapeObsCount.Queries - queries0;
     }
 
@@ -179,7 +179,7 @@ public partial class RaceScene
         UpdateBackfire(dt);
 
         _fx.Emit(_car, dt);
-        if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
+        if (_speechCarOff) { } else if (EngineFuel == FuelGrade.Diesel) _fx.DieselSoot(_car, dt); else _fx.PetrolSmoke(_car, dt, EngineFuel is FuelGrade.Rocket or FuelGrade.Sputnik ? 1.5f : 1f, -1, FuelGrades.PipeXs(EngineFuel));
     }
 
     /// <summary>On the roof: the hint, the mechanic after AutoRescue s, the title's own reset.</summary>

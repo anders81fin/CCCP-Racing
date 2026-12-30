@@ -59,6 +59,48 @@ public partial class RaceScene
         _hud.PreviewCardBig = _ct.CardBig;
         _hud.PreviewCardSmall = _ct.CardSmall;
         if (OS.HasEnvironment("CARTOURDBG")) GD.Print($"car tour: {FuelGrades.Names[(int)_carTourFuel]} opens, {_ct.Duration:F0} s");
+        // 2026-12-30: the DIESEL INFO is the car part of the Kolkhoz film's speech (LiaisonSpeech.cs: the cards of the car, with the starter, the idle, the revs and the technical data), no black card.
+        if (_carTourFuel == FuelGrade.Diesel)
+        {
+            (_ctSpeechFirst, _ctSpeechLast) = LiaisonSpeech.CarRange();
+            _ctSpeech = true; _ctWait = false; _ctT = 0;
+            _speechNoCar = false;
+            _speechOn = true; _speechBeat = _ctSpeechFirst; _speechAge = 0; _speechBrowse = 0; _speechPressed = false;
+            _speechCarOff = true; _speechModeAge = 0; _speechThr = 0; _speechPrevMode = LiaisonSpeech.CarEngine.Off;
+            if (_starter == null) { _starter = new StarterSound(); AddChild(_starter); }
+            _hud.PreviewCardBig = _hud.PreviewCardSmall = Array.Empty<string>();
+            SpeechBeatStart();
+        }
+    }
+
+    /// <summary>The DIESEL INFO's speech (a part of the film's): the cards go on by themselves, the arrows browse, the last card ends it after twice its time.</summary>
+    bool _ctSpeech; int _ctSpeechFirst, _ctSpeechLast; float _ctDt;
+
+    void CarSpeechFrame(float dt)
+    {
+        _ctDt = dt;
+        _speechAge += dt;
+        bool finished = false;
+        if (_speechBrowse != 0)
+        {
+            if (_speechBrowse > 0 && _speechBeat >= _ctSpeechLast) finished = true;
+            else { int to = Math.Clamp(_speechBeat + _speechBrowse, _ctSpeechFirst, _ctSpeechLast); if (to != _speechBeat) { _speechBeat = to; _speechAge = 0; SpeechBeatStart(); } }
+            _speechBrowse = 0;
+        }
+        float hold = LiaisonSpeech.HoldSec(LiaisonSpeech.Beats[_speechBeat]);
+        if (_speechBeat >= _ctSpeechLast) { if (_speechAge >= hold * 2f) finished = true; }
+        else if (_speechAge >= hold) { _speechBeat++; _speechAge = 0; SpeechBeatStart(); }
+        if (finished) { CloseCarTour(); return; }
+        var beat = LiaisonSpeech.Beats[_speechBeat];
+        _hud.TrackPreview = true; _hud.PreviewFullscreen = true; _hud.PreviewFocused = true; _hud.PreviewMovie = false;
+        _hud.PreviewTitle = null; _hud.PreviewSubtitle = null; _hud.PreviewCaption = null; _hud.PreviewTell = null; _hud.PreviewArrow = null; _hud.PreviewLoading = null;
+        _hud.CarTour = true; _hud.CarTourLocked = false;
+        _hud.PreviewCardAlpha = 0; _hud.PreviewCardWaiting = false; _hud.PreviewCardBig = _hud.PreviewCardSmall = Array.Empty<string>();
+        _hud.CarTourCaption = null; _hud.CarSpecAlpha = 0; _hud.CarRedline = 0;
+        _hud.PreviewSpeech = true;
+        _hud.SpeechSpecs = beat.Specs ? Array.FindAll(CarSpecRows(_carTourFuel), r => !r.StartsWith("STATUS|")) : null;
+        _hud.SpeechTable = -1;
+        _hud.PreviewSpeechLines = Array.ConvertAll(beat.Lines, l => l.Replace("{NAME}", StoryName));
     }
 
     void CloseCarTour()
@@ -66,6 +108,7 @@ public partial class RaceScene
         if (!_carTourOpen) return;
         bool goOn = _ctThenChoose; _ctThenChoose = false;
         _carTourOpen = false;
+        if (_ctSpeech) { _ctSpeech = false; _speechOn = false; _speechCarOff = false; _hud.PreviewSpeech = false; _hud.PreviewSpeechLines = null; _hud.SpeechSpecs = null; _starter?.QueueFree(); _starter = null; }
         _ctBriefing = _ctBridge = false;
         _ctWait = false;
         _car.PowerScale = _ctPowerWas; _car.TurboGain = _ctTurboWas;
@@ -105,6 +148,7 @@ public partial class RaceScene
     /// <summary>Any key, mouse or pad button releases the black card (Esc still goes back).</summary>
     bool CarTourRawInput(InputEvent e)
     {
+        if (_carTourOpen && _ctSpeech && SpeechRawInput(e)) return true;
         if (!_carTourOpen || !_ctWait) return false;
         if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) return false;
         bool press = e is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true } or InputEventJoypadButton { Pressed: true };
@@ -165,6 +209,7 @@ public partial class RaceScene
             CCCPRacing.Audio.AudioMix.Quit(this);
             return;
         }
+        if (_ctSpeech) { if (_kozlikAll != null) _kozlikAll.Visible = false; CarSpeechFrame(dt); return; }
         if (_kozlikAll != null)
         {
             if (OS.HasEnvironment("CARTOURDBG") && _kozlikAll.Visible) GD.Print($"car tour: Kozlik was shown again at {_ctT:F1} s");
@@ -236,6 +281,15 @@ public partial class RaceScene
     /// <summary>The camera of the shot: the lens and the point it looks at move along their lines in the car's frame (eased); the ears go to the lens.</summary>
     void CarTourCamera(float dt)
     {
+        if (_ctSpeech)
+        {
+            SpeechShot(LiaisonSpeech.Beats[_speechBeat].Shot, _speechAge, out Vector3 se, out Vector3 st, out float sf);
+            _cam.Scenic(_car.Pos, se - _car.Pos, dt);
+            _cam.Fov = sf; _cam.Near = 0.15f; _cam.Far = 600f;
+            _cam.GlobalTransform = new Transform3D(Basis.LookingAt(st - se, Vector3.Up), se);
+            _cam.ListenAt(se, (st - se).Normalized());
+            return;
+        }
         int idx = CarShotAt(_ctWait ? 0 : _ctT, out float u);
         var s = _ct.Shots[idx];
         float lin = Math.Clamp(u / s.Dur, 0f, 1f);
@@ -292,6 +346,7 @@ public partial class RaceScene
     /// <summary>Physics: the car stands (neutral, clutch down, handbrake on) while the engine is revved as the shot asks.</summary>
     void CarTourDrive()
     {
+        if (_ctSpeech) { SpeechCarDrive(_ctDt); return; }
         _car.Neutral = true;
         _car.Clutch = true;
         _car.FreeBoost = true;

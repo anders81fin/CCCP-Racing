@@ -20,15 +20,17 @@ public partial class PhysicsTest
             Check(c.Reveal?.Obstacles==on && c.Reveal.ObstacleVotes.SequenceEqual(h.Reveal.ObstacleVotes),"LAN obstacles: result and nullable votes survive production reveal codec "+on);
             c.Free();h.Free();
         }
-        var m=LanSession.AbstentionFixture(3,"siberia");m.StartBallot();m.Vote(100,false,false,"siberia",true);
+        var m=LanSession.AbstentionFixture(3,"siberia");m.StartBallot();
         m.FixtureVote(2,100,false,false,"siberia",false);m.FixtureVote(3,100,false,false,"siberia",false);
-        Check(!m.Reveal.Obstacles && !m.Reveal.Damage && !m.Reveal.Fuel,"LAN obstacles: client packets join the shared majority");m.Free();
-        var drawn=new System.Collections.Generic.HashSet<bool>();bool deterministic=true;
+        Check(m.Reveal==null,"LAN obstacles: comrades' packets decide nothing");
+        m.Vote(100,false,false,"siberia",true);
+        Check(m.Reveal.Obstacles && !m.Reveal.Damage && !m.Reveal.Fuel,"LAN obstacles: the host's choice stands against any packets from comrades");m.Free();
+        var seen=new System.Collections.Generic.HashSet<bool>();bool deterministic=true;
         for(int seed=0;seed<60;seed++) {
-            bool Run() {var h=LanSession.AbstentionFixture(2,"siberia");h.TestSeed=seed;h.StartBallot();h.BallotDeadline(h.BallotEndsHost);bool v=h.Reveal.Obstacles;h.Free();return v;}
-            bool a=Run();drawn.Add(a);deterministic&=a==Run();
+            bool Run() {var h=LanSession.AbstentionFixture(2,"siberia");h.TestSeed=seed;h.StartBallot();h.HostDraft=(100,true,"siberia",false);h.BallotDeadline(h.BallotEndsHost);bool v=h.Reveal.Obstacles;h.Free();return v;}
+            bool a=Run();seen.Add(a);deterministic&=a==Run();
         }
-        Check(drawn.Count==2 && deterministic,"LAN obstacles: nobody voted draws either value reproducibly");
+        Check(seen.Count==1 && !seen.Contains(true) && deterministic,"LAN obstacles: the deadline keeps the host's card value on every seed, never drawn");
         // Legacy JSON lacks the new member: it must preserve the old populated world.
         foreach(int protocol in new[]{11,12,13}) {
             string json="{\"Track\":\"siberia\",\"Signature\":\"0123456789abcdef\",\"GameVersion\":\"0.853\",\"Protocol\":"+protocol+",\"Seed\":1,\"LocalId\":1,\"Players\":[{\"Id\":1,\"Name\":\"HOST\",\"Slot\":0}],\"Fuel\":100}";
