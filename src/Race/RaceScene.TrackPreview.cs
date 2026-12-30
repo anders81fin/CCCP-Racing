@@ -18,7 +18,7 @@ public partial class RaceScene
     static bool _tourResume;           // the rebuilt scene opens the tour at once
     bool _tourOpen;                    // the player opened the highlighted track's tour
     bool _preview, _previewFocus, _previewFull, _previewReload;
-    bool _previewTitle, _previewReloadQueued;
+    bool _previewTitle, _previewReloadQueued, _previewHeadingDone;
     ulong _previewReloadFrame;
     float _previewTellFrom = -1;
     bool _previewMovie, _previewMovieDone;
@@ -95,6 +95,7 @@ public partial class RaceScene
             _hud.TourBeforeRun = false;
             StopTrackPreview();
             _card = TitleCard.None;
+            _cam.Fov = 45f; _cam.Near = 0.5f; _cam.Far = 260f;      // (the race's own lens: the film's speech shots leave theirs on the camera)
             StartRun(mode);
         }
     }
@@ -123,6 +124,13 @@ public partial class RaceScene
         TrackPreviewFrame(0);
     }
 
+    /// <summary>The loading card's heading types itself out before the synchronous reload starts (as for a run's start).</summary>
+    async void PresentPreviewLoading(TrackLoadingScreen screen)
+    {
+        await screen.PresentLoadingHeading();
+        _previewHeadingDone = true;
+    }
+
     void TrackPreviewFrame(float dt)
     {
         if (_previewMovieDone) return;
@@ -137,7 +145,7 @@ public partial class RaceScene
         if (_previewReload)
         {
             // Render the loading card before rebuilding the world synchronously.
-            if (!_previewReloadQueued && Engine.GetProcessFrames() >= _previewReloadFrame + 3)
+            if (!_previewReloadQueued && _previewHeadingDone && Engine.GetProcessFrames() >= _previewReloadFrame + 3)
             {
                 _previewReloadQueued = true;
                 GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
@@ -156,6 +164,7 @@ public partial class RaceScene
             _hud.PreviewLoading = TrackName(_trackId);
             _hud.PreviewFullscreen = _previewFull;      // LOADING full screen, as the tour will be
             _previewReloadFrame = Engine.GetProcessFrames();
+            PresentPreviewLoading(TrackLoadingScreen.Show(GetTree(), _padMode));      // (the common LOADING card with its bar; it goes when the rebuilt world is ready: RaceScene.Tracks.cs)
             return;
         }
         if (!_preview) BeginTrackPreview();

@@ -33,6 +33,37 @@ public partial class HindSorties
             node.Basis=Basis.LookingAt((b-a).Normalized(),MathF.Abs((b-a).Normalized().Y)>.99f?Vector3.Right:Vector3.Up);
             parent.AddChild(node);
         }
+        // The cabin's side as the loft makes it (an octagon per row, rows blended along z): where its right side is at height y and length z, and which way it faces. Plates, latches, rivets and the stars sit on it,
+        // not on a flat plane beside it (the owner saw the side tapes standing off the curved hull, 2026-12-30).
+        float[] hullZ={-5.7f,-3.1f,0f,2.5f,4.7f}, hullCy={1.9f,2.1f,2.1f,2.1f,2.4f}, hullRx={.45f,1.15f,1.35f,1.13f,.38f}, hullRy={.6f,1.05f,1.25f,1.1f,.45f};
+        float HullX(float y,float z)
+        {
+            z=Math.Clamp(z,hullZ[0],hullZ[^1]); int row=0; while(row<hullZ.Length-2&&z>hullZ[row+1]) row++;
+            float u=(z-hullZ[row])/(hullZ[row+1]-hullZ[row]);
+            float cy=Mathf.Lerp(hullCy[row],hullCy[row+1],u),rx=Mathf.Lerp(hullRx[row],hullRx[row+1],u),ry=Mathf.Lerp(hullRy[row],hullRy[row+1],u);
+            Vector2 V(int k){ float ang=(k+.5f)*MathF.Tau/8; return new(MathF.Cos(ang)*rx,cy+MathF.Sin(ang)*ry); }
+            int[] chain={6,7,0,1};
+            for(int i=0;i<3;i++)
+            {
+                Vector2 lo=V(chain[i]),hi=V(chain[i+1]);
+                if(y<=hi.Y||i==2) return Mathf.Lerp(lo.X,hi.X,Math.Clamp((y-lo.Y)/(hi.Y-lo.Y),0f,1f));
+            }
+            return rx;
+        }
+        // (the right side's point and outward normal; side -1 mirrors it)
+        (Vector3 at,Vector3 normal) HullAt(float side,float y,float z)
+        {
+            float x=HullX(y,z),dxdy=(HullX(y+.04f,z)-HullX(y-.04f,z))/.08f,dxdz=(HullX(y,z+.04f)-HullX(y,z-.04f))/.08f;
+            var n=new Vector3(1,-dxdy,-dxdz).Normalized();
+            return (new Vector3(side*x,y,z),new Vector3(side*n.X,n.Y,n.Z));
+        }
+        // A thin part lying on the hull: its thin axis (x) along the surface normal, its length (z) along the hull.
+        void OnHull(Mesh mesh,Color colour,float side,float y,float z,float lift)
+        {
+            var (at,n)=HullAt(side,y,z); at+=n*lift;
+            var tz=(Vector3.Back-n*n.Z).Normalized(); var ty=tz.Cross(n);
+            var node=Props.Part(mesh,(colour==olive||colour==sand)?Paint(at):colour,at); node.Basis=new Basis(n,ty,tz); body.AddChild(node);
+        }
         // Broad armoured cabin with flat side panels and a tapering nose and aft section.
         body.AddChild(MilitaryShape.Loft(new[] {
             new Vector3(0,1.9f,-5.7f),new Vector3(0,2.1f,-3.1f),new Vector3(0,2.1f,0),
@@ -82,10 +113,10 @@ public partial class HindSorties
         {
             // Irregular field-camouflage panels, access latches and wing-root reinforcement.
             for(int panel=0;panel<4;panel++)
-                Part(body,Props.Box(.035f,.34f,.61f),panel%2==0?sand.Darkened(.2f):olive.Darkened(.23f),new(side*1.345f,1.7f+(panel%2)*.58f,-.4f+panel*.64f),new(0,0,side*9));
-            Part(body,Props.Box(.22f,.30f,1.45f),olive.Darkened(.22f),new(side*1.43f,2.0f,.4f));
+                OnHull(Props.Box(.035f,.34f,.61f),panel%2==0?sand.Darkened(.2f):olive.Darkened(.23f),side,1.7f+(panel%2)*.58f,-.4f+panel*.64f,.012f);
+            OnHull(Props.Box(.22f,.30f,1.45f),olive.Darkened(.22f),side,2.0f,.4f,.08f);
             for(int latch=0;latch<4;latch++)
-                Part(body,Props.Box(.07f,.10f,.13f),metal,new(side*1.39f,2.92f,-.55f+latch*.56f));
+                OnHull(Props.Box(.07f,.10f,.13f),metal,side,2.92f,-.55f+latch*.56f,.025f);
         }
         // Tapered rising tail boom, fin and tailplane.
         var boom=Props.Part(new CylinderMesh { TopRadius=.2f, BottomRadius=.5f, Height=6.7f, RadialSegments=12 },olive,new Vector3(0,2.8f,6.0f),new Vector3(80,0,0));
@@ -118,7 +149,7 @@ public partial class HindSorties
                 Part(body,Props.Box(.43f,.035f,.065f),dark,new(side*.77f,3.88f,-.65f+vent*.21f));
             // Closed side armour; no passenger door furniture, windows or boarding step.
             for(int rivet=0;rivet<11;rivet++)
-                Part(body,Props.Ball(.028f,6),metal,new(side*1.37f,1.45f,-.45f+rivet*.2f));
+            { var (rp,rn)=HullAt(side,1.45f,-.45f+rivet*.2f); Part(body,Props.Ball(.028f,6),metal,rp+rn*.01f); }
             Part(body,Props.Box(.12f,.30f,1.1f),olive,new(side*.74f,3.25f,2.45f));
             for(int slot=0;slot<6;slot++)
                 Part(body,Props.Box(.14f,.035f,.08f),dark,new(side*.78f,3.4f,2.0f+slot*.17f));
@@ -135,13 +166,13 @@ public partial class HindSorties
         var markings=new SurfaceTool(); markings.Begin(Mesh.PrimitiveType.Triangles);
         void Star(float side,float radius,float offset,Color colour)
         {
-            Vector3 centre=new(side*(1.18f+offset),2.25f,2.35f);
+            Vector3 centre=new(0,2.25f,2.35f);
             for(int i=0;i<10;i++)
             {
                 float a=i*MathF.Tau/10,b=(i+1)*MathF.Tau/10;
                 float ra=i%2==0?radius:radius*.43f,rb=i%2==0?radius*.43f:radius;
                 foreach(var p in new[]{centre,centre+new Vector3(0,MathF.Cos(a)*ra,MathF.Sin(a)*ra),centre+new Vector3(0,MathF.Cos(b)*rb,MathF.Sin(b)*rb)})
-                { markings.SetColor(colour); markings.SetNormal(Vector3.Right*side); markings.AddVertex(p); }
+                { var (hp,hn)=HullAt(side,p.Y,p.Z); markings.SetColor(colour); markings.SetNormal(hn); markings.AddVertex(hp+hn*(.012f+offset)); }
             }
         }
         foreach(float side in new[]{-1f,1f})

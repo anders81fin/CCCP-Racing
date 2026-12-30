@@ -276,10 +276,12 @@ public partial class KgbOfficers : Node3D
             if (_watchTime > 0) _watchTime -= dt;
             else if (_watchCd <= 0) { _watchTime = 1.4f; _watchCd = _rng.RandfRange(3f, 6f); }
         }
+        // The opening film: he looks up from his watch at what it names (the Hind, the comrade), like the others at the line.
+        if (Gaze != null) { _lookUp = 0.4f; _scribble = 0f; carPos = Gaze.Value; }
         // He turns a little towards the car while looking up, otherwise faces the road.
         float want = o.RestYaw;
-        if (_lookUp > 0 && carPos.DistanceTo(o.Pos) < WatchRange)
-            want = TurnToward(o, carPos, 0.7f);
+        if (_lookUp > 0 && (Gaze != null || carPos.DistanceTo(o.Pos) < WatchRange))
+            want = TurnToward(o, carPos, Gaze != null ? 1.3f : 0.7f);
         o.Yaw = Mathf.LerpAngle(o.Yaw, want, Math.Min(1f, dt * 5f));
     }
 
@@ -421,8 +423,8 @@ public partial class KgbOfficers : Node3D
         }
         // The red armband on the left sleeve, the folder with the norms held against the chest.
         o.ArmL.AddChild(Props.Part(Props.Box(0.17f, 0.12f, 0.18f), Piping, new Vector3(0, -0.14f, 0)));
-        o.ArmL.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, new Vector3(0.18f, -0.5f, -0.14f), new Vector3(0, 0, 10)));
-        o.ArmL.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0.18f, -0.5f, -0.17f), new Vector3(0, 0, 10)));
+        o.ArmL.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, new Vector3(0.16f, -0.28f, -0.12f), new Vector3(0, 0, 10)));      // (high on the arm: with the arm forward the folder is held at the chest, not in the lap)
+        o.ArmL.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0.16f, -0.28f, -0.15f), new Vector3(0, 0, 10)));
         o.ArmR.AddChild(Props.Part(Props.Box(0.035f, 0.14f, 0.035f), Skin, new Vector3(0, -0.66f, 0)));        // the finger
         return o;
     }

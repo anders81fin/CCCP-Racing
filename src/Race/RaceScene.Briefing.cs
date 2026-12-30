@@ -72,7 +72,8 @@ public partial class RaceScene
 
     /// <summary>The briefing's tour on the Ilyich: it opens on the barn and its last shot is the barn again (fitted to the Ilyich's start, the pilot).</summary>
     /// <summary>2026-12-30: the T TOUR of the Ilyich, opened by hand, is the same film (the Hind, the walk and the speech) without the car's cards (_speechNoCar).</summary>
-    bool BriefingAtBarn => (BriefingFilm || _tourOpen && !_briefingTour && _tourRunMode == null) && _trackId == BriefingTrack;
+    /// <summary>2026-12-31: Atomgrad-4's first start is the Hind's film too (its own flight and speech, HeliPlan.Atomgrad); its T TOUR stays the drone's.</summary>
+    bool BriefingAtBarn => (BriefingFilm && HeliPlan.For(_trackId) != null) || (_tourOpen && !_briefingTour && _tourRunMode == null && HeliPlan.For(_trackId) != null);
 
     /// <summary>The opening's start goes to the Ilyich with nothing to ask (only DIESEL and the first track open, no saved rally there).</summary>
     bool BriefingStartDecided => OnlyDieselOpen() && OnlyFirstRallyTrackOpen() && !RallyResume.Exists(FileDir, BriefingTrack, _rallyFuel);

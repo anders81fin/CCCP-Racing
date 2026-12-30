@@ -174,6 +174,7 @@ public partial class RaceScene
         _droneSetups++;
         _heli?.QueueFree();
         _heli = preview && BriefingAtBarn ? HeliArrival.Create(this, _track, _fx) : null;      // (the Kolkhoz opening: the Hind brings the comrade to the barn, RaceScene.Briefing.cs)
+        if (_heli != null) LiaisonSpeech.UseTrack(_trackId);
         _briefingHeliFilm = _heli != null; _heliFlight = _heli?.Flight; _speechOn = false; _speechPressed = false; _speechNoCar = _heli != null && !BriefingFilm;
         _speechCarOff = _heli != null; _speechPrevMode = LiaisonSpeech.CarEngine.Off; _speechModeAge = 0f; _speechThr = 0f;
         if (_heli != null && _starter == null) { _starter = new StarterSound(); AddChild(_starter); }
@@ -181,7 +182,7 @@ public partial class RaceScene
         _briefingEndAt = -1f;
         if (!preview) ScFresh();
         _droneTour = true;
-        ApplyWorld(DroneFlightWorld());
+        ApplyWorld(_heli != null && _trackId == "atomgrad" ? Actors.Babushkas | Actors.Drunks | Actors.Liaison | Actors.Zone : DroneFlightWorld());      // (Atomgrad's film: the liaison officer himself, the bus stop people and the zone life; no bus and no mixers on the road round the line)
         foreach (var (marker, visible) in _droneMarkers) marker.Visible = visible;
         _droneMarkers.Clear();
         if (_trackId == "bonus")
@@ -208,7 +209,7 @@ public partial class RaceScene
         _droneStartT = -1f;
         _droneCued = new bool[_film.Cues.Length];
         _droneLapCued = new bool[_film.LapCues.Length];
-        _scLightClock = ClockAt(0);
+        _scLightClock = _heli != null && _trackId == "atomgrad" ? AtomgradFilmClock : ClockAt(0);
         _hud.PreviewCardBig = _film.CardBig;
         _hud.PreviewCardSmall = _film.CardSmall;
         _scWorkers = FindChild("KolkhozWorkers", true, false) as KolkhozWorkers;
@@ -312,8 +313,12 @@ public partial class RaceScene
     {
         if (!_droneTour) return;
         _droneTour = false; _droneGhostLap = false;
+        _hud.CarRedline = 0;
+        if (_heli != null) { _cam.Fov = 45f; _cam.Near = 0.5f; _cam.Far = 260f; }      // (the film's lens, a speech shot's, is not left on the camera)
+        if (_heli != null) LiaisonSpeech.Use(FuelGrade.Diesel);      // (the track film's speech: back to the default)
         _heli?.QueueFree(); _heli = null; _briefingHeliFilm = false; _speechOn = false; _speechNoCar = false; _speechCarOff = false; _starter?.QueueFree(); _starter = null;
         if (_kgb != null) _kgb.Gaze = null;
+        _dosimetrist?.EndServiceWalk();
         foreach (var (actor, tick) in _droneTicks) actor.Tick = tick;
         _droneTicks.Clear();
         foreach (var (marker, visible) in _droneMarkers) marker.Visible = visible;
@@ -349,6 +354,9 @@ public partial class RaceScene
     }
 
     /// <summary>The light clock: the film's day-to-night timelapse (and back) over the prelude, from the path file's last column.</summary>
+    /// <summary>Atomgrad film is always the same hour: lap 4 of the day, the sunset with a light rain (Weather: rain .3, fog .1); lap 6 was too dark to see the plant.</summary>
+    const float AtomgradFilmClock = 3.5f;
+
     float ClockAt(float t)
     {
         if (_dronePath.Length == 0) return 1f;

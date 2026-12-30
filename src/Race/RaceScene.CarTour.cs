@@ -60,8 +60,9 @@ public partial class RaceScene
         _hud.PreviewCardSmall = _ct.CardSmall;
         if (OS.HasEnvironment("CARTOURDBG")) GD.Print($"car tour: {FuelGrades.Names[(int)_carTourFuel]} opens, {_ct.Duration:F0} s");
         // 2026-12-30: the DIESEL INFO is the car part of the Kolkhoz film's speech (LiaisonSpeech.cs: the cards of the car, with the starter, the idle, the revs and the technical data), no black card.
-        if (_carTourFuel == FuelGrade.Diesel)
+        if (LiaisonSpeech.HasCarSpeech(_carTourFuel))
         {
+            LiaisonSpeech.Use(_carTourFuel);
             (_ctSpeechFirst, _ctSpeechLast) = LiaisonSpeech.CarRange();
             _ctSpeech = true; _ctWait = false; _ctT = 0;
             _speechNoCar = false;
@@ -90,13 +91,17 @@ public partial class RaceScene
         float hold = LiaisonSpeech.HoldSec(LiaisonSpeech.Beats[_speechBeat]);
         if (_speechBeat >= _ctSpeechLast) { if (_speechAge >= hold * 2f) finished = true; }
         else if (_speechAge >= hold) { _speechBeat++; _speechAge = 0; SpeechBeatStart(); }
-        if (finished) { CloseCarTour(); return; }
+        if (finished)
+        {
+            if (_ctBriefing && _briefingChain) { if (!_ctBridge) BriefingCarDone(); return; }      // (a fuel's first INFO in the briefing: it is seen, the letters go on)
+            CloseCarTour(); return;
+        }
         var beat = LiaisonSpeech.Beats[_speechBeat];
         _hud.TrackPreview = true; _hud.PreviewFullscreen = true; _hud.PreviewFocused = true; _hud.PreviewMovie = false;
         _hud.PreviewTitle = null; _hud.PreviewSubtitle = null; _hud.PreviewCaption = null; _hud.PreviewTell = null; _hud.PreviewArrow = null; _hud.PreviewLoading = null;
         _hud.CarTour = true; _hud.CarTourLocked = false;
         _hud.PreviewCardAlpha = 0; _hud.PreviewCardWaiting = false; _hud.PreviewCardBig = _hud.PreviewCardSmall = Array.Empty<string>();
-        _hud.CarTourCaption = null; _hud.CarSpecAlpha = 0; _hud.CarRedline = 0;
+        _hud.CarTourCaption = null; _hud.CarSpecAlpha = 0;
         _hud.PreviewSpeech = true;
         _hud.SpeechSpecs = beat.Specs ? Array.FindAll(CarSpecRows(_carTourFuel), r => !r.StartsWith("STATUS|")) : null;
         _hud.SpeechTable = -1;
@@ -108,7 +113,7 @@ public partial class RaceScene
         if (!_carTourOpen) return;
         bool goOn = _ctThenChoose; _ctThenChoose = false;
         _carTourOpen = false;
-        if (_ctSpeech) { _ctSpeech = false; _speechOn = false; _speechCarOff = false; _hud.PreviewSpeech = false; _hud.PreviewSpeechLines = null; _hud.SpeechSpecs = null; _starter?.QueueFree(); _starter = null; }
+        if (_ctSpeech) { LiaisonSpeech.Use(FuelGrade.Diesel); _ctSpeech = false; _speechOn = false; _speechCarOff = false; _hud.PreviewSpeech = false; _hud.PreviewSpeechLines = null; _hud.SpeechSpecs = null; _starter?.QueueFree(); _starter = null; }
         _ctBriefing = _ctBridge = false;
         _ctWait = false;
         _car.PowerScale = _ctPowerWas; _car.TurboGain = _ctTurboWas;

@@ -3,6 +3,16 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.946
+
+- ATOMGRAD-4 OPENING FILM: the first start of a Socialist Rally on Atomgrad-4 now opens with a Hind that flies over the plant and the town and lands at the checkpoint (it replaces the old first-start drone tour). The liaison officer presents the track in 17 cards: the checkpoint, the level crossing, the red forest, the vehicle graveyard, the power plant, the cooling channel, the GAI post, the town, the ferris wheel and the bus stop. The dosimetrist explains the dose meter, the wash and the stop at the line. The film runs in the light rain of an autumn sunset
+- T TOUR on Atomgrad-4 opens the same film by hand. A track tour now loads behind the common LOADING card with its progress bar
+- FILM HINT: the top line reads ESC SKIP ARRIVAL (B SKIP ARRIVAL on a pad) during the Hind and ESC SKIP BRIEFING (B SKIP BRIEFING) during the speech
+- CAR INFO: PETROL, JET FUEL and SPUTNIK have their own eleven cards of the car speech, like DIESEL. The engine is held on the limiter long enough for the turbo cards to hear the turbo come in
+- JET FUEL: the fuel formerly named ROCKET is called JET FUEL everywhere in the game
+- KOLKHOZ FILM: the telegram acknowledges itself five seconds after it is written, the race lens is restored after the film, the speech has a specs card with a round rev dial, and the Hind has side plates and stars that follow its hull
+- LIAISON OFFICER: he holds his folder at the chest instead of in his lap, and the people at the checkpoint turn to watch the Hind and the comrade
+
 ## 0.945
 
 - KOLKHOZ OPENING FILM: the first start of a Socialist Rally on Ilyich now follows the one-page telegram with a film. A Mi-24 Hind lands at the barn, a comrade walks to the liaison officer, and the officer presents the track, the lap, the GAI post, the norms with their table and the car in 47 speech cards. The cards advance by themselves by the length of the text, LEFT / RIGHT browse, ESC skips. The first start no longer shows the DIESEL INFO and the posting letter

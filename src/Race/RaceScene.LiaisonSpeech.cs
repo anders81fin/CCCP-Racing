@@ -47,12 +47,18 @@ public partial class RaceScene
     bool HeliFilmDrive(float t, float dt)
     {
         ScStop();
+        if (_trackId == "atomgrad") _scLightClock = AtomgradFilmClock;
         SpeechCarDrive(dt);
         _sc.Caption = "";
         float filmSec = _heliFlight.FilmSec;
         _heli?.Seek(t, dt);
         t -= HeliArrivalFlight.IntroSec;      // (the Hind's own clock: the film begins with its introduction from the ground)
         if (_heli != null && _kgb != null) _kgb.Gaze = t < 0 ? null : _heliFlight.Gaze(t);
+        if (_heli != null && _dosimetrist != null)      // (Atomgrad's dosimetrist turns to the Hind and the comrade too, on the spot)
+        {
+            Vector2? g = t < 0 ? null : _heliFlight.Gaze(t);
+            if (g is Vector2 gv && HeliPlan.For(_trackId) != null && _trackId == "atomgrad") _dosimetrist.PoseServiceWalk(_dosimetrist.Home, gv - _dosimetrist.Home, 0f);
+        }
         if (t < filmSec) return false;
         if (!_speechOn)
         {
@@ -101,8 +107,18 @@ public partial class RaceScene
                 c = a % 6f;
                 thr = c < 0.8f ? 0f : c < 1.6f ? Mathf.SmoothStep(0f, 0.8f, (c - 0.8f) / 0.8f) : c < 3.2f ? 0.8f : c < 3.5f ? 0.8f * (1f - (c - 3.2f) / 0.3f) : 0f;
                 break;
+            case LiaisonSpeech.CarEngine.Spool:
+                // the turbo cars' whistle: the turbo comes in late, at high revs, so the throttle rises quickly to full and the engine is held on the limiter for seven seconds before it lifts
+                c = a % 11f;
+                thr = c < 0.4f ? 0f : c < 1.5f ? (c - 0.4f) / 1.1f : c < 8.5f ? 1f : 0f;
+                break;
             case LiaisonSpeech.CarEngine.Lug:
                 thr = 0.03f + 0.1f * (0.5f - 0.5f * MathF.Cos(a * 1.6f));      // (a heavy push, not a rev: the engine free in neutral would race)
+                break;
+            case LiaisonSpeech.CarEngine.Surge:
+                // the turbo comes in late, at high revs: held on the limiter for five seconds so that the boost is full, then the lift (the blow-off and the bangs)
+                c = a % 10f;
+                thr = c < 0.6f ? 0f : c < 1.4f ? (c - 0.6f) / 0.8f : c < 6f ? 1f : 0f;
                 break;
             case LiaisonSpeech.CarEngine.Blast:
                 c = a % 6f;
@@ -111,6 +127,7 @@ public partial class RaceScene
         }
         _speechCarOff = !on;
         if (_starter != null) _starter.Cranking = crank;
+        _hud.CarRpm = _car.Rpm; _hud.CarBoost = _car.Boost; _hud.CarRedline = on ? _params.Redline : 0f;      // (the gauge of the car's presentation, HudTrackPreview.DrawSpeechGauge)
         _car.Neutral = true;
         _car.Clutch = true;
         _car.FreeBoost = true;
@@ -124,7 +141,7 @@ public partial class RaceScene
     void SpeechBeatStart()
     {
         var beat = LiaisonSpeech.Beats[_speechBeat];
-        _kgb?.SayLiaison(LiaisonSpeech.Caption(beat, StoryName), 3f);
+        if (!beat.Dosimetrist) _kgb?.SayLiaison(LiaisonSpeech.Caption(beat, StoryName), 3f);      // (the dosimetrist's cards are his own bubble: DoseShouts)
         BriefingLog($"speech beat {_speechBeat + 1}/{LiaisonSpeech.Beats.Length}: {beat.Shot.Where}");
     }
 
@@ -151,12 +168,16 @@ public partial class RaceScene
         fov = float.IsNaN(s.Fov1) ? s.Fov : Mathf.Lerp(s.Fov, s.Fov1, k);
         switch (s.Where)
         {
+            case LiaisonSpeech.Where.Officer when _kgb == null || HeliPlan.For(_trackId) == null:
+                // (a car INFO in a world without the liaison officer, any track but the Ilyich: his card is shot on the car instead)
+                SpeechShot(LiaisonSpeech.CarClosing, age, out eye, out target, out fov);
+                break;
             case LiaisonSpeech.Where.Officer:
             {
                 // Over the comrade's shoulder: he is in the lower corner with his back to us and the officer faces us beyond him.
                 Vector2 lp = _kgb.LiaisonPosition;
                 Vector3 officer = new(lp.X, _track.MeshHeight(lp.X, lp.Y), lp.Y);
-                Vector3 comrade = _heliFlight.Walk(1e6f).Pos;
+                Vector3 comrade = _heliFlight != null ? _heliFlight.Walk(1e6f).Pos : _car.Pos;      // (a car INFO at the barn: the comrade stands where the car does)
                 Vector3 u = officer - comrade; u.Y = 0; u = u.Normalized();
                 Vector3 perp = new(-u.Z, 0, u.X);
                 eye = comrade - u * (1.7f - 0.05f * Math.Min(_speechOfficerAge, 12f)) + perp * 0.95f + Vector3.Up * 2.8f;
@@ -203,6 +224,7 @@ public partial class RaceScene
                     LiaisonSpeech.Where.BusStop => _track.BusStops.Count > 0 ? _track.BusStops[0].Position : _track.Center[SchoolScript.Wrap(_track, 905)],
                     LiaisonSpeech.Where.Pair => PartyRowboat.PondCentre,      // (no boat in this world: the pond)
                     LiaisonSpeech.Where.Booth when _trap != null => new Vector2(_trap.BoothPosition.X, _trap.BoothPosition.Z),
+                    LiaisonSpeech.Where.Dosimetrist => _dosimetrist != null ? _dosimetrist.Home : _track.Center[0],
                     LiaisonSpeech.Where.Mechanic => _drunks != null ? _drunks.MechanicPosition : _track.Center[SchoolScript.Wrap(_track, 905)],
                     _ => new Vector2(s.X, s.Z),
                 };

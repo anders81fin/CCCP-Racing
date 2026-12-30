@@ -88,9 +88,25 @@ public partial class RaceScene
         if (OS.HasEnvironment("BRIEFINGDBG")) GD.Print($"briefing: {_storyId} acknowledged, stamp {stamp}");
     }
 
+    const ulong TelegramAutoMsec = 5000;
+    ulong _storyReadMsec;      // (when the page in view stood written whole; 0 = still typing)
+
+    /// <summary>
+    /// The briefing's opening telegram (owner 2026-12-30): five seconds after it stands written whole it is acknowledged by itself, ISSUED, and the film follows. A key still acknowledges it earlier.
+    /// </summary>
+    void AutoAckOpeningTelegram()
+    {
+        if (!_briefingChain || _storyId != "intro" || _storyPage + 1 < _story.Length || _story[_storyPage].AckStamp is not { } stamp) { _storyReadMsec = 0; return; }
+        if (_hud.StoryTyping) { _storyReadMsec = 0; return; }
+        ulong now = Time.GetTicksMsec();
+        if (_storyReadMsec == 0) { _storyReadMsec = now; return; }
+        if (now - _storyReadMsec >= TelegramAutoMsec) { _storyReadMsec = 0; AckStory(stamp); }
+    }
+
     /// <summary>Per frame: the acknowledged stamp's hold (the diesel's knock under ISSUED: RaceScene.Briefing.cs), then the letter goes on.</summary>
     void StoryFrame()
     {
+        if (_story != null && !_storyAcked) AutoAckOpeningTelegram();
         if (_story == null || !_storyAcked) return;
         ulong age = Time.GetTicksMsec() - _storyAckMsec;
         BriefingUnderStamp(age);

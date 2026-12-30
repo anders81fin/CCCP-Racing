@@ -156,6 +156,11 @@ public partial class RaceScene
     /// <summary>The dosimetrist's word over the checkpoint while he checks the car.</summary>
     IEnumerable<(Vector3 pos, string text)> DoseShouts()
     {
+        if (_speechOn && _dosimetrist != null && LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)] is { Dosimetrist: true } card)
+        {
+            yield return (_dosimetrist.HeadAt, LiaisonSpeech.Caption(card, StoryName));      // (Atomgrad's opening speech: his cards)
+            yield break;
+        }
         if (_doseServicePhase is not (DoseServicePhase.Scan or DoseServicePhase.Order)) yield break;
         Vector3 at = _dosimetrist?.HeadAt ?? _car.Pos + _car.Right * 2.2f + Vector3.Up * 4.1f;
         yield return (at, _doseServicePhase == DoseServicePhase.Scan ? "ФОНИТ!" : "НА МОЙКУ!");

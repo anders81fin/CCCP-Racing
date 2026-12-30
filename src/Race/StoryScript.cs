@@ -157,7 +157,7 @@ public static class StoryScript
 
         ["fuel_rocket"] = new[]
         {
-            new Page("ROCKET FUEL: FROM THE AIRBASE", new[]
+            new Page("JET FUEL: FROM THE AIRBASE", new[]
             {
                 "THE AIRBASE HAS LOST SOME FUEL. WE DID NOT NOTICE. YOU DID NOT NOTICE EITHER.",
                 "IF THE AIRBASE ASKS, YOU WERE ALWAYS HONEST.",

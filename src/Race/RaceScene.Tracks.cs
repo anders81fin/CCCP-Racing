@@ -248,6 +248,7 @@ public partial class RaceScene
             if (_lapsRewardIndex < 0) _cardSel = selected;
             if (_tourResume) { _tourResume = false; if (_lapsRewardIndex < 0) OpenTour(); }      // let a pending unlock show before a tour
             if (!_tourOpen) { _tourRunMode = null; _briefingTour = false; }      // (a first-start tour that did not open again: no run or briefing is left waiting for it)
+            TrackLoadingScreen.Active?.Cancel();      // (the tour's LOADING card: the world is built, the tour or the card behind it shows)
             return;
         }
         if (_resumeReplay)

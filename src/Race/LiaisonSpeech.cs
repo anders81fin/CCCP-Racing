@@ -11,10 +11,10 @@ namespace CCCPRacing.Race;
 /// </summary>
 static class LiaisonSpeech
 {
-    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair }
+    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair, Dosimetrist }
 
     /// <summary>What the player's car does during a card (the engine starts on its own card and keeps going): Off, Start (the starter, then the engine catches), Idle, Revs (blips with a cloud), Lug (a slow heavy push), Blast (flat out and a lift).</summary>
-    public enum CarEngine { Off, Start, Idle, Revs, Lug, Blast }
+    public enum CarEngine { Off, Start, Idle, Revs, Lug, Blast, Spool, Surge }
 
     /// <summary>
     /// Officer: over the comrade's shoulder at the liaison officer. Point: (X, Z) circled from the compass angle Az (degrees, from +X towards +Z; Spin a second), Dist and Height from it, looking LookUp above the ground
@@ -35,10 +35,11 @@ static class LiaisonSpeech
         foreach (var l in b.Lines) chars += l.Length;
         float sec = chars / 30f + Math.Max(1.6f, chars / 17f);
         if (b.Table >= 0 || b.Specs) sec += 2.5f;
+        if (b.Engine is CarEngine.Spool or CarEngine.Surge) sec += 3f;      // (the turbo comes in late at high revs: the engine is held on the limiter for a long while)
         return sec;
     }
 
-    public readonly record struct Beat(string[] Lines, Shot Shot, int Table = -1, CarEngine Engine = CarEngine.Off, bool Specs = false);
+    public readonly record struct Beat(string[] Lines, Shot Shot, int Table = -1, CarEngine Engine = CarEngine.Off, bool Specs = false, bool Dosimetrist = false);
 
     static Shot Officer => new(Where.Officer, Fov: 44);
     static Shot Pt(float x, float z, float az, float dist, float height, float lookUp, float fov, float spin = 0, float push = 1f, float fov1 = float.NaN) =>
@@ -49,13 +50,17 @@ static class LiaisonSpeech
     /// <summary>A shot of the player's car, in the car's own frame (x right, y up, z back, the nose at -2: the car tour's): the lens and the point looked at move from the first pair to the second in Dur seconds.</summary>
     static Shot Car(Vector3 eye0, Vector3 eye1, Vector3 look0, Vector3 look1, float fov, float dur = 6f, float shake = 0f) =>
         new(Where.Car, Fov: fov, Eye0: eye0, Eye1: eye1, Look0: look0, Look1: look1, Dur: dur, Shake: shake);
+    /// <summary>The closing card's shot where there is no officer to show (a car INFO on another track): the car from the front, wide.</summary>
+    public static readonly Shot CarClosing = Car(new(3.8f, 1.2f, -6.2f), new(3.2f, 1.1f, -5.2f), new(0, 0.5f, -0.8f), new(0, 0.5f, -0.8f), 42);
     static Vector3 V(float x, float y, float z) => new(x, y, z);
     /// <summary>The duck hunters' rowing boat and the duck together, from their live places: circled from the compass angle Az (Spin a second), Height up, far enough off to keep both in the frame.</summary>
     static Shot Pair(float az, float height, float fov, float spin = 0) => new(Where.Pair, Az: az, Spin: spin, Height: height, Fov: fov);
     static Shot Booth(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Booth, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
+    /// <summary>The zone checkpoint's dosimetrist (Atomgrad-4's figure at the line), circled like a Point.</summary>
+    static Shot Dose(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Dosimetrist, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
     static Shot Mech(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Mechanic, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
 
-    public static readonly Beat[] Beats =
+    static readonly Beat[] DieselBeats =
     {
         // The places
         new(new[] { "COMRADE {NAME}.", "THIS IS KOLKHOZ NO.3: ILYICH´S LAMP." }, Officer),
@@ -110,13 +115,111 @@ static class LiaisonSpeech
         new(new[] { "NOW, COMRADE, THE LAP IS YOURS." }, Officer, -1, CarEngine.Idle, true),
     };
 
+    // The PETROL's car part (owner's texts, 2026-12-30): the same eleven places as the diesel's, with its own cards; the film itself is always the diesel's (Use below)
+    static readonly Beat[] PetrolCarBeats =
+    {
+        new(new[] { "YOU HAVE PROVEN YOURSELF WORTHY OF", "THE FACTORY CAR FROM TOLYATTI: THE PETROL." }, Car(V(-3.4f, 1.5f, -6.8f), V(-2.4f, 1.2f, -5.8f), V(0, 0.3f, -1f), V(0, 0.3f, -1f), 42), -1, CarEngine.Off),
+        new(new[] { "NOT SLOW, BUT DEFINITELY NOT THE FASTEST.", "ABOVE ALL: SENSIBLE." }, Car(V(5.2f, 0.9f, -4.8f), V(5.2f, 0.9f, -1.2f), V(0, 0.5f, 0), V(0, 0.5f, 0), 38, 8f, 0.008f), -1, CarEngine.Off),
+        new(new[] { "STEEL WHEELS WITH VENTS, DRILLED BY HAND.", "YOU CAN SEE WHICH HAND." }, Car(V(2.6f, 0.2f, -2.8f), V(2.0f, 0.1f, -2.0f), V(0.9f, 0f, -1.35f), V(0.9f, 0f, -1.35f), 40), -1, CarEngine.Start),
+        new(new[] { "IN FRESH YELLOW PAINT,", "THE WAY THE ITALIANS LIKE IT." }, Car(V(6.4f, 1.6f, -6.4f), V(6.8f, 1.8f, 6.0f), V(0, 0.6f, 0), V(0, 0.6f, 0), 46, 8f, 0.004f), -1, CarEngine.Idle),
+        new(new[] { "ENGINEERS SAID THAT THE COLOR GIVES", "AT LEAST 20 % MORE POWER." }, Car(V(-2.2f, 0.35f, -5.2f), V(-1.5f, 0.4f, -4.3f), V(0, 0.6f, -1.5f), V(0, 0.6f, -1.5f), 38, 8f, 0.008f), -1, CarEngine.Idle),
+        new(new[] { "FOUR CYLINDERS, UPGRADED FIVE-SPEED MANUAL", "AND REAR-WHEEL DRIVE." }, Car(V(4f, -0.3f, -3f), V(4f, -0.3f, 3f), V(0.9f, 0f, 0f), V(0.9f, 0f, 0f), 36, 8f, 0.012f), -1, CarEngine.Idle),
+        new(new[] { "200 NM OF THE FACTORY ENGINE.", "A REAL ENGINE. LISTEN TO IT SING." }, Car(V(1.6f, 0.0f, 4.6f), V(0.9f, -0.1f, 3.6f), V(0.35f, -0.25f, 2.3f), V(0.35f, -0.25f, 2.3f), 34, 8f, 0.01f), -1, CarEngine.Revs),
+        new(new[] { "A WING MAINLY FOR BIRDS TO SIT ON." }, Car(V(3.2f, 0.6f, 5f), V(3f, 0.6f, 3.2f), V(0, 0.4f, 1.7f), V(0, 0.4f, 1.7f), 42, 8f, 0.008f), -1, CarEngine.Idle),
+        new(new[] { "ROOF RACK AND A SPARE WHEEL.", "IN CASE THE ROAD NEVER ARRIVES." }, Car(V(1.4f, 4.4f, -1.2f), V(0.8f, 4.2f, 0.8f), V(0, 1.5f, 0), V(0, 1.5f, 0), 46, 8f, 0.004f), -1, CarEngine.Idle),
+        new(new[] { "LIFT, AND IT POPS.", "THE FACTORY SAYS THAT IS NORMAL." }, Car(V(3.4f, 1.3f, 6.8f), V(2.6f, 1.2f, 5.8f), V(0.2f, 0.2f, 2.6f), V(0.2f, 0.2f, 2.6f), 42, 8f, 0.02f), -1, CarEngine.Blast, true),
+        new(new[] { "THE REFERENCE. EVERYTHING ELSE", "IS AN OPINION. NOW, THE LAP IS YOURS." }, Officer, -1, CarEngine.Idle, true),
+    };
+
+    // The ROCKET's (the JET FUEL's) car part, the owner's texts of 2026-12-30: the same eleven places. The torque figures in card 7 are checked against the technical data by a test.
+    static readonly Beat[] RocketCarBeats =
+    {
+        new(new[] { "FEEL YOU CAN FLY? MEET THE JET FUEL.", "LIGHT AS A FEATHER." }, Car(V(-3.4f, 1.5f, -6.8f), V(-2.4f, 1.2f, -5.8f), V(0, 0.3f, -1f), V(0, 0.3f, -1f), 42), -1, CarEngine.Off),
+        new(new[] { "THE AIRBASE IS MISSING A TURBO.", "THIS HAS A TURBO. ENOUGH SAID." }, Car(V(5.2f, 0.9f, -4.8f), V(5.2f, 0.9f, -1.2f), V(0, 0.5f, 0), V(0, 0.5f, 0), 38, 8f, 0.008f), -1, CarEngine.Off),
+        new(new[] { "NO BUMPERS. THEY WERE REMOVED FOR WEIGHT,", "BY HAND, ONE EVENING." }, Car(V(1.2f, 0.1f, -4.2f), V(0.6f, 0.1f, -3.2f), V(0, 0.1f, -2f), V(0, 0.1f, -2f), 34), -1, CarEngine.Start),
+        new(new[] { "THE SPARE WHEEL HAD A BETTER LAWYER", "THAN THE BUMPERS." }, Car(V(1.4f, 4.4f, -1.2f), V(0.8f, 4.2f, 0.8f), V(0, 1.5f, 0), V(0, 1.5f, 0), 46, 8f, 0.004f), -1, CarEngine.Idle),
+        new(new[] { "THE TURBO CAME FROM A JET.", "THIS PRETTY MUCH FLIES NOW." }, Car(V(-2.2f, 0.35f, -5.2f), V(-1.5f, 0.4f, -4.3f), V(0, 0.6f, -1.5f), V(0, 0.6f, -1.5f), 38, 8f, 0.008f), -1, CarEngine.Idle),
+        new(new[] { "FOUR CYLINDERS, FIVE-SPEED MANUAL,", "REAR-WHEEL DRIVE AND ONE STOLEN TURBO." }, Car(V(4f, -0.3f, -3f), V(4f, -0.3f, 3f), V(0.9f, 0f, 0f), V(0.9f, 0f, 0f), 36, 8f, 0.012f), -1, CarEngine.Idle),
+        new(new[] { "230 NM, 300 NM ON TURBO. HEAR THE WHISTLE?", "THAT IS THE AIRBASE CALLING." }, Car(V(1.6f, 0.0f, 4.6f), V(0.9f, -0.1f, 3.6f), V(0.35f, -0.25f, 2.3f), V(0.35f, -0.25f, 2.3f), 34, 8f, 0.01f), -1, CarEngine.Spool),
+        new(new[] { "A WING TO KEEP THIS ON THE GROUND", "INSTEAD OF IN THE AIR." }, Car(V(3.2f, 0.6f, 5f), V(3f, 0.6f, 3.2f), V(0, 0.4f, 1.7f), V(0, 0.4f, 1.7f), 42, 8f, 0.008f), -1, CarEngine.Idle),
+        new(new[] { "FOUR PIPES, TWO ON EACH SIDE.", "THE AIRBASE CALLS THEM EXHAUSTS." }, Car(V(-1.8f, 0.1f, 4.8f), V(-1.1f, 0f, 3.8f), V(-0.4f, -0.2f, 2.3f), V(-0.4f, -0.2f, 2.3f), 34, 8f, 0.01f), -1, CarEngine.Idle),
+        new(new[] { "LIFT OFF: THE BLOW-OFF, THEN THE BANGS." }, Car(V(3.4f, 1.3f, 6.8f), V(2.6f, 1.2f, 5.8f), V(0.2f, 0.2f, 2.6f), V(0.2f, 0.2f, 2.6f), 42, 8f, 0.02f), -1, CarEngine.Surge, true),
+        new(new[] { "FAST IN A STRAIGHT LINE. THE CORNERS", "ARE A MATTER OF FAITH. THE LAP IS YOURS." }, Officer, -1, CarEngine.Idle, true),
+    };
+
+    static readonly Beat[] RocketBeats = BuildBeats(RocketCarBeats);
+
+    // The SPUTNIK's car part, the owner's texts of 2026-12-30: the same eleven places (the shots are the Jet fuel's, the car is the same body; the roof has a scoop and no rack).
+    static readonly Beat[] SputnikCarBeats =
+    {
+        new(new[] { "BUILT IN A SHED BY MEN WHO HAD NEVER", "HEARD OF A SPEED LIMIT." }, RocketCarBeats[0].Shot, -1, CarEngine.Off),
+        new(new[] { "THIS IS THE SPUTNIK. SO FAST THAT", "NO PAINT OTHER THAN WHITE STICKS." }, RocketCarBeats[1].Shot, -1, CarEngine.Off),
+        new(new[] { "FOUR LAMPS, LOUVRES IN THE BONNET,", "NO BUMPERS. WEIGHT IS THE ENEMY." }, RocketCarBeats[2].Shot, -1, CarEngine.Start),
+        new(new[] { "BRAKE COOLING SLATS ON EVERY WHEEL.", "THE BRAKES WILL NEED THEM." }, Car(V(3.4f, 0.0f, -2.3f), V(3.0f, -0.1f, -0.5f), V(0.9f, -0.5f, -1.6f), V(0.9f, -0.5f, -1.6f), 40, 8f, 0.006f), -1, CarEngine.Idle),
+        new(new[] { "SKIRTS. FOUR-WHEEL DRIVE:", "40% FRONT, 60% REAR, 100% CCCP." }, Car(V(3.8f, 0.0f, 1.8f), V(3.8f, 0.1f, -1.8f), V(0.9f, -0.3f, 0f), V(0.9f, -0.3f, 0f), 42, 8f, 0.006f), -1, CarEngine.Idle),
+        new(new[] { "FIVE CYLINDERS: AN ODD NUMBER,", "SO AN ODD EXHAUST. FIVE-SPEED MANUAL." }, RocketCarBeats[5].Shot, -1, CarEngine.Idle),
+        new(new[] { "FIVE CYLINDERS AND A TURBO.", "LISTEN TO THAT WARBLE." }, RocketCarBeats[6].Shot, -1, CarEngine.Spool),
+        new(new[] { "THE WING IS HIGH AND BLACK.", "THE STAR IS RED. THE SPONSOR IS THE STATE." }, RocketCarBeats[7].Shot, -1, CarEngine.Idle),
+        new(new[] { "NO ROOF RACK, NO SPARE. A SCOOP INSTEAD.", "IF YOU PUNCTURE, YOU WALK." }, RocketCarBeats[3].Shot, -1, CarEngine.Idle),
+        new(new[] { "LIFT OFF: THE WASTEGATE SIGHS, THEN", "THE PIPE CRACKLES IN FIVES." }, RocketCarBeats[9].Shot, -1, CarEngine.Surge, true),
+        new(new[] { "NOT RECOMMENDED. BUY IT IMMEDIATELY.", "THE WILDEST CAR IN THE KOLKHOZ. GO." }, Officer, -1, CarEngine.Idle, true),
+    };
+
+    static readonly Beat[] SputnikBeats = BuildBeats(SputnikCarBeats);
+
+    static readonly Beat[] PetrolBeats = BuildBeats(PetrolCarBeats);
+    static Beat[] BuildBeats(Beat[] carBeats)
+    {
+        int first = -1;
+        for (int i = 0; i < DieselBeats.Length; i++) if (DieselBeats[i].Shot.Where == Where.Car) { first = i; break; }
+        var all = new Beat[first + carBeats.Length];
+        Array.Copy(DieselBeats, all, first);      // (the speech before the car: never played in the petrol's INFO, which plays CarRange only)
+        Array.Copy(carBeats, 0, all, first, carBeats.Length);
+        return all;
+    }
+
+    // Atomgrad-4's opening speech, the owner's texts of 2026-12-31 (the track part only: the car and the norms were told at the Kolkhoz). The officer tells the lap, the dosimetrist the dose.
+    static readonly Beat[] AtomgradBeats =
+    {
+        new(new[] { "COMRADE {NAME}. WELCOME TO ATOMGRAD-4.", "EVERYTHING HERE IS UNDER CONTROL." }, Officer),
+        new(new[] { "THE ZONE STARTS AT THIS CHECKPOINT.", "THE LAP STARTS AND ENDS HERE." }, Pt(62, 299, 250, 11, 3.5f, 2.5f, 46, spin: 3)),
+        new(new[] { "THE LEVEL CROSSING. A GOODS TRAIN USES IT.", "THE TRAIN HAS RIGHT OF WAY. ALWAYS." }, Rd(55, 15, 9, 4.5f, 54, 14, 1)),
+        new(new[] { "THE RED FOREST: SAND, MUD, RUSTY PINES.", "RED BECAUSE OF AUTUMN. ONLY AUTUMN." }, Pt(228, 232, 225, 50, 20f, 2f, 56, spin: 5)),
+        new(new[] { "THE VEHICLE GRAVEYARD. ALL OF THESE ARE", "OFFICIALLY STILL IN SERVICE." }, Pt(303, 175, 200, 32, 7f, 2.5f, 50, spin: -4)),
+        new(new[] { "THE POWER PLANT. THE TURBINE HALL GIVES", "THE ROAD A CHICANE. KEEP YOUR LINE." }, Pt(205, 90, 200, 62, 12f, 7f, 54, spin: 3)),
+        new(new[] { "BLOCK 4, UNDER ITS CONCRETE SHELL.", "THE REACTOR IS FINE. THE PLAN IS FINE." }, Pt(233, 118, 300, 70, 22f, 14f, 50, spin: 3)),
+        new(new[] { "THE COOLING CHANNEL STRAIGHT: FLAT OUT.", "THE PUDDLES ARE DEEPER THAN THEY LOOK." }, Rd(500, 24, 9, 5f, 56, 14, 1)),
+        new(new[] { "THE GAI POST: 90 KM/H, NO MORE.", "KOZLIK THE BEAR GIVES CHASE IN A GAS MASK." }, Booth(120, 14, 3f, 1.8f, 48, spin: 2)),
+        new(new[] { "THE TOWN. SQUARE CORNERS, TIGHT AND WET.", "OVERTAKE THE MIXERS ON THE LEFT." }, Rd(690, 16, 11, 9f, 58, 14, 1)),
+        new(new[] { "THE FERRIS WHEEL IS READY AND IT TURNS.", "THE OPENING CEREMONY IS ALWAYS NEXT WEEK." }, Pt(86, 150, 90, 34, 14f, 12f, 52, spin: 4)),
+        new(new[] { "THE BIRCH AVENUE. A BUS STOP, A BUS,", "A MECHANIC. HONK IF THE CAR IS BROKEN." }, Bus(160, 14, 3f, 2f, 46, spin: 3)),
+        new(new[] { "THE DOSE METER IS BESIDE THE SPEEDOMETER.", "AT 20 MSV YOU ARE TOO HOT TO RACE." }, Dose(200, 4.2f, 1.9f, 1.7f, 46, spin: 3), Dosimetrist: true),
+        new(new[] { "OFF THE ROAD THE DOSE IS TRIPLE.", "THE RED FOREST AND BLOCK 4 ARE HOTTER." }, Pt(228, 232, 90, 38, 6f, 3f, 50, spin: -5), Dosimetrist: true),
+        new(new[] { "DRIVE THROUGH THE WASH BEFORE THE LINE.", "THE DOSE GOES TO ZERO. THE WATER IS COLD." }, Pt(68, 231, 0, 24, 6f, 2.5f, 50, spin: 5), Dosimetrist: true),
+        new(new[] { "OVER THE LIMIT, I STOP YOU AT THE LINE.", "TEN SECONDS. I MEASURE, I NOD, YOU GO." }, Dose(300, 6f, 2.2f, 1.6f, 40, spin: -3), Dosimetrist: true),
+        new(new[] { "NOW, COMRADE, THE LAP IS YOURS.", "THE REACTOR IS FINE. GO." }, Officer),
+    };
+
+    /// <summary>For tests: Atomgrad-4's speech.</summary>
+    public static Beat[] AtomgradSpeech => AtomgradBeats;
+
+    /// <summary>The speech in use: the diesel's whole film (the default), or the petrol's car part behind the same first cards. Set by the car INFO; the film uses the diesel's.</summary>
+    public static Beat[] Beats { get; private set; } = DieselBeats;
+    /// <summary>The speech of a track's opening film (the Kolkhoz: the whole diesel film; Atomgrad-4: its own, with no car).</summary>
+    public static void UseTrack(string trackId) => Beats = trackId == "atomgrad" ? AtomgradBeats : DieselBeats;
+    public static void Use(FuelGrade fuel) => Beats = fuel == FuelGrade.Petrol ? PetrolBeats : fuel == FuelGrade.Rocket ? RocketBeats : fuel == FuelGrade.Sputnik ? SputnikBeats : DieselBeats;
+    /// <summary>The fuels whose INFO is this speech's car part.</summary>
+    public static bool HasCarSpeech(FuelGrade fuel) => true;
+
     /// <summary>A beat's caption as one line of text (the HUD breaks it in two at the middle).</summary>
     /// <summary>The cards that show the car (first and last index): the DIESEL INFO plays this part of the speech by itself, in the title's world.</summary>
     public static (int First, int Last) CarRange()
     {
+        if (ReferenceEquals(Beats, AtomgradBeats)) return (Beats.Length, Beats.Length - 1);      // (no car in it: an empty range)
         int first = -1, last = -1;
         for (int i = 0; i < Beats.Length; i++)
             if (Beats[i].Shot.Where == Where.Car) { if (first < 0) first = i; last = i; }
+        if (!ReferenceEquals(Beats, DieselBeats)) last = Beats.Length - 1;      // (the petrol's and the rocket's INFO ends on its own officer card, which carries the verdict; the diesel's film closes with its closing card)
         return (first, last);
     }
 

@@ -53,6 +53,98 @@ public partial class RaceScene
             && !rebuilt._campaign.TourSeen("atomgrad"), "back after the reload restores the Atomgrad choice and keeps the tour unfinished");
     }
 
+    /// <summary>A look at Atomgrad-4's opening film (the Hind over the plant's sights, the walk, the speech): the rally's first Atomgrad start as in VwBriefingCrossTrack, then pictures at chosen seconds (--viewer-windowed=heli-look-atomgrad).</summary>
+    /// <summary>T on Atomgrad-4's track card opens the Hind film by hand (not the old drone tour); Esc closes it back to the card and marks nothing.</summary>
+    IEnumerable VwAtomTourByHand()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        SetCheatUnlock(true);
+        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
+        _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenRallyStart();
+        _cardSel = (int)FuelGrade.Diesel;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        _cardSel = Array.FindIndex(Tracks, track => track.id == "atomgrad");
+        VwCheck(_card == TitleCard.Track && Tracks[_cardSel].id == "atomgrad", "the track card is on Atomgrad-4");
+        _lapsRewardIndex = -1;      // (the awarded silver on the synthetic profile would show a reward card; not what is tested)
+        for (int i = 0; i < 20; i++) yield return null;
+        VwCheck(HasTour("atomgrad"), "Atomgrad-4 has a tour");
+        foreach (var x in VrTap(Key.T)) yield return x;
+        for (int i = 0; i < 10; i++) yield return null;
+        VwCheck(_tourOpen, $"T opened a tour (card {_card}, sel {Tracks[_cardSel].id}, for {_trackFor}, reward {_lapsRewardIndex}, unlock {FuelUnlockActive}, movie {_previewMovie}, state {_state}, frame {Engine.GetProcessFrames()} vs {_cardFrame}, carTour {_carTourOpen})");
+        RaceScene live = null;
+        for (int i = 0; i < 60 * 60; i++)
+        {
+            yield return null;
+            live = VwFindLive(GetTree().Root);
+            if (live != null && live != this && live._tourOpen && live._droneTour && live._heli != null) break;
+        }
+        VwCheck(_tourOpen && live != null && live._heli != null && live.BriefingAtBarn && !live._droneWait && _tourRunMode == null, $"T on Atomgrad-4 opens the Hind film by hand ({_tourOpen}, live {live != null}, heli {live?._heli != null})");
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 12; i++) yield return null;
+        VwCheck(!_tourOpen && _card == TitleCard.Track && !_campaign.TourSeen("atomgrad"), "Esc closes it back to the card and marks nothing");
+    }
+
+    IEnumerable VwHeliLookAtomgrad(bool speechOnly = false)
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        var driver = _vwDrv;
+        var tree = GetTree();
+        SetCheatUnlock(true);
+        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
+        _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
+        _campaign.PresentLaps("atomgrad", true);
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenRallyStart();
+        _cardSel = (int)FuelGrade.Diesel;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        _cardSel = Array.FindIndex(Tracks, track => track.id == "atomgrad");
+        ChooseTitleCard();
+        RaceScene live = null;
+        for (int i = 0; i < 60 * 90; i++)
+        {
+            yield return null;
+            live = VwFindLive(tree.Root);
+            if (live != null && live != this && live._tourOpen && live._droneTour && live._heli != null) break;
+        }
+        VwCheck(live != null && live != this && live._heli != null, $"Atomgrad's first start plays the Hind's film (heli {live?._heli != null})");
+        if (live == null || live == this || live._heli == null) yield break;
+        live._vwDrv = driver;
+        float len = live._heli.Duration;
+        VwLog("heli-look-atomgrad", ("duration", len), ("cruise", live._heliFlight.CruiseSec), ("landed", live._heliFlight.LandedAt), ("walk_start", live._heliFlight.WalkStart), ("follow", live._heliFlight.FollowAt));
+        if (speechOnly) live._sc.Sim = CCCPRacing.Track.HeliArrivalFlight.IntroSec + live._heliFlight.FilmSec + 0.05f;      // (as SKIP ARRIVAL does)
+        foreach (float at in speechOnly ? Array.Empty<float>() : new[] { 0.5f, 3f, 6f, 10f, 16f, 22f, 28f, 34f, 40f, 46f, 52f, 58f, 64f, 70f, 74f, 78f, 84f, 90f, 96f })
+        {
+            while (live._droneT < at && live._heli != null) yield return null;
+            if (live._heli == null) break;
+            VwGrab(tree.Root, $"atom-{at:000.0}");
+            VwLog("atom-shot", ("t", live._droneT), ("heli", live._heli.Flight.At(live._droneT - CCCPRacing.Track.HeliArrivalFlight.IntroSec).Pos), ("eye", live._cam.GlobalPosition));
+        }
+        for (int i = 0; i < 60 * 30 && live._speechOn == false && live._heli != null; i++) yield return null;
+        if (speechOnly)
+        {
+            // every card: let the captions type out, a picture, then Right
+            for (int n = 0; n < LiaisonSpeech.Beats.Length && live._speechOn; n++)
+            {
+                int beat = live._speechBeat;
+                while (live._speechOn && live._speechBeat == beat && live._speechAge < 3.4f) yield return null;      // (the card's own clock: frames are not seconds in a window)
+                VwGrab(tree.Root, $"card-{beat + 1:00}");
+                live._speechBrowse = 1;
+                yield return null; yield return null;
+            }
+        }
+        else
+        for (int k = 0; k < 3 && live._speechOn; k++)
+        {
+            for (int i = 0; i < 60 * 3; i++) yield return null;
+            VwGrab(tree.Root, $"atom-speech-{live._speechBeat}");
+        }
+        VwCheck(live._speechOn || live._heli == null, "the officer's speech begins after the Hind and the walk");
+    }
+
     bool _vbCountdown, _vbRacing, _vbWaitedForClutch;
 
     /// <summary>From the loading card to the race: TRACK READY's key, then the clutch held from 90 frames into the countdown and let go at GO (marked as the script's own input).</summary>
@@ -119,11 +211,8 @@ public partial class RaceScene
         VwCheck(_card == TitleCard.LapsFuel, $"the Stakhanov laps ask for the fuel ({_card})");
         for (int i = 0; i < 6 && _cardSel != (int)FuelGrade.Diesel; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         foreach (var x in VrTap(Key.I)) yield return x;
-        VwCheck(_carTourOpen && !_ctBriefing && _ctWait, "I opens the DIESEL's INFO by hand, on its black card");
+        VwCheck(_carTourOpen && !_ctBriefing && !_ctWait && _ctSpeech, "I opens the DIESEL's INFO by hand: the film's car speech, no black card");
         for (int i = 0; i < 30; i++) yield return null;
-        foreach (var x in VrTap(Key.Enter)) yield return x;      // (releases the card)
-        for (int i = 0; i < 60; i++) yield return null;
-        VwCheck(_carTourOpen && !_ctWait, "a key releases the INFO's black card (by hand it keeps its card)");
         foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
         VwCheck(!_carTourOpen && _card == TitleCard.LapsFuel && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.StorySeen("intro"), "the INFO by hand closes back to the card and marks nothing");
@@ -132,7 +221,7 @@ public partial class RaceScene
         VwCheck(_card == TitleCard.Track && _cardSel == 0, $"then CHOOSE TRACK on the first track ({_card}, {_cardSel})");
         foreach (var x in VrTap(Key.T)) yield return x;
         for (int i = 0; i < 30; i++) yield return null;
-        VwCheck(_tourOpen && !BriefingFilm && _droneWait, "T opens the track's tour by hand, on its black card");
+        VwCheck(_tourOpen && BriefingAtBarn && !_droneWait && _tourRunMode == null, "T opens the track's tour by hand: the film without a black card");
         foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
         VwCheck(!_tourOpen && _card == TitleCard.Track && !_campaign.TourSeen(BriefingTrack), "the TOUR by hand closes back to the card and marks nothing");
@@ -141,61 +230,49 @@ public partial class RaceScene
         for (int i = 0; i < 4; i++) yield return null;
         VwCheck(_card == TitleCard.None && _menuParent == MenuItem.Single && _menu == MenuItem.Race, "back on the SOCIALIST RALLY row");
 
-        // the letter by the pad's A, then BACK by the pad's B in the car's film
+        // the letter by the pad's A; the film follows; the pad's B skips the Hind to the speech, Start / VIEW / Esc skip the speech into the run (a single key: the film has no BACK)
         foreach (var x in VrTap(Key.Enter)) yield return x;
         VwCheck(StoryActive && _briefingChain, "Enter opens the briefing");
         for (int n = 0; n < 6 && !_storyAcked; n++) foreach (var x in VrPad(JoyButton.A)) yield return x;
         VwCheck(_storyAcked && _hud.StoryStamp == "ISSUED", "the pad's A reads the letter to ISSUED");
-        for (int i = 0; i < 400 && StoryActive; i++) yield return null;
-        VwCheck(_carTourOpen && _ctBriefing, "the DIESEL INFO plays");
+        for (int i = 0; i < 60 * 40 && !(_tourOpen && BriefingFilm && _heli != null); i++) yield return null;
+        VwCheck(_tourOpen && BriefingFilm && !_carTourOpen && !StoryActive && _campaign.StorySeen("intro"), "the opening film plays (no INFO, no posting letter)");
         for (int i = 0; i < 30; i++) yield return null;
-        foreach (var x in VrPad(JoyButton.B)) yield return x;
-        foreach (var x in VwBriefingBackCheck("the pad's B in the car's film")) yield return x;
-        VwCheck(_campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel), "the letter read stays read, the film left unfinished is not marked");
-        // the next Enter goes on at the film (the letter read is not shown again); Start, VIEW and Esc are BACK as well
-        foreach (var (key, pad, how) in new (Key, JoyButton, string)[] { (Key.None, JoyButton.Start, "the pad's Start"), (Key.None, JoyButton.Back, "the pad's VIEW"), (Key.Escape, JoyButton.Invalid, "Esc") })
-        {
-            foreach (var x in VrTap(Key.Enter)) yield return x;
-            for (int i = 0; i < 4; i++) yield return null;
-            VwCheck(_carTourOpen && _ctBriefing && !StoryActive && !_ctWait, $"Enter goes on at the unfinished film, no letter again, no black card (before {how})");
-            for (int i = 0; i < 20; i++) yield return null;
-            if (key != Key.None) foreach (var x in VrTap(key)) yield return x;
-            else foreach (var x in VrPad(pad)) yield return x;
-            foreach (var x in VwBriefingBackCheck(how)) yield return x;
-        }
-        for (int i = 0; i < 20; i++) yield return null;
-        VwCheck(_state == State.Title && _menuParent == MenuItem.Single && !_showFiles, "the Esc that went back did not go further back in the menu");
-
-        // on to the tour: the film to its end, the posting by the pad, then BACK in the tour
-        foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 4; i++) yield return null;
-        _ctT = _ct.Duration - 0.3f;
-        for (int i = 0; i < 120 && !(StoryActive && _ctBridge); i++) yield return null;
-        VwCheck(StoryActive && _hud.StoryTitle == "YOUR FIRST POSTING", "the film's end goes on to the posting letter");
-        for (int n = 0; n < 6 && !_storyAcked; n++) foreach (var x in VrPad(JoyButton.A)) yield return x;
-        VwCheck(_storyAcked && _hud.StoryStamp == "POSTED", "the pad's A reads the posting to POSTED");
-        for (int i = 0; i < 60 * 20 && !(_tourOpen && BriefingFilm && _droneTour); i++) yield return null;
-        VwCheck(_tourOpen && BriefingFilm, "the Ilyich tour plays");
-        for (int i = 0; i < 90; i++) yield return null;
         foreach (var x in VrPad(JoyButton.A)) yield return x;
-        VwCheck(_tourOpen && BriefingFilm, "the pad's A does nothing in the tour");
+        VwCheck(_tourOpen && BriefingFilm && !_speechOn, "the pad's A does nothing in the film");
         foreach (var x in VrPad(JoyButton.B)) yield return x;
-        foreach (var x in VwBriefingBackCheck("the pad's B in the tour")) yield return x;
-        VwCheck(!_campaign.TourSeen(BriefingTrack) && _tourRunMode == null && !_briefingTour, "the tour left unfinished is not marked and no run starts");
-        for (int i = 0; i < 60; i++) yield return null;
-        VwCheck(_state == State.Title && TrackLoadingScreen.Active == null, "still on the title a second later");
-
-        // the next Enter goes straight to the tour (the letters are read); the pad's X skips it into the run
-        foreach (var x in VrTap(Key.Enter)) yield return x;
-        for (int i = 0; i < 60 * 20 && !(_tourOpen && BriefingFilm); i++) yield return null;
-        VwCheck(_tourOpen && BriefingFilm && !StoryActive && !_carTourOpen, "Enter goes on at the unfinished tour");
-        for (int i = 0; i < 60; i++) yield return null;
-        foreach (var x in VrPad(JoyButton.X)) yield return x;
+        for (int i = 0; i < 60 && !_speechOn; i++) yield return null;
+        VwCheck(_tourOpen && _speechOn && !_campaign.TourSeen(BriefingTrack), "the pad's B skips the Hind and the walk to the speech, nothing marked yet");
+        for (int i = 0; i < 30; i++) yield return null;
+        foreach (var x in VrPad(JoyButton.Start)) yield return x;
         bool started = false;
         for (int i = 0; i < 60 * 20 && !started; i++) { yield return null; started = _state == State.Countdown || _state == State.Racing || TrackLoadingScreen.Active != null; }
-        VwCheck(started && _campaign.TourSeen(BriefingTrack), "the pad's X skips the tour: marked, and the loading card follows");
+        VwCheck(started && _campaign.TourSeen(BriefingTrack), "the pad's Start skips the speech: marked, and the loading card follows");
         foreach (var x in VwBriefingToRace()) yield return x;
         VwBriefingRaceChecks();
+    }
+
+    /// <summary>Windowed scenario "telegram-auto": the opening telegram is acknowledged by itself five seconds after it stands written whole, and the film follows; no key is pressed after the Enter that opens it.</summary>
+    IEnumerable VwTelegramAuto()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
+        for (int i = 0; i < 90; i++) yield return null;
+        for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 6; i++) yield return null;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 60 && !StoryActive; i++) yield return null;
+        int typing = 0;
+        while (StoryActive && _hud.StoryTyping && typing++ < 60 * 40) yield return null;
+        VwCheck(StoryActive && !_hud.StoryTyping && !_storyAcked, $"the telegram is written whole and waits ({typing} frames of typing)");
+        ulong t0 = Time.GetTicksMsec();      // (real time: the windowed frame rate is not 60)
+        while (StoryActive && !_storyAcked && Time.GetTicksMsec() - t0 < 12000) yield return null;
+        ulong waited = Time.GetTicksMsec() - t0;
+        VwLog("telegram-wait", ("ms", waited), ("acked", _storyAcked), ("stamp", _hud.StoryStamp));
+        VwCheck(_storyAcked && _hud.StoryStamp == "ISSUED" && waited >= 4700 && waited <= 6500, $"the ISSUED stamp lands by itself about five seconds after the telegram is written ({waited} ms)");
+        for (int i = 0; i < 60 * 40 && !(_tourOpen && BriefingFilm && _heli != null); i++) yield return null;
+        VwCheck(_tourOpen && BriefingFilm && _heli != null, "the film follows without a key");
     }
 
     /// <summary>Windowed scenario "wreck-respawn": in the rally a destroyed car costs two laps and a new one stands on the start line after ten seconds; with one lap left the wreck ends the plan.</summary>

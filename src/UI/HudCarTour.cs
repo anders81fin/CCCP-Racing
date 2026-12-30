@@ -87,7 +87,7 @@ public partial class Hud
             DrawCaptionTyped(lines, cx, y, 1f);
         }
         // The gauges: the revs and the boost, small, at the bottom left (the dashboard of a car that stands still).
-        if (CarRedline > 0)
+        if (CarRedline > 0 && !PreviewSpeech)      // (the speech's car presentation has its own round dial: HudTrackPreview.DrawSpeechGauge)
         {
             float gx = Mathf.Floor(r.Position.X + 10), gy = Mathf.Floor(r.End.Y - 56);
             PixelFont.Draw(this, "RPM " + (int)(Mathf.Round(CarRpm / 50f) * 50f), new Vector2(gx, gy - 11), Paper, 1, new Color(0, 0, 0));

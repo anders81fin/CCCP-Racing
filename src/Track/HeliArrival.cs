@@ -14,6 +14,45 @@ namespace CCCPRacing.Track;
 /// and the camera is a second aircraft behind it, hanging back on a lag, until the film cuts to the barn's mouth where the landing is seen from the ground.
 /// The Hind is gone before the run starts, so it is not on the world tape (the film ends before the tape begins).
 /// </summary>
+/// <summary>
+/// One track's flight of the arrival Hind: the absolute waypoints (x, z, metres above the ground, speed) over the track's own sights, then the approach points relative to the landing spot
+/// (metres ahead along the driving direction, metres across to the right of it, height, speed; the last is the hover over the spot). The landing spot and the nose are the same on every track:
+/// 20 m beyond the line's mouth, nose to the line, so the approach comes in from ahead.
+/// </summary>
+public sealed record HeliPlan((float x, float z, float agl, float v)[] Route, (float ahead, float across, float agl, float v)[] Approach)
+{
+    /// <summary>Ilyich: the river from the south-east corner past the mill and the ford, the pond, the dacha's west side, over the field.</summary>
+    public static readonly HeliPlan Ilyich = new(
+        new (float, float, float, float)[]
+        {
+            (318, 298, 20, 17), (302, 286, 20, 18), (284, 273, 22, 18),
+            (266, 257, 22, 18), (250, 240, 25, 17), (236, 228, 27, 16),
+            (227, 217, 29, 15), (222, 206, 31, 14),                      // the pond
+            (214, 196, 32, 13), (204, 184, 32, 13), (196, 166, 30, 14),  // past the dacha on its west side
+            (187, 140, 28, 15), (179, 114, 25, 15),                      // over the field
+        },
+        new (float, float, float, float)[] { (52, 26, 18, 12), (30, 12, 12, 8), (15, 3.5f, 8, 4.5f), (9, 0, HeliArrivalFlight.HoverAgl, 2.2f) });
+
+    /// <summary>
+    /// Atomgrad-4: in from the north-east over the cooling channel's water (60+ m from block 4 and the stack), west along the channel, over the town's streets and the square's ferris wheel at a height that clears the
+    /// blocks (the nine-floor ones are 30 m), down the birch avenue past the decontamination station, once over the checkpoint and the line, on east and round in a wide loop over the red forest's edge,
+    /// and back in along the road from the east to land nose to the checkpoint (as at the Kolkhoz).
+    /// </summary>
+    public static readonly HeliPlan Atomgrad = new(
+        new (float, float, float, float)[]
+        {
+            (318, 22, 30, 21), (292, 26, 30, 22), (262, 30, 30, 22), (232, 31, 30, 21), (200, 32, 30, 21),      // the channel's east end
+            (168, 33, 30, 21), (136, 34, 30, 21), (104, 36, 32, 19), (74, 42, 34, 16),                         // west along the channel
+            (50, 56, 36, 14), (38, 80, 40, 13), (42, 108, 41, 13), (64, 128, 41, 13), (84, 146, 42, 12),       // down the town's west side, over the ferris wheel
+            (84, 176, 40, 12), (62, 200, 38, 13), (48, 226, 34, 13), (50, 252, 30, 14), (68, 268, 26, 14),     // the birch avenue to the checkpoint
+            (84, 280, 24, 14), (118, 283, 24, 14), (150, 284, 24, 14), (182, 284, 24, 13), (212, 276, 24, 12), (228, 252, 24, 12), (212, 226, 24, 12), (184, 232, 22, 12),      // over the line, east, round in a wide loop
+        },
+        new (float, float, float, float)[] { (70, -30, 20, 12), (40, -14, 12, 8), (18, -4, 8, 4.5f), (9, 0, HeliArrivalFlight.HoverAgl, 2.2f) });
+
+    /// <summary>The plan of a track, or null when its opening has no film.</summary>
+    public static HeliPlan For(string trackId) => trackId switch { "ilyich" => Ilyich, "atomgrad" => Atomgrad, _ => null };
+}
+
 public sealed class HeliArrivalFlight
 {
     public readonly record struct Pose(Vector3 Pos, float Yaw, float Pitch, float Roll, float Gear, float Speed, float Agl);
@@ -27,6 +66,7 @@ public sealed class HeliArrivalFlight
     const float Step = 0.5f;
 
     readonly Func<float, float, float> _ground;
+    readonly HeliPlan _plan;
     readonly Vector2 _forward, _right, _mouth, _land;
     readonly float _landYaw;
     readonly Vector2 _supervisor, _liaison;
@@ -59,8 +99,9 @@ public sealed class HeliArrivalFlight
     /// <param name="ground">The terrain's height at (x, z).</param>
     /// <param name="line">The start line's centre.</param>
     /// <param name="forward">The driving direction along the road at the line (out of the barn).</param>
-    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison)
+    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison, HeliPlan plan = null)
     {
+        _plan = plan ?? HeliPlan.Ilyich;
         _supervisor = supervisor; _liaison = liaison;
         _ground = ground;
         _forward = forward.Normalized();
@@ -78,19 +119,12 @@ public sealed class HeliArrivalFlight
 
     Vector2 A(float ahead, float across) => _land + _forward * ahead + _right * across;
 
-    /// <summary>x, z, metres above the ground, speed m/s. Absolute points follow Ilyich's river, pond, dacha and field; the last ones are relative to the landing spot.</summary>
+    /// <summary>x, z, metres above the ground, speed m/s: the plan's absolute points over the track's sights, then the approach relative to the landing spot.</summary>
     (float x, float z, float agl, float v)[] Waypoints()
     {
-        var a1 = A(52, 26); var a2 = A(30, 12); var a3 = A(15, 3.5f); var h = A(9, 0);
-        return new (float, float, float, float)[]
-        {
-            (318, 298, 20, 17), (302, 286, 20, 18), (284, 273, 22, 18),
-            (266, 257, 22, 18), (250, 240, 25, 17), (236, 228, 27, 16),
-            (227, 217, 29, 15), (222, 206, 31, 14),                      // the pond
-            (214, 196, 32, 13), (204, 184, 32, 13), (196, 166, 30, 14),  // past the dacha on its west side
-            (187, 140, 28, 15), (179, 114, 25, 15),                      // over the field
-            (a1.X, a1.Y, 18, 12), (a2.X, a2.Y, 12, 8), (a3.X, a3.Y, 8, 4.5f), (h.X, h.Y, HoverAgl, 2.2f),
-        };
+        var list = new List<(float x, float z, float agl, float v)>(_plan.Route);
+        foreach (var (ahead, across, agl, v) in _plan.Approach) { var p = A(ahead, across); list.Add((p.X, p.Y, agl, v)); }
+        return list.ToArray();
     }
 
     void BuildCruise()
@@ -464,7 +498,7 @@ public partial class HeliArrival : Node3D
     public static HeliArrivalFlight FlightFor(TrackData track)
     {
         var (boss, liaison) = KgbOfficers.StandingPlaces(track);
-        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison);
+        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison, HeliPlan.For(track.Id));
     }
 
     void Build()

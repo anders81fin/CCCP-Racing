@@ -7,6 +7,70 @@ namespace CCCPRacing.Tests;
 
 public partial class PhysicsTest
 {
+    /// <summary>The Atomgrad opening's Hind: the same flight machinery on the plant's own route (HeliPlan.Atomgrad).</summary>
+    void HeliArrivalAtomgradTest()
+    {
+        GD.Print("Heli arrival: the Hind that brings the comrade to Atomgrad-4");
+        var track = TrackBuilder.Build(TrackDef.Load("res://tracks/atomgrad.json"));
+        var f = HeliArrival.FlightFor(track);
+        Vector2 fwd = track.CenterDir(0), line = track.Center[0];
+        Check(f.Duration is > 40f and < 90f && f.FilmSec is > 45f and < 95f, $"heli/atomgrad: the Hind's flight is {f.Duration:F1} s and the film {f.FilmSec:F1} s");
+        var s0 = f.At(0);
+        Check(s0.Pos.X > 300 && s0.Pos.Z < 40 && s0.Agl > 20, $"heli/atomgrad: it starts in the north-east over the channel's end ({s0.Pos.X:F0}, {s0.Pos.Z:F0}), {s0.Agl:F0} m up");
+        // tall things: (x, z, radius, top above the ground); the Hind stays this far above them inside the radius
+        var tall = new (float x, float z, float r, float top, string name)[]
+        {
+            (220, 146, 8, 56, "stack"), (86, 150, 18, 31, "ferris wheel"), (24, 100, 24, 31, "block west"), (25, 205, 24, 31, "block south-west"), (130, 155, 24, 31, "block middle"),
+            (76, 110, 24, 19, "block north"), (85, 198, 24, 19, "block south"), (233, 118, 30, 40, "sarcophagus"), (205, 90, 50, 30, "turbine hall"), (200, 57, 6, 14, "pipe bridge"),
+        };
+        float yawAt = 0, jumpAt = 0; float maxSpeed = 0, maxYawStep = 0, maxRoll = 0, minClear = float.MaxValue, minTall = float.MaxValue, minPlant = float.MaxValue; string tallName = "";
+        var prev = s0;
+        for (float t = 0.05f; t <= f.Duration; t += 0.05f)
+        {
+            var p = f.At(t);
+            var flat = new Vector2(p.Pos.X, p.Pos.Z);
+            maxSpeed = Math.Max(maxSpeed, p.Pos.DistanceTo(prev.Pos) / 0.05f);
+            if (t < f.TakeoffAt) { float ys = Math.Abs(Mathf.AngleDifference(prev.Yaw, p.Yaw)); if (ys > maxYawStep) { maxYawStep = ys; yawAt = t; } }
+            maxRoll = Math.Max(maxRoll, Math.Abs(p.Roll));
+            minClear = Math.Min(minClear, p.Pos.Y - track.MeshHeight(p.Pos.X, p.Pos.Z));
+            if (t < f.CruiseSec) minPlant = Math.Min(minPlant, flat.DistanceTo(new Vector2(233, 118)));
+            foreach (var (x, z, r, top, name) in tall)
+                if (flat.DistanceTo(new Vector2(x, z)) < r) { float c = p.Pos.Y - track.MeshHeight(x, z) - top; if (c < minTall) { minTall = c; tallName = name; } }
+            prev = p;
+        }
+        Check(maxSpeed < 24f && maxYawStep < 0.045f && maxRoll <= 0.70f, $"heli/atomgrad: smooth: fastest {maxSpeed:F1} m/s, largest turn in 0.05 s {maxYawStep:F3} rad at {yawAt:F2} s (cruise {f.CruiseSec:F2}, landed {f.LandedAt:F2}), bank up to {maxRoll:F2} rad");
+        Check(minClear > -0.05f, $"heli/atomgrad: never under the ground ({minClear:F2} m lowest above it)");
+        Check(minTall > 5f, $"heli/atomgrad: clears every tall thing it passes by at least 5 m (tightest: {tallName} {minTall:F1} m)");
+        Check(minPlant > 60f, $"heli/atomgrad: it keeps {minPlant:F0} m from block 4's sarcophagus");
+        var down = f.At(f.LandedAt + 0.1f);
+        Vector2 land = f.Land;
+        Vector3 nose = new(-MathF.Sin(down.Yaw), 0, -MathF.Cos(down.Yaw));
+        Check(new Vector2(down.Pos.X, down.Pos.Z).DistanceTo(land) < 0.2f && Math.Abs(down.Pos.Y - track.MeshHeight(land.X, land.Y)) < 0.05f && new Vector2(nose.X, nose.Z).Dot(-fwd) > 0.999f,
+            $"heli/atomgrad: it sits on the road at ({land.X:F0}, {land.Y:F0}) with its nose to the checkpoint");
+        Check(land.DistanceTo(line) is > 20f and < 35f, $"heli/atomgrad: it stands {land.DistanceTo(line):F0} m beyond the line");
+        // it passes over the line once before it lands
+        float overLine = float.MaxValue;
+        for (float t = 0; t < f.CruiseSec; t += 0.05f) { var p = f.At(t); overLine = Math.Min(overLine, new Vector2(p.Pos.X, p.Pos.Z).DistanceTo(line)); }
+        Check(overLine < 25f, $"heli/atomgrad: it passes over the checkpoint ({overLine:F0} m from the line) before the loop");
+        var end = f.At(f.Duration - 0.05f);
+        Check((new Vector2(end.Pos.X, end.Pos.Z) - land).Dot(fwd) > 60f && end.Agl > 20f && end.Gear < 0.05f, "heli/atomgrad: it takes off and leaves along the road");
+        // the walk: out of the door, to the supervisor and on to the liaison officer
+        var (boss, liaison) = KgbOfficers.StandingPlaces(track);
+        var w = f.Walk(f.WalkEnd - 0.01f);
+        Check(w.Out && new Vector2(w.Pos.X, w.Pos.Z).DistanceTo(liaison) is > 2f and < 5f, $"heli/atomgrad: the comrade ends {new Vector2(w.Pos.X, w.Pos.Z).DistanceTo(liaison):F1} m from the liaison officer");
+        // the camera: above the ground, no wild jumps
+        float maxJump = 0, minEye = float.MaxValue;
+        f.Camera(0, out Vector3 pe, out _, out _);
+        for (float t = 0.05f; t <= f.FilmSec; t += 0.05f)
+        {
+            f.Camera(t, out Vector3 e, out _, out _);
+            if (Math.Abs(t - f.CutAt) > 0.1f && Math.Abs(t - f.FollowAt) > 0.1f) { float j = e.DistanceTo(pe); if (j > maxJump) { maxJump = j; jumpAt = t; } }
+            minEye = Math.Min(minEye, e.Y - track.MeshHeight(e.X, e.Z));
+            pe = e;
+        }
+        Check(minEye > 1.2f && maxJump < 3f, $"heli/atomgrad: the camera stays {minEye:F1} m above the ground and moves smoothly (largest step {maxJump:F2} m at {jumpAt:F2} s; cut {f.CutAt:F2}, follow {f.FollowAt:F2})");
+    }
+
     /// <summary>The Kolkhoz opening's Hind (HeliArrival.cs): it follows the river, pond, dacha and field to the barn, banks and nods like a helicopter, lands nose to the barn and leaves along the road; the camera never goes into the ground.</summary>
     void HeliArrivalTest()
     {
@@ -14,6 +78,8 @@ public partial class PhysicsTest
         var track = TrackBuilder.Build(TrackDef.Load("res://tracks/ilyich.json"));
         var f = HeliArrival.FlightFor(track);
         Vector2 fwd = track.CenterDir(0);
+        { double sum = 0; for (float t = 0; t <= f.FilmSec; t += 0.5f) { var q = f.At(t); var w = f.Walk(t); f.Camera(t, out var ce, out var ct, out var cf); sum += q.Pos.X + 2 * q.Pos.Y + 3 * q.Pos.Z + q.Yaw + q.Roll + w.Pos.X + ce.X + 2 * ce.Y + ct.Z + cf; }
+          Check(Math.Abs(f.Duration - 47.8785f) < 0.001f && Math.Abs(f.FilmSec - 53.6222f) < 0.001f && Math.Abs(sum - 108385.118) < 0.5, $"heli: Ilyich's flight, walk and camera are unchanged by the plan refactor (flight {f.Duration:F4} s, film {f.FilmSec:F4} s, sum {sum:F3})"); }
         Check(f.Duration is > 35f and < 60f && f.FilmSec is > 40f and < 65f, $"heli: the Hind's flight is {f.Duration:F1} s and the film {f.FilmSec:F1} s");
         var s0 = f.At(0);
         Check(s0.Pos.X > 300 && s0.Pos.Z > 285 && s0.Agl > 15, $"heli: it starts over the river in the south-east corner ({s0.Pos.X:F0}, {s0.Pos.Z:F0}), {s0.Agl:F0} m up");
@@ -121,6 +187,47 @@ public partial class PhysicsTest
             foreach (string line in b.Lines)
                 if (line.Length > 42 || line.Replace("{NAME}", "WWWWWWWWWWWW").Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { fits = false; badLine ??= line; }
         Check(beats.Length == 47 && fits && beats.All(b => b.Lines.Length is 1 or 2), "speech: 47 beats, one or two lines each, every line drawable and at most 42 characters" + (badLine != null ? $" ({badLine})" : ""));
+        // the petrol's car part (the same eleven places as the diesel's): drawable, short, the same shape, and Use() goes back to the diesel's
+        // the rocket's: the same shape, and the torque figures of its card 7 are the technical data's
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Rocket);
+        var rocket = CCCPRacing.Race.LiaisonSpeech.Beats; var (rFirst, rLast) = CCCPRacing.Race.LiaisonSpeech.CarRange();
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Diesel);
+        // Atomgrad's own speech: 17 cards, every line drawable and at most 42 characters, no car in it
+        {
+            var atom = CCCPRacing.Race.LiaisonSpeech.AtomgradSpeech; bool aFits = true; string aBad = null;
+            foreach (var b in atom) foreach (string raw in b.Lines) { string line = raw.Replace("{NAME}", new string('X', 12)); if (line.Length > (raw.Contains("{NAME}") ? 44 : 42) || line.Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { aFits = false; aBad ??= raw; } }      // (the HUD re-breaks a caption at its middle, so the name's twelve letters may take a line to 44)
+            CCCPRacing.Race.LiaisonSpeech.UseTrack("atomgrad"); var (af, al) = CCCPRacing.Race.LiaisonSpeech.CarRange(); CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Diesel);
+            Check(atom.Length == 17 && aFits && !atom.Any(b => b.Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Car) && af > al && atom[0].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer && atom[^1].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer,
+                $"speech: Atomgrad's 17 cards fit the font and 42 characters, no car in them, the officer opens and closes ({atom.Length} cards; {aBad})");
+        }
+        var (dFirst0, dLast0) = CCCPRacing.Race.LiaisonSpeech.CarRange();
+        bool rFits = true; string rBad = null;
+        for (int bi = rFirst; bi <= rLast; bi++)
+            foreach (string line in rocket[bi].Lines)
+                if (line.Length > 42 || line.Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { rFits = false; rBad ??= line; }
+        string torque = CCCPRacing.Race.FuelGrades.JetTorqueText();
+        Check(rFirst == dFirst0 && rLast == dLast0 + 1 && rFits && rocket[rLast].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer && rocket[rLast - 1].Specs && rocket[rFirst + 6].Lines[0].StartsWith(torque),
+            $"speech: the rocket's car part has the diesel's eleven places, every line drawable and at most 42 characters, and card 7 names the technical data's torque ({torque}; {rBad})");
+        // the sputnik's: the same shape
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Sputnik);
+        var sputnik = CCCPRacing.Race.LiaisonSpeech.Beats; var (sFirst, sLast) = CCCPRacing.Race.LiaisonSpeech.CarRange();
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Diesel);
+        bool sFits = true; string sBad = null;
+        for (int bi = sFirst; bi <= sLast; bi++)
+            foreach (string line in sputnik[bi].Lines)
+                if (line.Length > 42 || line.Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { sFits = false; sBad ??= line; }
+        Check(sFirst == dFirst0 && sLast == dLast0 + 1 && sFits && sputnik[sLast].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer && sputnik[sLast - 1].Specs,
+            $"speech: the sputnik's car part has the diesel's eleven places, every line drawable and at most 42 characters ({sBad})");
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Petrol);
+        var petrol = CCCPRacing.Race.LiaisonSpeech.Beats; var (pFirst, pLast) = CCCPRacing.Race.LiaisonSpeech.CarRange();
+        CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Diesel);
+        var (dFirst, dLast) = CCCPRacing.Race.LiaisonSpeech.CarRange();
+        bool pFits = true; string pBad = null;
+        for (int bi = pFirst; bi <= pLast; bi++)
+            foreach (string line in petrol[bi].Lines)
+                if (line.Length > 42 || line.Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { pFits = false; pBad ??= line; }
+        Check(pFirst == dFirst && pLast == dLast + 1 && pFits && petrol[pLast].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer && petrol[pLast - 1].Specs && ReferenceEquals(CCCPRacing.Race.LiaisonSpeech.Beats, beats),
+            $"speech: the petrol's car part has the diesel's eleven places (its INFO ends on the officer card), every line drawable and at most 42 characters (range {pFirst}-{pLast} vs {dFirst}-{dLast}, fits {pFits} {pBad}, officer {petrol[pLast].Shot.Where}, specs {petrol[pLast - 1].Specs}, same {ReferenceEquals(CCCPRacing.Race.LiaisonSpeech.Beats, beats)})");
         Check(beats[0].Shot.Where == CCCPRacing.Race.LiaisonSpeech.Where.Officer && beats[0].Lines[0].Contains("{NAME}"), "speech: it opens on the officer, speaking to the comrade by name");
         // the point shots' orbits keep clear of every solid circle (a house, a wall) for the card's whole time, so the camera never has to be pushed out of one (it would slide along the wall)
         {
