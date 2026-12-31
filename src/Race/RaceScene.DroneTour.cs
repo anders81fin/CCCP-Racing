@@ -173,7 +173,7 @@ public partial class RaceScene
         bool preview = _scEnvironment;
         _droneSetups++;
         _heli?.QueueFree();
-        _heli = preview && BriefingAtBarn ? HeliArrival.Create(this, _track, _fx) : null;      // (the Kolkhoz opening: the Hind brings the comrade to the barn, RaceScene.Briefing.cs)
+        _heli = preview && BriefingAtBarn ? HeliArrival.Create(this, _track, _fx, MedalPins()) : null;      // (the Kolkhoz opening: the Hind brings the comrade to the barn, RaceScene.Briefing.cs)
         if (_heli != null) LiaisonSpeech.UseTrack(_trackId);
         _briefingHeliFilm = _heli != null; _heliFlight = _heli?.Flight; _speechOn = false; _speechPressed = false; _speechNoCar = _heli != null && !BriefingFilm;
         _speechCarOff = _heli != null; _speechPrevMode = LiaisonSpeech.CarEngine.Off; _speechModeAge = 0f; _speechThr = 0f;
@@ -182,7 +182,8 @@ public partial class RaceScene
         _briefingEndAt = -1f;
         if (!preview) ScFresh();
         _droneTour = true;
-        ApplyWorld(_heli != null && _trackId == "atomgrad" ? Actors.Babushkas | Actors.Drunks | Actors.Liaison | Actors.Zone : DroneFlightWorld());      // (Atomgrad's film: the liaison officer himself, the bus stop people and the zone life; no bus and no mixers on the road round the line)
+        ApplyWorld(_heli != null && _trackId == "atomgrad" ? Actors.Babushkas | Actors.Drunks | Actors.Liaison | Actors.Zone : _heli != null && _trackId == "siberia" ? Actors.School | Actors.Details : _heli != null && _trackId == "bonus" ? Actors.School | Actors.Details | Actors.Tanks : DroneFlightWorld());      // (Siberia and Poligon: the officers and the people only, no jets, tanks or BTRs in the film)
+        // (Atomgrad's film: the liaison officer himself, the bus stop people and the zone life; no bus and no mixers on the road round the line)
         foreach (var (marker, visible) in _droneMarkers) marker.Visible = visible;
         _droneMarkers.Clear();
         if (_trackId == "bonus")

@@ -309,6 +309,22 @@ public partial class RaceScene
         return true;
     }
 
+    /// <summary>The player's medals for the comrade's breast: the best of every track and fuel, by fuel and then track (RaceScene.Tracks order), bronze or better.</summary>
+    System.Collections.Generic.List<NormPlan.Medal> MedalPins()
+    {
+        var pins = new System.Collections.Generic.List<NormPlan.Medal>();
+        if (_campaign == null) return pins;
+        foreach (FuelGrade fuel in Enum.GetValues<FuelGrade>())
+            foreach (var t in Tracks)
+                if (_campaign.BestOn(t.id, fuel) is var m && m >= NormPlan.Medal.Bronze) pins.Add(m);
+        return pins;
+    }
+
+    /// <summary>The Hind's film is in its flight and walk (the speech has not begun): a key skips the arrival.</summary>
+    bool HeliArrivalOn => _briefingHeliFilm && !_speechOn && _heliFlight != null;
+
+    void SkipHeliArrival() => _sc.Sim = HeliArrivalFlight.IntroSec + _heliFlight.FilmSec + 0.05f;
+
     /// <summary>BACK (1) or SKIP BRIEFING (2) pressed, done in this frame's processing.</summary>
     int _briefingPending;
 
@@ -321,7 +337,7 @@ public partial class RaceScene
             if (BriefingPresentation)
             {
                 if (what == 1) BriefingBack();
-                else if (_briefingHeliFilm && !_speechOn && _heliFlight != null) _sc.Sim = HeliArrivalFlight.IntroSec + _heliFlight.FilmSec + 0.05f;      // (SKIP ARRIVAL: the Hind and the walk are over, on to the officer's first words)
+                else if (HeliArrivalOn) SkipHeliArrival();      // (SKIP ARRIVAL: the Hind and the walk are over, on to the officer's first words)
                 else BriefingSkip();
             }
         }

@@ -64,7 +64,7 @@ public partial class PhysicsTest
         for (float t = 0.05f; t <= f.FilmSec; t += 0.05f)
         {
             f.Camera(t, out Vector3 e, out _, out _);
-            if (Math.Abs(t - f.CutAt) > 0.1f && Math.Abs(t - f.FollowAt) > 0.1f) { float j = e.DistanceTo(pe); if (j > maxJump) { maxJump = j; jumpAt = t; } }
+            if (Math.Abs(t - f.CutAt) > 0.1f && Math.Abs(t - f.FollowAt) > 0.1f && Math.Abs(t - f.CloseUpAt) > 0.1f) { float j = e.DistanceTo(pe); if (j > maxJump) { maxJump = j; jumpAt = t; } }
             minEye = Math.Min(minEye, e.Y - track.MeshHeight(e.X, e.Z));
             pe = e;
         }
@@ -79,7 +79,7 @@ public partial class PhysicsTest
         var f = HeliArrival.FlightFor(track);
         Vector2 fwd = track.CenterDir(0);
         { double sum = 0; for (float t = 0; t <= f.FilmSec; t += 0.5f) { var q = f.At(t); var w = f.Walk(t); f.Camera(t, out var ce, out var ct, out var cf); sum += q.Pos.X + 2 * q.Pos.Y + 3 * q.Pos.Z + q.Yaw + q.Roll + w.Pos.X + ce.X + 2 * ce.Y + ct.Z + cf; }
-          Check(Math.Abs(f.Duration - 47.8785f) < 0.001f && Math.Abs(f.FilmSec - 53.6222f) < 0.001f && Math.Abs(sum - 108385.118) < 0.5, $"heli: Ilyich's flight, walk and camera are unchanged by the plan refactor (flight {f.Duration:F4} s, film {f.FilmSec:F4} s, sum {sum:F3})"); }
+          Check(Math.Abs(f.Duration - 47.8785f) < 0.001f && Math.Abs(f.FilmSec - 55.1222f) < 0.001f && Math.Abs(sum - 110759.187) < 0.5, $"heli: Ilyich's flight, walk and camera are as pinned (the close-up of the comrade was added 2026-12-31: film 53.62 -> 55.12 s) (flight {f.Duration:F4} s, film {f.FilmSec:F4} s, sum {sum:F3})"); }
         Check(f.Duration is > 35f and < 60f && f.FilmSec is > 40f and < 65f, $"heli: the Hind's flight is {f.Duration:F1} s and the film {f.FilmSec:F1} s");
         var s0 = f.At(0);
         Check(s0.Pos.X > 300 && s0.Pos.Z > 285 && s0.Agl > 15, $"heli: it starts over the river in the south-east corner ({s0.Pos.X:F0}, {s0.Pos.Z:F0}), {s0.Agl:F0} m up");
@@ -125,7 +125,7 @@ public partial class PhysicsTest
         for (float t = 0.05f; t <= f.FilmSec; t += 0.05f)
         {
             f.Camera(t, out Vector3 eye, out Vector3 target, out float fov);
-            bool cutNow = Math.Abs(t - cut) < 0.1f || Math.Abs(t - f.FollowAt) < 0.1f;
+            bool cutNow = Math.Abs(t - cut) < 0.1f || Math.Abs(t - f.FollowAt) < 0.1f || Math.Abs(t - f.CloseUpAt) < 0.1f;
             if (!cutNow && eye.DistanceTo(pe) > maxJump) { maxJump = eye.DistanceTo(pe); jumpAt = t; }
             if (!cutNow) maxAngle = Math.Max(maxAngle, pdir.AngleTo((target - eye).Normalized()));
             minEye = Math.Min(minEye, eye.Y - track.MeshHeight(eye.X, eye.Z));

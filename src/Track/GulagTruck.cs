@@ -11,7 +11,7 @@ namespace CCCPRacing.Track;
 /// under the tarp, comes down the road, overtakes the car and stops on the road ahead of it, its
 /// tail to the car. An officer in a peaked cap gets out of the passenger door and orders the driver
 /// out at gunpoint. The driver refuses; one pistol shot breaks a headlamp before he surrenders.
-/// The driver, in blue overalls and a white rally helmet,
+/// The driver, the comrade of the briefings in his jacket and flat cap,
 /// walks with his hands up round to the back of the truck, the officer behind him with the pistol,
 /// the tailgate drops (В КУЗОВ!) and he climbs into the dark bed from behind. The officer walks back
 /// to the cab, the door shuts and the truck drives off to Kolyma.
@@ -506,6 +506,7 @@ public partial class GulagTruck : Node3D
                 if (_stepT > 0.7f && !_driver.Visible)
                 {
                     _driver.Visible = true;
+                    ComradeFigure.SetMedals(_pins, Medals?.Invoke() ?? Array.Empty<CCCPRacing.Race.NormPlan.Medal>());
                     _driver.GlobalPosition = _drvFrom;
                     Face(_driver, _rear, _drvFrom);
                     Shout("РУКИ ВВЕРХ!");
@@ -834,48 +835,18 @@ public partial class GulagTruck : Node3D
         return s;
     }
 
+    /// <summary>The prisoner is the player character of the briefings: the comrade, hands up, without his suitcase, his medals on the jacket (owner, 2026-12-31).</summary>
     Node3D BuildDriver()
     {
-        // The rally driver: blue overalls with a white stripe, a white full-face rally helmet with a
-        // dark visor and a red band; arms on shoulder pivots (up at gunpoint).
-        var d = new Node3D { Name = "Driver", Scale = Vector3.One * 1.6f };
-        var suit = new Color(0.15f, 0.25f, 0.6f);
-        var white = new Color(0.96f, 0.96f, 0.94f);
-        _legL = new Node3D { Position = new Vector3(-0.1f, 0.75f, 0) };
-        _legR = new Node3D { Position = new Vector3(0.1f, 0.75f, 0) };
-        d.AddChild(_legL);
-        d.AddChild(_legR);
-        foreach (var leg in new[] { _legL, _legR })
-        {
-            leg.AddChild(Props.Part(Props.Box(0.15f, 0.7f, 0.18f), suit, new Vector3(0, -0.35f, 0)));
-            leg.AddChild(Props.Part(Props.Box(0.15f, 0.08f, 0.24f), Black, new Vector3(0, -0.71f, -0.03f)));     // boots
-        }
-        d.AddChild(Props.Part(Props.Box(0.44f, 0.6f, 0.26f), suit, new Vector3(0, 1.05f, 0)));
-        d.AddChild(Props.Part(Props.Box(0.08f, 0.5f, 0.02f), white, new Vector3(-0.1f, 1.08f, -0.135f)));   // stripe
-        d.AddChild(Props.Part(Props.Box(0.46f, 0.05f, 0.28f), Black, new Vector3(0, 0.78f, 0)));            // belt
-        _armL = new Node3D { Position = new Vector3(-0.27f, 1.3f, 0) };
-        _armR = new Node3D { Position = new Vector3(0.27f, 1.3f, 0) };
-        d.AddChild(_armL);
-        d.AddChild(_armR);
-        foreach (var arm in new[] { _armL, _armR })
-        {
-            arm.AddChild(Props.Part(Props.Box(0.14f, 0.27f, 0.15f), suit, new Vector3(0, -0.135f, 0)));
-            arm.AddChild(Props.Part(Props.Box(0.07f, 0.2f, 0.016f), white, new Vector3(0, -0.13f, -0.083f)));
-            var elbow = new Node3D { Position = new(0, -0.27f, 0), Rotation = new(0.7f, 0, 0) };
-            arm.AddChild(elbow);
-            elbow.AddChild(Props.Part(Props.Box(0.12f, 0.23f, 0.13f), suit, new(0, -0.115f, 0)));
-            elbow.AddChild(Props.Part(Props.Box(0.125f, 0.055f, 0.14f), white, new(0, -0.22f, 0)));
-            elbow.AddChild(Props.Part(Props.Box(0.11f, 0.12f, 0.08f), Black, new(0, -0.29f, 0)));
-            elbow.AddChild(Props.Part(Props.Ball(0.035f, 6), Black, new(0.065f, -0.27f, -0.015f)));         // gloves
-        }
-        // Helmet: a white full-face shell, a wide dark visor, the chin bar, a thin blue stripe over the crown.
-        d.AddChild(Props.Part(Props.Ball(0.22f, 8), white, new Vector3(0, 1.62f, 0)));
-
-        d.AddChild(Props.Part(Props.Box(0.28f, 0.09f, 0.1f), white, new Vector3(0, 1.46f, -0.15f)));
-        d.AddChild(Props.Part(Props.Box(0.07f, 0.03f, 0.4f), suit, new Vector3(0, 1.815f, 0.02f)));
-        BuildDriverDetails(d);
-        return d;
+        var f = ComradeFigure.Build(false);
+        f.Root.Name = "Driver";
+        _legL = f.LegL; _legR = f.LegR; _armL = f.ArmL; _armR = f.ArmR; _pins = f.Pins;
+        return f.Root;
     }
+
+    /// <summary>The medals the comrade wears when he steps out of the car (asked at that moment: the run may have earned one).</summary>
+    public Func<IReadOnlyList<CCCPRacing.Race.NormPlan.Medal>> Medals;
+    Node3D _pins;
 
     /// <summary>The officer: greatcoat, belt with a holster, a peaked cap with a red band; the right arm holds the pistol.</summary>
     Node3D BuildOfficer()

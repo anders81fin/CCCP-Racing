@@ -56,7 +56,7 @@ public partial class Hud
     public string CardNote;
     /// <summary>The highlighted track has a scenic tour (T / Y opens it).</summary>
     public bool CardTour;
-    /// <summary>The card's tour key is the fuel card's INFO (I, the pad's Y), not the track card's T TOUR.</summary>
+    /// <summary>The tour key is on the fuel card (the car's briefing) rather than the track card (the track's); both are B, the pad's Y.</summary>
     public bool CardInfo;
     /// <summary>The track card offers the highlighted track's leaderboards (L / X).</summary>
     public bool CardBoards;
@@ -350,7 +350,7 @@ public partial class Hud
     float _cardTop;
 
     /// <summary>The key line under a title card (the card test measures it: RaceScene.ViewerWindowedTitleSettings.cs).</summary>
-    internal string CardKeysLine() => string.Join("   ", new[] { "< > CHOOSE", P("ENTER OK", "A OK"), CardTour ? (CardInfo ? P("I INFO", "Y INFO") : P("T TOUR", "Y TOUR")) : null, CardBoards ? P("L LEADERBOARDS", "X LEADERBOARDS") : null, P("ESC BACK", "B BACK") }.Where(k => k != null));
+    internal string CardKeysLine() => string.Join("   ", new[] { "< > CHOOSE", P("ENTER OK", "A OK"), CardTour ? P("B BRIEFING", "Y BRIEFING") : null, CardBoards ? P("L LEADERBOARDS", "X LEADERBOARDS") : null, P("ESC BACK", "B BACK") }.Where(k => k != null));
 
 
     /// <summary>
@@ -371,8 +371,8 @@ public partial class Hud
         float opts = Opts();
         if (opts > s.X - 48 && scale == 2) { scale = 1; pad = 28; opts = Opts(); }
         int titleScale = compact ? 1 : 2;
-        // The keys line: T TOUR (the fuel card: I INFO) and L LEADERBOARDS (the pad's Y and X) in gold where the card offers them.
-        string tour = CardInfo ? P("I INFO", "Y INFO") : P("T TOUR", "Y TOUR"), boards = P("L LEADERBOARDS", "X LEADERBOARDS");
+        // The keys line: B BRIEFING (the rally's fuel and track cards alike) and L LEADERBOARDS (the pad's Y and X) in gold where the card offers them.
+        string tour = P("B BRIEFING", "Y BRIEFING"), boards = P("L LEADERBOARDS", "X LEADERBOARDS");
         string keys = CardKeysLine();
         float w = Math.Min(s.X - 8, Math.Max(Math.Max(PixelFont.Measure(CardTitle, titleScale), opts), Math.Max(PixelFont.Measure(CardSub ?? ""), PixelFont.Measure(CardNote ?? ""))) + 40);
         if (CardBoards) w = Math.Min(s.X - 8, Math.Max(w, PixelFont.Measure(keys) + 16));      // (the longer keys line stays inside the card)
@@ -385,12 +385,15 @@ public partial class Hud
         float x = cx - opts / 2;
         for (int i = 0; i < CardOptions.Length; i++)
         {
-            float ow = PixelFont.Measure(CardOptions[i], scale) + pad;
             bool sel = i == CardSelection, locked = CardLocked != null && i < CardLocked.Length && CardLocked[i];
+            float lockW = locked ? 9 : 0;      // (a closed one carries a padlock before its name)
+            float ow = PixelFont.Measure(CardOptions[i], scale) + pad + lockW;
             if (i == FuelUnlockIndex) _fuelUnlockOption = new Rect2(x + 4, r.Position.Y + oy, ow - 8, oh);
             if (sel) DrawRect(new Rect2(x + 4, r.Position.Y + oy, ow - 8, oh), locked ? new Color(0.3f, 0.3f, 0.3f, 0.8f) : new Color(Red, 0.7f));
-            Color c = locked ? (sel ? new Color(0.88f, 0.88f, 0.88f) : new Color(0.42f, 0.42f, 0.42f)) : sel ? Gold : Grey;
-            PixelFont.DrawCentered(this, CardOptions[i], x + ow / 2, r.Position.Y + oy + (scale == 2 ? 3 : Mathf.Floor((oh - 7) / 2f)), c, scale);
+            // Open and closed must tell apart at a glance, cursor or not: an open name is bright (white; gold under the cursor), a closed one is dark and dull with a padlock.
+            Color c = locked ? (sel ? new Color(0.88f, 0.88f, 0.88f) : new Color(0.3f, 0.27f, 0.27f)) : sel ? Gold : Paper;
+            PixelFont.DrawCentered(this, CardOptions[i], x + ow / 2 + lockW / 2, r.Position.Y + oy + (scale == 2 ? 3 : Mathf.Floor((oh - 7) / 2f)), c, scale);
+            if (locked) DrawLockMark(new Vector2(x + ow / 2 - PixelFont.Measure(CardOptions[i], scale) / 2f - 1, r.Position.Y + oy + oh / 2f), c);
             x += ow;
         }
         if (note && h >= (compact ? 66 : 93)) PixelFont.DrawCentered(this, CardNote, cx, r.Position.Y + oy + oh + (compact ? 3 : 5), Paper);
@@ -407,6 +410,17 @@ public partial class Hud
                 + keys.IndexOf(key, StringComparison.Ordinal) * PixelFont.Advance;
             PixelFont.Draw(this, key, new Vector2(keyX, keysY), Gold);
         }
+    }
+
+    /// <summary>A small padlock (7 x 9) whose right edge is at at.X - 1 and whose middle is at at.Y: a closed choice.</summary>
+    void DrawLockMark(Vector2 at, Color c)
+    {
+        float x = Mathf.Floor(at.X - 8), y = Mathf.Floor(at.Y - 5);
+        DrawRect(new Rect2(x + 1, y, 5, 1), c);      // the shackle
+        DrawRect(new Rect2(x + 1, y + 1, 1, 3), c);
+        DrawRect(new Rect2(x + 5, y + 1, 1, 3), c);
+        DrawRect(new Rect2(x, y + 4, 7, 5), c);      // the body
+        DrawRect(new Rect2(x + 3, y + 5, 1, 2), new Color(0, 0, 0, 0.8f));      // the keyhole
     }
 
     // ------------------------------------------------------------ the instructor

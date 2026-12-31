@@ -199,9 +199,11 @@ public partial class KozlikPatrol : Node3D
     /// <summary>The world tape parts: the model (it moves, the Kozlik node does not), body, crew, wheels (spinners), beacon lamps.</summary>
     void MarkTape()
     {
-        Tape.Version(this, 2); Tape.Part(this, "root"); Tape.Part(_model, "model"); Tape.Part(_body, "body");
+        Tape.Version(this, 3); Tape.Part(this, "root"); Tape.Part(_model, "model"); Tape.Part(_body, "body");
         Tape.Part(_driverHead, "driverHead"); Tape.Part(_driverArm, "driverArm");
         Tape.Part(_bear, "bear"); Tape.Part(_bearHead, "bearHead"); Tape.Part(_bearArmR, "bearArmR"); Tape.Part(_bearArmL, "bearArmL"); Tape.Part(_bottle, "bottle");
+        Tape.Part(_gun, "gun"); Tape.Part(_muzzle, "muzzle"); Tape.Part(_flash, "flash"); Tape.Part(_flashLight, "flashLight"); Tape.Part(_tracer, "tracer");      // (the gun, version 3, 2026-12-31)
+        Tape.Sound(_gun, TapeSoundChannel.GunFiring, () => _gunSound.Firing ? 1f : 0f, v => _gunSound.Firing = v > 0.5f);
         Tape.Part(_beacon, "beacon"); Tape.Part(_beaconL, "beaconL"); Tape.Part(_beaconR, "beaconR"); Tape.Part(_beaconLight, "beaconLight");
         for (int i = 0; i < _wheels.Count; i++) { Tape.Part(_wheels[i], "wheel" + i); Tape.Spin(_wheels[i], Vector3.Right, () => _wheelSpin); }
         Tape.Sound(_model, TapeSoundChannel.DieselSpeed, () => _sound.Speed, v => _sound.Speed = v);
@@ -479,6 +481,7 @@ public partial class KozlikPatrol : Node3D
         _bottle.AddChild(Props.Part(Props.Cyl(0.05f, 0.18f, 6), new Color(0.86f, 0.92f, 0.96f), new Vector3(0, 0.52f, 0)));  // neck
         _bottle.AddChild(Props.Part(Props.Cyl(0.055f, 0.05f, 6), new Color(0.85f, 0.1f, 0.08f), new Vector3(0, 0.63f, 0)));  // cap
         _bearArmR.AddChild(Props.Part(Props.Box(0.3f, 0.16f, 0.3f), capRed, new Vector3(0, -0.2f, 0)));   // duty officer's armband
+        BuildGun();      // KozlikPatrol.Fire.cs: out of sight until a chase in the rally
     }
 
     /// <summary>The bear hiccups now and then (a speech bubble over his head).</summary>
@@ -575,6 +578,7 @@ public partial class KozlikPatrol : Node3D
             if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik hit by the car at {_clock:F1} s, impact {impact:F1}, car {car.Speed * 3.6f:F0} km/h");
         }
         Animate(dt, car);
+        if (dt > 0) { GunTick(dt, car); GunArms(Firing ? MathF.Sin(_clock * 55f) * 0.03f : 0f); }
 
         if (dt > 0)
         {

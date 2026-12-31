@@ -16,7 +16,7 @@ public partial class RaceScene
 {
     const float LanFalseStartSeconds = 3f;
 
-    float _lanPenaltyLeft;      // joined driver: idle seconds still owed (counted while racing)
+    float _lanPenaltyLeft;      // joined driver: the race clock (seconds from the shared green light, LanRaceClock) when the idling ends; 0 = no penalty. Tied to the common start, not to the message's arrival
     bool _lanPenaltyHeldWas;
 
     /// <summary>Is the nose (the bumper, as in CheckFalseStart) past the line? Positive: past it, metres.</summary>
@@ -67,7 +67,7 @@ public partial class RaceScene
     /// <summary>Joined driver, after the host's controls were applied to the own car.</summary>
     void LanPenaltyHold(float dt)
     {
-        if (_state == State.Racing && _lanPenaltyLeft > 0) _lanPenaltyLeft = Math.Max(0f, _lanPenaltyLeft - dt);
+        if (_lanPenaltyLeft > 0 && LanRaceClock >= _lanPenaltyLeft) _lanPenaltyLeft = 0f;      // (the host counts its three seconds from the green light too, so a late message shortens nothing and lengthens nothing)
         if (_lanPenaltyLeft > 0) { _car.Neutral = true; _car.ThrottleTarget = 0; _lanPenaltyHeldWas = true; }
         else if (_lanPenaltyHeldWas) { _lanPenaltyHeldWas = false; _car.Neutral = false; }
     }

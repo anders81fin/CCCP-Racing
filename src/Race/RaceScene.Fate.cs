@@ -64,6 +64,7 @@ public partial class RaceScene
         _truck = new GulagTruck { Name = "GulagTruck" };
         AddChild(_truck);
         _truck.Init(_track, _fx);
+        _truck.Medals = MedalPins;
         _truck.WarningShot += car =>
         {
             _carVis.Damage?.ShootHeadlamp(car, _fx);
@@ -467,6 +468,7 @@ public partial class RaceScene
         _snd.Volume = 0f;
         _carRadio.Suspend(true);
         GulagAudioHush();
+        if (_hud.GulagMedal >= NormPlan.Medal.Bronze) _hud.Celebrate(_hud.GulagMedal);      // (the medal memo's fanfare, HudCelebration.cs; the GULAG screen stays silent)
         if (OS.HasEnvironment("ENGINEDBG")) GD.Print($"GULAG screen at {_clock:F2} s: {_failReason}");
     }
 
@@ -484,6 +486,7 @@ public partial class RaceScene
     /// <summary>The screen is left: the world's sounds go back as they were (a run goes on in the same world, or the title shows it).</summary>
     void GulagAudioResume()
     {
+        _hud?.StopCelebration();
         foreach (var (player, wasPaused) in _gulagHushed)
             if (GodotObject.IsInstanceValid(player)) player.StreamPaused = wasPaused;
         _gulagHushed.Clear();

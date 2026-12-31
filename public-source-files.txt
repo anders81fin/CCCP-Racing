@@ -202,6 +202,7 @@ src/Car/CarSim.cs
 src/Car/CarSim.cs.uid
 src/Car/CarVisual.Livery.cs
 src/Car/CarVisual.Livery.cs.uid
+src/Car/CarVisual.Stars.cs
 src/Car/CarVisual.cs
 src/Car/CarVisual.cs.uid
 src/Car/CollisionResponse.cs
@@ -349,6 +350,7 @@ src/Race/RaceScene.Briefing.cs
 src/Race/RaceScene.Briefing.cs.uid
 src/Race/RaceScene.CarControl.cs
 src/Race/RaceScene.CarControl.cs.uid
+src/Race/RaceScene.CarStars.cs
 src/Race/RaceScene.CarTour.cs
 src/Race/RaceScene.CarTour.cs.uid
 src/Race/RaceScene.Cards.cs
@@ -769,6 +771,8 @@ src/Tests/PhysicsTest.CarControlChoice.cs
 src/Tests/PhysicsTest.CarControlChoice.cs.uid
 src/Tests/PhysicsTest.CarWingShare.cs
 src/Tests/PhysicsTest.CarWingShare.cs.uid
+src/Tests/PhysicsTest.Celebration.cs
+src/Tests/PhysicsTest.Celebration.cs.uid
 src/Tests/PhysicsTest.CollisionFeedback.cs
 src/Tests/PhysicsTest.CollisionFeedback.cs.uid
 src/Tests/PhysicsTest.CruiseSound.cs
@@ -1168,10 +1172,9 @@ src/Track/GroundImpactEffects.cs
 src/Track/GroundImpactEffects.cs.uid
 src/Track/GulagCamp.cs
 src/Track/GulagCamp.cs.uid
+src/Track/ComradeFigure.cs
 src/Track/GulagTruck.Details.cs
 src/Track/GulagTruck.Details.cs.uid
-src/Track/GulagTruck.DriverDetails.cs
-src/Track/GulagTruck.DriverDetails.cs.uid
 src/Track/GulagTruck.Walking.cs
 src/Track/GulagTruck.Walking.cs.uid
 src/Track/GulagTruck.cs
@@ -1400,6 +1403,8 @@ src/UI/Hud.cs
 src/UI/Hud.cs.uid
 src/UI/HudCarTour.cs
 src/UI/HudCarTour.cs.uid
+src/UI/HudCelebration.cs
+src/UI/HudCelebration.cs.uid
 src/UI/HudChangelog.cs
 src/UI/HudChangelog.cs.uid
 src/UI/HudCustomTracks.cs
@@ -1749,3 +1754,18 @@ src/Race/RaceScene.LiaisonSpeech.cs
 src/Race/RaceScene.LiaisonSpeech.cs.uid
 src/Audio/StarterSound.cs
 src/Audio/StarterSound.cs.uid
+src/Car/CarDamage.Bullets.cs
+src/Track/KozlikPatrol.Fire.cs
+src/Race/RaceScene.GaiFire.cs
+src/Race/RaceScene.FuelGhosts.cs
+src/Audio/SmgSound.cs
+src/Tests/PhysicsTest.BulletHoles.cs
+src/Tests/PhysicsTest.HeliArrivalTracks.cs
+src/Car/CarVisual.Stars.cs.uid
+src/Race/RaceScene.CarStars.cs.uid
+src/Race/RaceScene.Story.cs.uid
+src/Race/StoryScript.cs.uid
+src/Tests/PhysicsTest.Story.cs.uid
+src/Track/ComradeFigure.cs.uid
+src/UI/HudMedalEnd.cs.uid
+src/UI/HudStory.cs.uid

@@ -212,11 +212,13 @@ public partial class RaceScene
         if (archived.Count > 0) _hud.TitleNotice = newTerrain ? RecordStore.ArchivedNotice : RecordStore.LayoutNotice;
         for (int m = 0; m < RecordStore.Sets; m++)
         {
-            if (!_noRecord) _ghosts[m] = Ghost.Load(_records.GhostForSet(m), _params, _track);
+            if (!_noRecord && m != 1) _ghosts[m] = Ghost.Load(_records.GhostForSet(m), _params, _track);      // (set 1, the all-fuel Stakhanov record, is gone: 2026-12-31)
             _bestLaps[m] = _ghosts[m]?.LapTime ?? -1;
-            _tapes[m] = LoadTapeSlot(m);      // RaceScene.Tape.cs: the tape beside the ghost, if it is whole
+            _tapes[m] = m == 1 ? new TapeSlot() : LoadTapeSlot(m);      // RaceScene.Tape.cs: the tape beside the ghost, if it is whole
             _boards[m] = Leaderboard.Load(m == 0 ? rallyBoard : _records.BoardForSet(m), _bestLaps[m], m == 1 ? Leaderboard.StakhanovSize : Leaderboard.RallySize, fuelPartitions: m == 1);
         }
+        for (int f = 0; f < FuelGrades.Count; f++)      // (the Stakhanov laps' ghost per starting fuel: RaceScene.FuelGhosts.cs)
+            _fuelGhosts[f] = _noRecord ? null : Ghost.Load(_records.StakhanovFuelGhostPath((FuelGrade)f), _params, _track);
         // The shipped demonstration stays separate from all player records and racing ghosts.
         const string demo = "res://assets/replays/ilyich-stakhanov-petrol";
         if (LoadBundledRallyTake()) { }      // RaceScene.TitleRec.cs: the recorded background lap with its moving world, when there is one

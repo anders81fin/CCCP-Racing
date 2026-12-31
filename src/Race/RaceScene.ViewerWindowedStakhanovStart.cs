@@ -84,19 +84,16 @@ public partial class RaceScene
         for (int i = 0; i < 6; i++) yield return null;
         // 1. a fresh profile: CHOOSE FUEL comes first (since 2026-11-19 like the rally); only DIESEL is open (PETROL needs a silver on Poligon 17 on DIESEL), the card opens on it
         VwCheck(VwFuelCardUp(false), $"CHOOSE FUEL comes first with the four fuels and the keyboard's hint and I INFO ({_card}, '{_hud.CardTitle}', '{_hud.CardNote}', tour {_hud.CardTour})");
-        VwCheck(_hud.CardKeysLine().Contains("I INFO"), $"the key line offers I INFO ('{_hud.CardKeysLine()}')");
-        foreach (var x in VrTap(Key.I)) yield return x;
+        VwCheck(!_hud.CardKeysLine().Contains("BRIEFING") && !_hud.CardKeysLine().Contains("INFO"), $"the key line offers no briefing on the laps' CHOOSE FUEL ('{_hud.CardKeysLine()}')");
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(_carTourOpen && CarTourActive && _card == TitleCard.LapsFuel && !_ctThenChoose, "I opens the fuel's INFO on the Stakhanov laps' CHOOSE FUEL (it only shows, nothing is chosen)");
-        foreach (var x in VrTap(Key.Escape)) yield return x;
-        for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(!_carTourOpen && VwFuelCardUp(false), "Esc skips it back to CHOOSE FUEL");
+        VwCheck(!_carTourOpen && VwFuelCardUp(false), "B does nothing on the Stakhanov laps' CHOOSE FUEL");
         VwCheck(_cardSel == (int)FuelGrade.Diesel && FuelLocked(FuelGrade.Petrol) && _hud.CardSub == FuelGrades.CardLine((int)FuelGrade.Diesel),
             $"a fresh profile: the card opens on the open DIESEL with its line ('{_hud.CardSub}')");
         foreach (var x in VrShot("stakhanov-1-choose-fuel-keys")) yield return x;
         foreach (var x in VrTap(Key.Right)) yield return x;
         for (int i = 0; i < 4; i++) yield return null;
-        VwCheck(_cardSel == (int)FuelGrade.Petrol && _hud.CardSub.StartsWith("LOCKED: SILVER ON") && _hud.CardSub.EndsWith("3 FIRST TRACKS REQUIRED"), $"PETROL is locked and says what opens it ('{_hud.CardSub}')");
+        VwCheck(_cardSel == (int)FuelGrade.Petrol && _hud.CardSub.StartsWith("SILVER ON") && _hud.CardSub.EndsWith("3 FIRST TRACKS REQUIRED"), $"PETROL is locked and says what opens it ('{_hud.CardSub}')");
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 20; i++) yield return null;
         VwCheck(_card == TitleCard.LapsFuel && _cardSel == (int)FuelGrade.Petrol && VwNothingStarted(), $"Enter on the locked PETROL does nothing: the card stays, no loading, no run ({_card}, {_state}, loading {TrackLoadingScreen.Active != null})");

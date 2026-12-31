@@ -24,6 +24,8 @@ public partial class TrackLoadingScreen : CanvasLayer
 
     /// <summary>The bar (0..1): only grows, stays below 1 until the world is ready (Loaded sets 1).</summary>
     public float Progress => _progress;
+    /// <summary>For tests: the bar is drawn on the card.</summary>
+    public bool BarShown => _hud?.LoadingBarShown ?? false;
     /// <summary>The world is built and drawn once; a press now continues.</summary>
     public bool IsReady => _continue != null;
 

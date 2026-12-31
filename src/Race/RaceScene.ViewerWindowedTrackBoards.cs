@@ -184,13 +184,16 @@ public partial class RaceScene
         foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 20; i++) yield return null;
         VwCheck(VtbBack(0, mode, files, power, rallyFile), $"{tag}: Esc closes the boards back to CHOOSE TRACK on KOLKHOZ without choosing it ({_card}, sel {_cardSel})");
-        // 7. T TOUR still opens (the built track: no rebuild) and Esc closes it; L works again after it
-        foreach (var x in VrTap(Key.T)) yield return x;
+        // 7. B BRIEFING still opens in the rally (the built track: no rebuild) and Esc closes it; the Stakhanov laps have no briefing key; L works again after it
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 20; i++) yield return null;
-        VwCheck(_tourOpen && _card == TitleCard.Track && !_showBoard, $"{tag}: T still opens KOLKHOZ's tour (tour {_tourOpen})");
-        foreach (var x in VrTap(Key.Escape)) yield return x;
-        for (int i = 0; i < 20; i++) yield return null;
-        VwCheck(!_tourOpen && _card == TitleCard.Track && _cardSel == 0, $"{tag}: Esc closes the tour back to the card (tour {_tourOpen}, {_card})");
+        VwCheck(laps ? !_tourOpen && _card == TitleCard.Track : _tourOpen && _card == TitleCard.Track && !_showBoard, $"{tag}: B {(laps ? "does nothing in the laps' CHOOSE TRACK" : "still opens KOLKHOZ's briefing")} (tour {_tourOpen})");
+        if (!laps)
+        {
+            foreach (var x in VrTap(Key.Escape)) yield return x;
+            for (int i = 0; i < 20; i++) yield return null;
+            VwCheck(!_tourOpen && _card == TitleCard.Track && _cardSel == 0, $"{tag}: Esc closes the tour back to the card (tour {_tourOpen}, {_card})");
+        }
         for (int i = 0; i < 30; i++) yield return null;
         foreach (var x in VrTap(Key.L)) yield return x;
         for (int i = 0; i < 4; i++) yield return null;

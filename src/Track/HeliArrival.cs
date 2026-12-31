@@ -49,8 +49,33 @@ public sealed record HeliPlan((float x, float z, float agl, float v)[] Route, (f
         },
         new (float, float, float, float)[] { (70, -30, 20, 12), (40, -14, 12, 8), (18, -4, 8, 4.5f), (9, 0, HeliArrivalFlight.HoverAgl, 2.2f) });
 
+    /// <summary>
+    /// Sibirian camp no.2 (2026-12-31): out of the west over the airbase (the hangars and the apron north of the runway), east along the runway, then south over the frozen valley and the river down to the south valley
+    /// and in from the east along the start straight; the approach comes in on the north side of the road (the line is near the map's south edge).
+    /// </summary>
+    public static readonly HeliPlan Siberia = new(
+        new (float, float, float, float)[]
+        {
+            (52, 66, 28, 19), (82, 54, 28, 20), (112, 44, 28, 20), (150, 38, 28, 20), (190, 36, 28, 20), (222, 38, 30, 19),      // the runway, west to east
+            (246, 46, 32, 17), (258, 68, 32, 16), (252, 98, 32, 16), (228, 130, 30, 16), (206, 162, 28, 16),                                       // off the airbase's east end, south over the hills
+            (196, 196, 26, 15), (204, 230, 25, 15), (208, 256, 24, 14),                                                          // the river valley's end
+        },
+        new (float, float, float, float)[] { (52, -26, 18, 12), (30, -12, 12, 8), (15, -3.5f, 8, 4.5f), (9, 0, HeliArrivalFlight.HoverAgl, 2.2f) });
+
+    /// <summary>
+    /// Poligon 17 (2026-12-31): in from the south-east over the tank range's edge, north-west over the maintenance hall and the western tank park, and round into the start from the south (the line is on the west side,
+    /// the road runs south from it); the approach comes in on the east side of the road. The film's world has no tanks, no Hinds and no BTRs: only the people.
+    /// </summary>
+    public static readonly HeliPlan Bonus = new(
+        new (float, float, float, float)[]
+        {
+            (232, 282, 36, 19), (198, 258, 36, 19), (164, 232, 36, 18), (146, 214, 38, 17),      // over the maintenance hall
+            (120, 202, 36, 17), (94, 196, 34, 16), (72, 198, 32, 15),                            // the western tank park
+        },
+        new (float, float, float, float)[] { (52, -26, 20, 12), (30, -12, 12, 8), (15, -3.5f, 8, 4.5f), (9, 0, HeliArrivalFlight.HoverAgl, 2.2f) });
+
     /// <summary>The plan of a track, or null when its opening has no film.</summary>
-    public static HeliPlan For(string trackId) => trackId switch { "ilyich" => Ilyich, "atomgrad" => Atomgrad, _ => null };
+    public static HeliPlan For(string trackId) => trackId switch { "ilyich" => Ilyich, "atomgrad" => Atomgrad, "siberia" => Siberia, "bonus" => Bonus, _ => null };
 }
 
 public sealed class HeliArrivalFlight
@@ -82,7 +107,10 @@ public sealed class HeliArrivalFlight
     /// <summary>The Hind's own flight, from the river to its leaving the picture.</summary>
     public float Duration => TakeoffAt + TurnFrom + TurnSec + DepartSec;
     /// <summary>The film: the later of the Hind's flight and the comrade's report to the officers.</summary>
-    public float FilmSec => Math.Max(Duration, WalkEnd + 1.5f);
+    public float FilmSec => Math.Max(Duration, CloseUpAt + CloseUpSec);
+    /// <summary>The close-up of the comrade from the front (his medals are pinned on his chest): it starts as the walk ends and holds this long.</summary>
+    public const float CloseUpSec = 3.2f;
+    public float CloseUpAt => WalkEnd - 0.2f;
     public float WalkStart => _walkT0;
     public float WalkEnd { get; private set; }
     public float FollowAt => _followAt;
@@ -99,8 +127,9 @@ public sealed class HeliArrivalFlight
     /// <param name="ground">The terrain's height at (x, z).</param>
     /// <param name="line">The start line's centre.</param>
     /// <param name="forward">The driving direction along the road at the line (out of the barn).</param>
-    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison, HeliPlan plan = null)
+    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison, HeliPlan plan = null, System.Collections.Generic.IEnumerable<Obstacle> solids = null)
     {
+        if (solids != null) foreach (var o in solids) if (o.Velocity == default && o.Radius >= 0.15f) { _solidC.Add(o.Center); _solidR.Add(o.Radius); }
         _plan = plan ?? HeliPlan.Ilyich;
         _supervisor = supervisor; _liaison = liaison;
         _ground = ground;
@@ -115,6 +144,28 @@ public sealed class HeliArrivalFlight
         _followAt = WalkEnd;
         for (float t = _walkT0; t < WalkEnd; t += 0.05f)
             if (new Vector2(Walk(t).Pos.X, Walk(t).Pos.Z).DistanceTo(_mouth - _forward * 3.5f) < 7f) { _followAt = t; break; }
+    }
+
+    // The trees, walls and houses of the track (static circles): a low camera is never inside one (2026-12-31: the Siberian taiga's spruces were flown through).
+    readonly System.Collections.Generic.List<Vector2> _solidC = new();
+    readonly System.Collections.Generic.List<float> _solidR = new();
+    public const float CanopyAgl = 18f, EyeClearance = 1.0f;
+
+    /// <summary>The eye pushed out of every solid circle it is in, sliding round it; an eye high above the canopy is left alone.</summary>
+    public Vector3 ClearEye(Vector3 eye)
+    {
+        if (_solidC.Count == 0 || eye.Y - _ground(eye.X, eye.Z) > CanopyAgl) return eye;
+        for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < _solidC.Count; i++)
+            {
+                float lim = _solidR[i] + EyeClearance;
+                var d = new Vector2(eye.X - _solidC[i].X, eye.Z - _solidC[i].Y);
+                float len = d.Length();
+                if (len >= lim) continue;
+                if (len < 0.01f) d = Vector2.Right; else d /= len;
+                eye.X = _solidC[i].X + d.X * lim; eye.Z = _solidC[i].Y + d.Y * lim;
+            }
+        return eye;
     }
 
     Vector2 A(float ahead, float across) => _land + _forward * ahead + _right * across;
@@ -244,6 +295,12 @@ public sealed class HeliArrivalFlight
 
     /// <summary>The introduction's camera: a person standing on the ground by its path, looking at the helicopter come (the lens narrows as it nears).</summary>
     public void IntroCamera(float u, out Vector3 eye, out Vector3 target, out float fov)
+    {
+        IntroCameraRaw(u, out eye, out target, out fov);
+        eye = ClearEye(eye);
+    }
+
+    void IntroCameraRaw(float u, out Vector3 eye, out Vector3 target, out float fov)
     {
         var a = At(3.2f);
         var p0 = At(0f);
@@ -407,6 +464,12 @@ public sealed class HeliArrivalFlight
     /// <summary>The camera's pose at the film time; the helicopter is the subject all the way.</summary>
     public void Camera(float t, out Vector3 eye, out Vector3 target, out float fov)
     {
+        CameraRaw(t, out eye, out target, out fov);
+        eye = ClearEye(eye);
+    }
+
+    void CameraRaw(float t, out Vector3 eye, out Vector3 target, out float fov)
+    {
         t = Math.Max(t, 0f);
         float cut = CutAt;
         if (t < cut)
@@ -434,6 +497,18 @@ public sealed class HeliArrivalFlight
             Vector2 insideBarn = _mouth - _forward * 6.5f;      // (the line's car and the officers: just inside the barn)
             Vector3 barnAim = new Vector3(insideBarn.X, _ground(insideBarn.X, insideBarn.Y), insideBarn.Y) + Vector3.Up * 1.8f;
             target = target.Lerp(barnAim, 0.9f * Smoothstep((t - (CruiseSec - 1f)) / 4f));
+            return;
+        }
+        if (t >= CloseUpAt)
+        {
+            // The close-up: in front of the comrade at the height of his chest, pushing in a little and drifting to his left, so that his medals (the star pins on his jacket) are seen.
+            WalkPose cw = Walk(CloseUpAt);
+            Vector3 face = new(-MathF.Sin(cw.Yaw), 0, -MathF.Cos(cw.Yaw)), his = new(-face.Z, 0, face.X);      // (his front; his right)
+            float k = Smoothstep((t - CloseUpAt) / CloseUpSec);
+            eye = cw.Pos + face * Mathf.Lerp(2.5f, 1.75f, k) - his * Mathf.Lerp(0.8f, 0.3f, k) + Vector3.Up * 1.5f;
+            eye.Y = Math.Max(eye.Y, _ground(eye.X, eye.Z) + 1.2f);
+            target = cw.Pos + Vector3.Up * 1.5f - his * 0.1f;
+            fov = 36f;
             return;
         }
         if (t >= _followAt)
@@ -475,9 +550,10 @@ public sealed class HeliArrivalFlight
 public partial class HeliArrival : Node3D
 {
     /// <summary>Smaller than the 1.6 of the workers: at that size he stood too big beside the Hind and the officers (owner, 2026-12-30).</summary>
-    public const float ComradeScale = 1.2f;
+    public const float ComradeScale = ComradeFigure.Scale;
     public HeliArrivalFlight Flight { get; private set; }
     Node3D _model, _rotor, _tail, _gear, _comrade, _legL, _legR, _armL, _armR, _comradeBody;
+    Node3D _pins;
     RotorSound _engine;
     TyreEffects _fx;
     readonly RandomNumberGenerator _rng = new() { Seed = 24 };
@@ -486,10 +562,11 @@ public partial class HeliArrival : Node3D
     /// <summary>The film's length: the Hind's flight and the comrade's walk to the officers.</summary>
     public float Duration => HeliArrivalFlight.IntroSec + Flight.FilmSec;
 
-    public static HeliArrival Create(Node parent, TrackData track, TyreEffects fx)
+    public static HeliArrival Create(Node parent, TrackData track, TyreEffects fx, System.Collections.Generic.IReadOnlyList<CCCPRacing.Race.NormPlan.Medal> medals = null)
     {
         var a = new HeliArrival { Name = "HeliArrival", Flight = FlightFor(track), _fx = fx };
         a.Build();
+        a.SetMedals(medals ?? System.Array.Empty<CCCPRacing.Race.NormPlan.Medal>());
         parent.AddChild(a);
         return a;
     }
@@ -498,7 +575,7 @@ public partial class HeliArrival : Node3D
     public static HeliArrivalFlight FlightFor(TrackData track)
     {
         var (boss, liaison) = KgbOfficers.StandingPlaces(track);
-        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison, HeliPlan.For(track.Id));
+        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison, HeliPlan.For(track.Id), track.Obstacles);
     }
 
     void Build()
@@ -511,39 +588,15 @@ public partial class HeliArrival : Node3D
         BuildComrade();
     }
 
+    /// <summary>The comrade's medals as star pins on the left breast of his jacket (see <see cref="ComradeFigure"/>).</summary>
+    public void SetMedals(System.Collections.Generic.IReadOnlyList<CCCPRacing.Race.NormPlan.Medal> medals) => ComradeFigure.SetMedals(_pins, medals);
+
     /// <summary>The new comrade: a padded jacket, a flat cap and a cardboard suitcase, at the 1.6 world scale of the other people.</summary>
     void BuildComrade()
     {
-        Color jacket = new(.2f, .24f, .33f), trousers = new(.14f, .14f, .16f), boot = new(.06f, .06f, .07f), skin = new(.88f, .66f, .56f), cap = new(.27f, .27f, .23f), case_ = new(.5f, .36f, .2f), strap = new(.18f, .12f, .08f);
-        _comrade = new Node3D { Name = "Comrade", Scale = Vector3.One * ComradeScale, Visible = false };
-        _comradeBody = new Node3D(); _comrade.AddChild(_comradeBody);
-        var b = _comradeBody;
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            var leg = new Node3D { Position = new Vector3(sx * .11f, .9f, 0) };
-            leg.AddChild(Props.Part(Props.Box(.17f, .74f, .2f), trousers, new Vector3(0, -.37f, 0)));
-            leg.AddChild(Props.Part(Props.Box(.18f, .16f, .32f), boot, new Vector3(0, -.82f, -.05f)));
-            b.AddChild(leg);
-            if (sx < 0) _legL = leg; else _legR = leg;
-        }
-        b.AddChild(Props.Part(Props.Box(.52f, .62f, .3f), jacket, new Vector3(0, 1.2f, 0)));      // the padded jacket
-        b.AddChild(Props.Part(Props.Box(.54f, .12f, .32f), trousers, new Vector3(0, .93f, 0)));      // the belt rope
-        b.AddChild(Props.Part(Props.Box(.62f, .14f, .32f), jacket, new Vector3(0, 1.48f, 0)));      // the shoulders
-        var head = new Node3D { Position = new Vector3(0, 1.62f, 0) }; b.AddChild(head);
-        head.AddChild(Props.Part(Props.Ball(.22f, 8), skin, new Vector3(0, .2f, 0)));
-        head.AddChild(Props.Part(Props.Ball(.06f), new Color(.86f, .44f, .4f), new Vector3(0, .18f, -.22f)));
-        head.AddChild(Props.Part(Props.Cyl(.24f, .1f, 10), cap, new Vector3(0, .38f, 0)));      // the flat cap
-        head.AddChild(Props.Part(Props.Box(.34f, .03f, .16f), cap, new Vector3(0, .35f, -.22f), new Vector3(-12, 0, 0)));
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            var arm = new Node3D { Position = new Vector3(sx * .35f, 1.5f, 0) };
-            arm.AddChild(Props.Part(Props.Box(.14f, .55f, .15f), jacket, new Vector3(0, -.27f, 0)));
-            arm.AddChild(Props.Part(Props.Ball(.07f), skin, new Vector3(0, -.58f, 0)));
-            b.AddChild(arm);
-            if (sx < 0) _armL = arm; else _armR = arm;
-        }
-        _armR.AddChild(Props.Part(Props.Box(.12f, .3f, .46f), case_, new Vector3(0, -.76f, 0)));      // the suitcase
-        _armR.AddChild(Props.Part(Props.Box(.13f, .04f, .5f), strap, new Vector3(0, -.76f, 0)));
+        var f = ComradeFigure.Build(true);
+        _comrade = f.Root; _comrade.Visible = false; _comradeBody = f.Body;
+        _legL = f.LegL; _legR = f.LegR; _armL = f.ArmL; _armR = f.ArmR; _pins = f.Pins;
         AddChild(_comrade);
     }
 

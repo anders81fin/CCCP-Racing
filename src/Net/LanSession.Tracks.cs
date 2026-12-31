@@ -101,6 +101,22 @@ public partial class LanSession
 
     /// <summary>What this machine has opened; it goes to the host with the hello (and is the host's own entry).</summary>
     public LanUnlocks MyUnlocks=LanUnlocks.Minimum;
+    /// <summary>This player's own stars, set by the scene before hosting or joining (see <see cref="LanPlayer.Stars"/>).</summary>
+    public string MyStars = "";
+    /// <summary>A stars field off the wire: only B, S, G and '/', at most 4 fuels of 4 stars.</summary>
+    public static string CleanStars(string text)
+    {
+        var sb = new System.Text.StringBuilder(); int fuel = 0, run = 0;
+        foreach (char c in text ?? "")
+        {
+            if (c == '/') { if (++fuel > 3) break; run = 0; sb.Append(c); }
+            else if ((c == 'B' || c == 'S' || c == 'G') && run < 4) { run++; sb.Append(c); }
+        }
+        return sb.ToString();
+    }
+    /// <summary>The stars one fuel has in a stars field (empty when none).</summary>
+    public static string StarsOfFuel(string field, int grade) { var parts = (field ?? "").Split('/'); return grade >= 0 && grade < parts.Length ? parts[grade] : ""; }
+
     /// <summary>The fuels the ballot offers (a bit per FuelGrade): those of the comrade with the most opened tracks and fuels.</summary>
     public int FuelMask {get;private set;}=LanUnlocks.AllFuels;
     /// <summary>The ballot's powers for the fuels on offer (the drum's candidates when nobody voted).</summary>

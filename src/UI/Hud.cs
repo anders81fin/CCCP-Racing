@@ -586,9 +586,10 @@ public partial class Hud : Control
             // Red below the plan, gold on it, green above it; the golden 200 % and more flashes.
             int pct = (int)MathF.Round(PowerScale * 100);
             Color c = pct < 100 ? Red : pct == 100 ? Gold : Race.Training.Hero(pct) ? ((int)(_clock * 4) % 2 == 0 ? Gold : Paper) : Green;
-            PixelFont.Draw(this, PowerLabel != "" ? PowerLabel : $"POWER {pct}%", new Vector2(9, 45), c);
+            float py = 45 + GhostRowH;      // (the GHOST row sits between LAST and the power line)
+            PixelFont.Draw(this, PowerLabel != "" ? PowerLabel : $"POWER {pct}%", new Vector2(9, py), c);
             for (int i = 0; i < 4; i++)
-                DrawRect(new Rect2(80 + i * 6, 46, 4, 5), i < MathF.Round(PowerScale * 2) ? c : new Color(Grey, 0.25f));
+                DrawRect(new Rect2(80 + i * 6, py + 1, 4, 5), i < PowerRank ? c : new Color(Grey, 0.25f));
         }
         float shift = PlanLaps > 0 ? PlanRowShift : 0;      // (the NORM row leads the panel)
         if (!DrawPlanLines()) PixelFont.Draw(this, $"LAP {Lap}", new Vector2(9, 8), Gold);
@@ -596,6 +597,7 @@ public partial class Hud : Control
         PixelFont.Draw(this, (LapVoid ? "VOID " : "TIME ") + Race.LapTimer.Format(LapTime), new Vector2(9, 18 + shift), LapVoid ? Red : Paper);
         PixelFont.Draw(this, "BEST " + Race.LapTimer.Format(BestIsSession ? SessionBestLap : BestLap), new Vector2(9, 27 + shift), Grey);
         PixelFont.Draw(this, "LAST " + (LastLapVoid ? "VOID" : Race.LapTimer.Format(LastLap)), new Vector2(9, 36 + shift), LastLapVoid ? Red : Grey);
+        if (GhostRowH > 0) PixelFont.Draw(this, "GHOST " + Race.LapTimer.Format(GhostLap), new Vector2(9, 45 + shift), GhostBlue);      // (Stakhanov laps: the lap time of the ghost on the road)
         }
 
         DrawMinimap();     // bottom-left (HudMinimap.cs)
@@ -649,6 +651,14 @@ public partial class Hud : Control
         DrawRevenge();
         DrawWreckCountdown();
     }
+
+    /// <summary>The lap time of the ghost car that is on the road now (Stakhanov laps), or -1 when there is none.</summary>
+    public float GhostLap = -1;
+    /// <summary>The fuel's place on the ladder for the power blocks of the Stakhanov laps: diesel 1, petrol 2, jet fuel 3, SPUTNIK 4 of 4 (0: none). Not the power: the engines' real power differs from the ladder.</summary>
+    public int PowerRank;
+    static readonly Color GhostBlue = new(0.62f, 0.8f, 1f);
+    /// <summary>The GHOST row's height in the lap panel: one row when a ghost runs on a Stakhanov lap.</summary>
+    float GhostRowH => Training && GhostLap > 0 ? 9 : 0;
 
     public bool StartRevving;
     public bool StartClutchPrompt, FalseStart;

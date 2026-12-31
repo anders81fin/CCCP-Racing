@@ -81,7 +81,7 @@ public partial class CarDamage : Node3D
     {
         get
         {
-            if (Dents > 0 || _glass > 0) return true;
+            if (Dents > 0 || _glass > 0 || HasBulletState) return true;
             foreach (var p in _parts) if (!p.Hidden && (p.State != PartState.On || p.Damage > 0)) return true;
             return false;
         }
@@ -435,8 +435,11 @@ public partial class CarDamage : Node3D
     /// Hanging and missing parts, the windscreen and the dent count wait for the last blow (Reset).</summary>
     public void Straighten(float keep)
     {
-        if (TapeDriven || Dents == 0 || keep >= 1f) return;
+        if (TapeDriven || keep >= 1f) return;
+        if (Dents == 0 && _holes.Count == 0) return;
         DamageChanged();
+        StraightenBullets(keep);
+        if (Dents == 0) return;
         foreach (var s in _surfs) ScaleOff(s, keep);
         RebuildBody();
         foreach (var p in _parts)
@@ -499,6 +502,7 @@ public partial class CarDamage : Node3D
         _glass = 0;
         _crackStage = 0;
         _crack.Visible = false;
+        ResetBullets();
         _hitCd = _peak = 0;
     }
 

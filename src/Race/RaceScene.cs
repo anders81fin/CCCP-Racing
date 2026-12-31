@@ -182,7 +182,7 @@ public partial class RaceScene : Node3D
     /// <summary>The Socialist Rally's session best lap (the top-left BEST): the fastest valid ranked lap since this run's start or restart; -1 before the first. Not the leaderboard record (_timer.BestLap keeps that, seeded from the files),
     /// and not stored in a save: a resumed rally starts a fresh session best.</summary>
     float _sessionBest = -1f;
-    Ghost RaceGhost => StakhanovRules ? _best : _sessionGhost;
+    Ghost RaceGhost => _run == RunMode.Training ? StakhanovFuelGhost : StakhanovRules ? _best : _sessionGhost;
     Leaderboard _rallyBoard => _boards[0];
     int _boardPage;                     // the leaderboard screen shows one board: 0 rally, 1 Stakhanov
     int _boardTrack;                    // ...of this track (Tracks); other tracks' boards are read from file
@@ -703,18 +703,19 @@ public partial class RaceScene : Node3D
         ApplyFuelEngine();
         if (_labRun) LabApplyFuelPreset();      // (a fuel switched mid-run in LAB: the new fuel's own preset becomes the sliders, not the last fuel's)
         if (_powerTape?.Driven == true)
-        { _timer.BestLap = _bestLaps[RecordSet]; return; }
+        { _timer.BestLap = _run == RunMode.Training ? FuelBestLap() : _bestLaps[RecordSet]; return; }
         // Stakhanov: the chosen power; the rally: the fuel's (50, 100 or 200 %), or OCTANE BOOSTER's 3.5 times that while a golden can lasts.
         bool boost = !StakhanovRules && _boostLeft > 0;
         FuelGrade? tg = _run is RunMode.Training or RunMode.Lan or RunMode.Comp ? Training.GradeOf(_power) : null;      // Stakhanov laps: the four powers are the four fuels
         _hud.PowerLabel = tg is FuelGrade g0 ? FuelGrades.Names[(int)g0] : "";
         int pct = tg is FuelGrade g1 ? FuelGrades.PhysicsPercent(g1) : StakhanovRules ? _power : boost ? BoostPercent : RallyPercent;
+        _hud.PowerRank = tg is FuelGrade g3 ? (int)g3 + 1 : (int)Math.Clamp(MathF.Round(pct / 100f * 2f), 0, 4);      // (the power blocks: the fuel's place on the ladder, 1-4)
         _car.PowerScale = pct / 100f * EnginePower;
         _car.TurboGain = boost ? 0f : _run == RunMode.Rally ? FuelGrades.TurboGainFor(_rallyFuel) : tg is FuelGrade g2 ? FuelGrades.TurboGainFor(g2) : 0f;      // (OCTANE BOOSTER's nitro takes the place of the turbo while it lasts)
         _car.Overdrive = StakhanovRules || boost ? Training.Overdrive(pct) : 0f;
         _cam.MaxLead = _car.Overdrive > 0 ? 8f : float.PositiveInfinity;    // keeps the car on screen at 380 km/h
         _carVis.Golden = boost;   // LAN: every car keeps its own colour
-        _timer.BestLap = _bestLaps[RecordSet];
+        _timer.BestLap = _run == RunMode.Training ? FuelBestLap() : _bestLaps[RecordSet];
     }
 
     FuelGrade? _engineFuelApplied;
@@ -819,15 +820,17 @@ public partial class RaceScene : Node3D
         // Each run has its own records: a Stakhanov lap at any power is ranked at the highest power
         // used during it; the next lap starts from the power chosen now.
         bool fake = _fakeLap;
+        if (_run == RunMode.Training) record = StakhanovFuelRecord(time, fake);      // (the Stakhanov laps race and break the best of their own fuel: RaceScene.FuelGhosts.cs)
         StakhanovSessionLap(time, _timer.LastLapRanked, false, fake);
         TapeLapReport(time, record, fake);
         if (!fake) TapeSaveSessionLap(time);
-        if (record && !fake)     // a test lap (--lap-done-at) never becomes the ghost
+        if (record && !fake && !StakhanovRules)     // a test lap (--lap-done-at) never becomes the ghost
         {
             _best = _rec.CopyWithTime(time);
             if (!NoRecords) TapeSaveRecord(time);      // the ghost, with its world tape as a pair when one was recorded (RaceScene.Tape.cs)
             else _tapes[RecordSet] = new TapeSlot { Ghost = _best };
         }
+        StakhanovFuelGhostLap(time, fake);      // RaceScene.FuelGhosts.cs
         _bestLaps[RecordSet] = _timer.BestLap;
         if (_run == RunMode.Rally && !fake && _timer.LastLapRanked && time > 0 && (_sessionBest < 0 || time < _sessionBest)) _sessionBest = time;      // (the same validity as a record lap: not void, not unranked, not a test lap)
         if (!StakhanovRules && !fake && _timer.LastLapRanked && (_sessionGhost == null || time < _sessionGhost.LapTime))
@@ -1970,6 +1973,7 @@ public partial class RaceScene : Node3D
         StakhanovBoardHud();
         _hud.Lap = _timer.LapsDone + 1;
         _hud.Training = StakhanovRules;
+        { var gh = RaceGhost; _hud.GhostLap = StakhanovRules && gh != null && (_state is State.Racing or State.Paused) && _lapClock < gh.Duration && !InLanRace && !InSchool ? (gh.LapTime > 0 ? gh.LapTime : gh.Duration) : -1f; }      // (the GHOST row of the lap panel)
         MenuHud();
         int page = _showBoard ? _boardPage : RecordSet;
         string boardTrack = _showBoard ? Tracks[_boardTrack].id : _trackId;
@@ -2081,6 +2085,7 @@ public partial class RaceScene : Node3D
         }
         // The fuel's voice: the rally's own, or (in a replay, the title's demonstration) the one the recorded lap was driven on; a nitro only in a live run.
         ApplyLivery();      // RaceScene.Livery.cs
+        ApplyCarStars();      // RaceScene.CarStars.cs
         if (_engineFuelApplied != EngineFuel) ApplyFuelEngine();      // (a replay, the viewer or the title shows the car of the lap's fuel: its redline on the tachometer too)
         _snd.TurboSpool = _params.TurboSpool;
         _snd.FiveCylinder = EngineFuel == FuelGrade.Sputnik;

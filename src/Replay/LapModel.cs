@@ -80,6 +80,8 @@ public sealed record LapMeta
     public string Fuels { get; init; } = "";
     /// <summary>The chief test pilot's livery the car wore on this lap, "NAME|STARS" (RaceScene.Livery.cs); empty for every lap before the livery and for every other car. Old metadata has none.</summary>
     public string Livery { get; init; } = "";
+    /// <summary>The medal stars on the car's bonnet on this lap: up to four letters B, S, G in track order (RaceScene.CarStars.cs); empty for laps before the stars and for a car without any.</summary>
+    public string Pins { get; init; } = "";
 
     static readonly JsonSerializerOptions Options = new()
     {

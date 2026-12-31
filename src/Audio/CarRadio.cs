@@ -90,7 +90,7 @@ public partial class CarRadio : Node
     {
         _radio = new RadioMusic { TrackPath = "", LoopSongs = false, VolumeDb = VolumeToDb(_volume) };
         AddChild(_radio);
-        _radio.SongStarted += name => Announce?.Invoke($"RADIO {_current + 1}: {name}");
+        _radio.SongStarted += name => Announce?.Invoke($"♫ {name}");      // (a note for "RADIO x:": the line is short, owner 2026-12-31)
         _radio.SongFinished += () => { if (_on && _stations.Count > 0) Select((_current + 1) % _stations.Count); };
         LoadStations();
     }

@@ -157,7 +157,7 @@ public partial class RaceScene
         OpenRallyStart();
         _cardSel = (int)fuel;
         for (int i = 0; i < 20; i++) yield return null;
-        foreach (var x in VrTap(Key.I)) yield return x;
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 30; i++) yield return null;
         var (first, last) = LiaisonSpeech.CarRange();
         VwCheck(_carTourOpen && _ctSpeech && _speechOn && _speechBeat == first, $"I on the DIESEL opens the speech's car part (open {_carTourOpen}, speech {_ctSpeech}, beat {_speechBeat}, first {first})");
@@ -195,7 +195,7 @@ public partial class RaceScene
         OpenTrackCard(MenuItem.Race);
         _cardSel = Array.FindIndex(Tracks, t => t.id == BriefingTrack);
         for (int i = 0; i < 20; i++) yield return null;
-        foreach (var x in VrTap(Key.T)) yield return x;
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 120; i++) yield return null;
         VwCheck(!_droneWait && _heli != null, $"T starts in the Hind's flight with no black card (waiting {_droneWait}, hind {_heli != null})");
         for (int i = 0; i < 60 * 150 && !_speechOn; i++) yield return null;

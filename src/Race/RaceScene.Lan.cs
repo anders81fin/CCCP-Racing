@@ -216,6 +216,7 @@ public partial class RaceScene
     void LanHost()
     {
         _net.MyUnlocks = LanUnlocksNow();
+        _net.MyStars = LanStarsNow();
         Error err = _net.Host(_lanName);
         if (err != Error.Ok)
         {
@@ -230,6 +231,7 @@ public partial class RaceScene
     {
         _lanIp = ip;
         _net.MyUnlocks = LanUnlocksNow();
+        _net.MyStars = LanStarsNow();
         Error err = _net.Join(ip, _lanName);
         if (err != Error.Ok)
         {
@@ -599,6 +601,7 @@ public partial class RaceScene
             if (id == _net.MyId || !_net.Players.TryGetValue(id, out var p)) continue;
             var rc = new RemoteCar(id, p.Name, p.Slot, fx++, _params, _track, this, _fx);
             rc.ConfigureFuel(rv.Power);
+            rc.ShowStars(p.Stars);
             LanRace.GridPose(_track, rv.Grid.IndexOf(id), out var pos, out float yaw);
             if (rc.Vis.Damage != null) rc.Vis.Damage.Enabled = rv.Damage;
             rc.Buffer.Add(Snapshot.Standing(pos, yaw, LanPoseClock, _params.IdleRpm));

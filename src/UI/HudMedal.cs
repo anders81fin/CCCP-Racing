@@ -74,32 +74,7 @@ public partial class Hud
         DrawMedalConfetti(colour);
         DrawMedalSparks(at, radius);
         DrawMedalWreath(at, radius, colour);
-        if (_medalAge < 3.0f)
-        {
-            float alpha = 1 - Mathf.SmoothStep(2.6f, 3.0f, _medalAge);
-            float y = stamp.Y + 32;
-            PixelFont.DrawCentered(this, Campaign.Name(RunMedal) + " STAR - URAA!!!", stamp.X, y,
-                new Color(colour, alpha), 1, new Color(0.12f, 0.04f, 0.04f, alpha));
-            float row = y + 13;
-            void Lines(string text, Color tint)
-            {
-                if (string.IsNullOrEmpty(text)) return;
-                string line = "";
-                foreach (string word in text.Split(' '))
-                {
-                    string next = line.Length == 0 ? word : line + " " + word;
-                    if (line.Length > 0 && PixelFont.Measure(next) > 150)
-                    {
-                        PixelFont.DrawCentered(this, line, stamp.X, row, new Color(tint, alpha));
-                        row += 10; line = word;
-                    }
-                    else line = next;
-                }
-                PixelFont.DrawCentered(this, line, stamp.X, row, new Color(tint, alpha));
-                row += 10;
-            }
-            Lines(_medalUnlock, colour);
-        }
+        // (no words under the star: the comment area already says what was earned, owner 2026-12-31)
     }
 
     // Analytic particles use the award clock: pausing freezes them, and a new award

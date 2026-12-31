@@ -59,6 +59,9 @@ public class RemoteCar
     /// <summary>The fuel this car runs on (its exhaust smoke).</summary>
     public Race.FuelGrade Fuel { get; private set; } = Race.FuelGrade.Petrol;
 
+    /// <summary>The medal stars of the player's profile on this car's bonnet, for the fuel it races on (the player's stars field, see LanPlayer.Stars).</summary>
+    public void ShowStars(string field) => Vis.SetStars(LanSession.StarsOfFuel(field, (int)Fuel));
+
     public void ConfigureFuel(int id)
     {
         var grade = LanRace.Grade(id);

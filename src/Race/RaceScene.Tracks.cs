@@ -311,11 +311,11 @@ public partial class RaceScene
         AskOrRun(_trackFor);
     }
 
-    /// <summary>HIDDEN CAMERAS x / y for the highlighted rally track (x found by the file in use, y hidden in all); null on a locked track or one that hides none.</summary>
+    /// <summary>HIDDEN CAMERAS x / y for the highlighted rally track (x found by the file in use, y hidden in all); also on a locked track (the card keeps its size); null on one that hides none.</summary>
     string HiddenCamerasNote()
     {
         int i = Math.Clamp(_cardSel, 0, Tracks.Length - 1);
-        if (Locked(i) || _cameraDiscoveries == null) return null;
+        if (_cameraDiscoveries == null) return null;      // (a locked track shows its line too: the card keeps one size from track to track)
         string id = Tracks[i].id;
         int total = CameraDiscoveries.HiddenOn(id);
         return total > 0 ? $"HIDDEN CAMERAS {_cameraDiscoveries.FoundOn(id)} / {total}" : null;
@@ -325,7 +325,7 @@ public partial class RaceScene
     string TrackCardSub()
     {
         int i = Math.Clamp(_cardSel, 0, Tracks.Length - 1);
-        if (Locked(i)) return $"LOCKED: {Opens(i)} OPENS IT";      // (Poligon 17's too: no heading before the lock)
+        if (Locked(i)) return $"{Opens(i)} OPENS IT";      // (the padlock on the name says "locked": no word for it; Poligon 17's too, no heading before it)
         if (_trackFor == MenuItem.Lan) return _lanTrackHosting == true
             ? "HOST A RACE ON ANY TRACK"
             : "CHOOSE THE HOST'S TRACK";

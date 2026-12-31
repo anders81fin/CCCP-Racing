@@ -103,6 +103,14 @@ public partial class Babushkas : Node3D
     /// <summary>Test hook: true sends every hit faster than ~30 km/h into the camera lens, false never.</summary>
     public bool? ForceLens;
 
+    /// <summary>Where a babushka with a jerrycan (the golden OCTANE BOOSTER's, when golden) stands now, or null when none has one (the speech's camera aims at her).</summary>
+    public Vector2? CanCarrierPosition(bool golden)
+    {
+        foreach (var w in _w) if (w.Carrier && (golden ? w.Golden : w.HasCan && !w.Golden)) return w.Pos;
+        foreach (var w in _w) if (w.Carrier) return w.Pos;
+        return null;
+    }
+
     public Vector2 WalkerPosition(int i) => _w[Math.Clamp(i, 0, _w.Count - 1)].Pos;
 
     /// <summary>Test hook: make one babushka furious for a while.</summary>

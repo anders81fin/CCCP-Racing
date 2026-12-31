@@ -32,6 +32,8 @@ public sealed class LapCapture
     public string Fuels { get; set; } = "";
     /// <summary>See <see cref="LapMeta.Livery"/>.</summary>
     public string Livery { get; set; } = "";
+    /// <summary>See <see cref="LapMeta.Pins"/>.</summary>
+    public string Pins { get; set; } = "";
     public DateTime RecordedUtc { get; init; } = DateTime.UtcNow;
     internal int Used;
 

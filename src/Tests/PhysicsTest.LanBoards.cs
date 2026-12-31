@@ -107,8 +107,8 @@ public partial class PhysicsTest
             LanBoardProtocolTests(root, rig);
             LanBoardWireBounds();
             StakhanovFuelBoardTests(root);
-            Check(LanSession.Protocol == 19 && LanReplayHeaderOk(19) && LanReplayHeaderOk(18) && LanReplayHeaderOk(17) && LanReplayHeaderOk(16) && LanReplayHeaderOk(15) && LanReplayHeaderOk(14) && LanReplayHeaderOk(11) && !LanReplayHeaderOk(20),
-                "LAN boards: live protocol 19; stored LAN replays of protocols 11-19 pass the header check, 20 does not");
+            Check(LanSession.Protocol == 20 && LanReplayHeaderOk(20) && LanReplayHeaderOk(19) && LanReplayHeaderOk(18) && LanReplayHeaderOk(17) && LanReplayHeaderOk(16) && LanReplayHeaderOk(15) && LanReplayHeaderOk(14) && LanReplayHeaderOk(11) && !LanReplayHeaderOk(21),
+                "LAN boards: live protocol 20; stored LAN replays of protocols 11-20 pass the header check, 21 does not");
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }

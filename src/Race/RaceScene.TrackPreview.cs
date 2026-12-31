@@ -70,7 +70,11 @@ public partial class RaceScene
         if (BriefingFilm) return true;      // (the briefing's tour: BACK and SKIP BRIEFING are raw keys, RaceScene.Briefing.cs; Enter does nothing, so the press that acknowledged POSTED cannot skip it)
         if (_droneWait) { if (Input.IsActionJustPressed("pause")) CloseTour(); return true; }      // any other key starts the flight (RawInput)
         if (Engine.GetProcessFrames() <= _droneReleaseFrame) return true;      // (the key that started the flight is not Enter: race)
-        if (Input.IsActionJustPressed("pause")) CloseTour();
+        if (Input.IsActionJustPressed("pause"))
+        {
+            if (HeliArrivalOn) SkipHeliArrival();      // (a track's briefing opened by hand with B: Esc skips the arrival first, as in the first start; in the speech it leaves)
+            else CloseTour();
+        }
         else if (Input.IsActionJustPressed("start") && !Input.IsKeyPressed(Key.Alt))
         {
             if (_tourRunMode != null) { CloseTour(); return true; }      // (the first-start tour: the run starts)
@@ -115,6 +119,7 @@ public partial class RaceScene
             return;
         }
         _previewMovie = true;
+        if (Array.Exists(CmdArgs(), x => x == "--heli-film")) _tourOpen = true;      // (test: the track's Hind film instead of the drone tour, where the track has one)
         EnterTitle();
         OpenMenu(MenuItem.Single, MenuItem.Race);
         OpenTrackCard(MenuItem.Race);
@@ -129,6 +134,10 @@ public partial class RaceScene
     {
         await screen.PresentLoadingHeading();
         _previewHeadingDone = true;
+        // The reload starts from here, not from TrackPreviewFrame: while a loading card is up the scene's own frame code does not run (as StartRun's BeginLoadingRun starts its reload itself).
+        if (!IsInstanceValid(this) || !IsInsideTree() || _previewReloadQueued) return;
+        _previewReloadQueued = true;
+        GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
     }
 
     void TrackPreviewFrame(float dt)
@@ -178,6 +187,7 @@ public partial class RaceScene
         _hud.PreviewCardAlpha = DroneCardAlpha;
         _hud.PreviewCardWaiting = _droneWait;
         _hud.PreviewSpeech = _speechOn;
+        _hud.BriefingHeliFilm = _briefingHeliFilm; _hud.BriefingSkipArrival = HeliArrivalOn;      // (the film's top hint, also in a briefing opened by hand)
         _hud.SpeechSpecs = _speechOn && !_speechNoCar && LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)].Specs ? Array.FindAll(CarSpecRows(_rallyFuel), r => !r.StartsWith("STATUS|")) : null;
         _hud.SpeechTable = _speechOn ? LiaisonSpeech.Beats[Math.Clamp(_speechBeat, 0, LiaisonSpeech.Beats.Length - 1)].Table : -1;
         if (_hud.SpeechTable >= 0)

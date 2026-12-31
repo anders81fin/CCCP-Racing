@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.946**: [v0.946](https://github.com/anders81fin/CCCP-Racing/tree/v0.946).
+Source for version **0.95**: [v0.95](https://github.com/anders81fin/CCCP-Racing/tree/v0.95).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track
@@ -149,7 +149,7 @@ The small board at the top right shows places 1, 2, 3 and 10. PARTY MEETING > LE
 Left/Right browses the other fuels without changing the car or track, and Esc (pad: B) returns to the paused meeting.
 Existing known-fuel results are retained; unknown legacy results stay unclassified. The first upgraded save preserves the original
 Stakhanov board as `leaderboard_<track>_stakhanov.cfg.before-fuel-top10`. LAN sharing includes all fuel boards in the lobby.
-I INFO (a pad: Y) on the rally's FUEL card plays the car of the highlighted fuel as a CAR TOUR (RaceScene.CarTour.cs, the scripts in CarTourScript.cs): a black card, close-ups with a dry caption each, the engine revved and lifted so that its voice, whistle, pops and smoke are heard, and a card of its data. A locked fuel's tour can be watched; Esc (a pad: B) skips it back to the card and no key starts a run from it; nothing is raced or recorded. Test hooks: `--car-tour=diesel|petrol|rocket|sputnik` (with `--car-tour-nocard`, `--car-tour-at=SECONDS` and `--car-tour-check`).
+B BRIEFING (a pad: Y) on the rally's FUEL card plays the car of the highlighted fuel as a CAR TOUR (RaceScene.CarTour.cs, the scripts in CarTourScript.cs): a black card, close-ups with a dry caption each, the engine revved and lifted so that its voice, whistle, pops and smoke are heard, and a card of its data. A locked fuel's tour can be watched; Esc (a pad: B) skips it back to the card and no key starts a run from it; nothing is raced or recorded. Test hooks: `--car-tour=diesel|petrol|rocket|sputnik` (with `--car-tour-nocard`, `--car-tour-at=SECONDS` and `--car-tour-check`).
 Beat the last norm and you move on (the next track is under construction); run out of laps and the truck takes you to the gulag.
 A car with no health left (crashes hurt it, smoke at 25 %, oil at 0 %) or a destroyed car
 (tank shell, missile, a crashing MiK-21) is replaced by a new one on the start line after ten

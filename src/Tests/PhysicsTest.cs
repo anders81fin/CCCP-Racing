@@ -51,7 +51,9 @@ public partial class PhysicsTest : Node
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--tank-crush-tests")){TankCrushTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--radio-last-norm-tests")){RadioLastNormTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--plough-surface-tests")){PloughSurfaceTest();GetTree().Quit(_failures==0?0:1);return;}
-        if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--heli-arrival-tests")){HeliArrivalTest();HeliArrivalAtomgradTest();GetTree().Quit(_failures==0?0:1);return;}
+        if (OS.GetEnvironment("HELISURVEY") is { Length: > 0 } hs && Array.Exists(OS.GetCmdlineUserArgs(), x => x == "--heli-survey")) { HeliSurvey(hs); GetTree().Quit(0); return; }
+        if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--heli-arrival-tests")){HeliArrivalTest();HeliArrivalAtomgradTest();HeliArrivalTracksTest();GetTree().Quit(_failures==0?0:1);return;}
+        if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--celebration-tests")){CelebrationTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--story-tests")){StoryTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--dose-route-train-tests")){DoseRouteTrainTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--kozlik-ram-tests")){KozlikRamTest();GetTree().Quit(_failures==0?0:1);return;}
@@ -252,6 +254,8 @@ public partial class PhysicsTest : Node
         { CompTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--idle-tests"))
         { IdleTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
+        if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--bullet-tests"))
+        { BulletHoleTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--damage-tape-tests"))
         { DamageTapeTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--collision-feedback-tests"))

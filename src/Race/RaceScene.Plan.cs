@@ -334,6 +334,7 @@ public partial class RaceScene
         _hud.EndWrecks = _wrecks;
         _snd.Volume = 0f;
         _carRadio.Suspend(true);
+        _hud.Celebrate(NormPlan.Medal.Gold);      // (HudCelebration.cs: the brass, the drums, the bells and the crowd)
         if (OS.HasEnvironment("PLANDBG")) GD.Print($"PLAN FULFILLED screen at {_clock:F2} s: {LapTimer.Format(_planLap)}, {_norms.Used} laps from norm {_norms.StartStep + 1}");
     }
 
@@ -348,6 +349,7 @@ public partial class RaceScene
             or InputEventJoypadButton { Pressed: true };
         if (!press) return true;
         _planScreen = false;
+        _hud.StopCelebration();
         _overlayExitFrame = Engine.GetProcessFrames();
         if (_lastPlayed == MenuItem.Race) ReturnRallyToTrackSelect();
         else EnterTitle();

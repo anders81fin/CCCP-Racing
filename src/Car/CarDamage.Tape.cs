@@ -58,6 +58,7 @@ public partial class CarDamage
             }
             foreach (var p in _parts)
             { w.Write(p.Name); w.Write(p.Damage); w.Write((byte)p.State); w.Write(p.HangSide); }
+            WriteBullets(w);      // (nothing when there are none: the bytes of a car that was never shot at stay what they were)
             _tapeGeometry = new Geometry(Signature, ms.ToArray());
             _capturedEnabled = Enabled;
         }
@@ -87,6 +88,7 @@ public partial class CarDamage
                 float damage = r.ReadSingle();
                 if (!float.IsFinite(damage) || damage < 0 || r.ReadByte() > 2 || !float.IsFinite(r.ReadSingle())) return false;
             }
+            if (r.BaseStream.Position < r.BaseStream.Length && !ValidateBullets(r)) return false;
             return r.BaseStream.Position == r.BaseStream.Length;
         }
         catch (Exception e) when (e is IOException or ArgumentException or FormatException or OverflowException) { return false; }
@@ -133,6 +135,7 @@ public partial class CarDamage
             if (p.State == PartState.Off) { p.Resting = true; p.Node.Visible = false; }
             else RebuildPart(p);
         }
+        ReadBullets(r);
         RebuildBody();
         _crack.Visible = _crackStage > 0;
         if (_crackStage > 0) ((StandardMaterial3D)_crack.MaterialOverride).AlbedoTexture = _crackTex[_crackStage - 1];
@@ -163,6 +166,7 @@ public partial class CarDamage
                 p.Node.TopLevel = p.State == PartState.Off; p.Node.Visible = !p.Hidden;
                 RebuildPart(p);
             }
+            ReadBullets(r);
             RebuildBody();
             _crack.Visible = _crackStage > 0;
             if (_crackStage > 0) ((StandardMaterial3D)_crack.MaterialOverride).AlbedoTexture = _crackTex[_crackStage - 1];

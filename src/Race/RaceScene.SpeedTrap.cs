@@ -38,6 +38,7 @@ public partial class RaceScene
         _kozlik.AddTrapSpot(_trap.At, _trap.SideSign);
         if (_gaiChaseTest) _kozlik.GuardAtTrap();
         _kozlik.Caught += OnAutograph;
+        InitBearGun();      // RaceScene.GaiFire.cs
         _kozlik.GaveUp += () =>
         {
             if (_state == State.Racing) _hud.Show("YOU OUTRAN THE BEAR", "HE SHAKES HIS PAW AFTER YOU", 2.5f, Hud.Gold, Prio.Important, plain: "OUTRAN THE BEAR");
@@ -63,6 +64,7 @@ public partial class RaceScene
     {
         if (_kozlik == null || StakhanovRules || !_kozlik.AtTrap || _timer.LapsDone == _chaseLap) return false;
         _chaseLap = _timer.LapsDone;
+        _bearWarned = false; _bearHits = _bearShots = 0;
         _kozlik.StartChase();
         if (CardsOn)
             QueueCard("gai_chase", "RADAR TRAP!", Hud.Red, "RADAR TRAP!", "THE OFFICER IS AFTER YOU!",
@@ -89,6 +91,7 @@ public partial class RaceScene
     void GaiChaseTick(float dt)
     {
         if (_kozlik == null) return;
+        GaiFireTick(dt);
         _kozlik.WaitAtCrossing = KozlikWaitsAtCrossing(_zone, _kozlik);
         // The dosimetric check (RaceScene.DoseService.cs) stops the car's own collisions: the chase ends and the bear stands still until the car is free again
         // (before, he drove on through the car and the dosimetrist, 2026-12-06).

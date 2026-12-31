@@ -54,6 +54,38 @@ public partial class RaceScene
     }
 
     /// <summary>A look at Atomgrad-4's opening film (the Hind over the plant's sights, the walk, the speech): the rally's first Atomgrad start as in VwBriefingCrossTrack, then pictures at chosen seconds (--viewer-windowed=heli-look-atomgrad).</summary>
+    /// <summary>B on Atomgrad-4's track card: what the LOADING card shows while the tour's world builds (the bar, its progress).</summary>
+    IEnumerable VwTourLoadBar()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        var tree = GetTree();
+        SetCheatUnlock(true);
+        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
+        _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenRallyStart();
+        _cardSel = (int)FuelGrade.Diesel;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        _lapsRewardIndex = -1;
+        _cardSel = Array.FindIndex(Tracks, track => track.id == "atomgrad");
+        for (int i = 0; i < 20; i++) yield return null;
+        foreach (var x in VrTap(Key.B)) yield return x;
+        int seen = 0, grabs = 0; bool anyBar = false; float maxProgress = 0;
+        for (int i = 0; i < 60 * 60 && seen < 400; i++)
+        {
+            yield return null;
+            var card = TrackLoadingScreen.Active;
+            if (card == null) { if (seen > 0) break; continue; }
+            seen++;
+            anyBar |= card.BarShown; maxProgress = Math.Max(maxProgress, card.Progress);
+            if (seen % 8 == 1) VwLog("load-card", ("n", seen), ("bar", card.BarShown), ("progress", card.Progress));
+            if (seen % 40 == 1 && grabs < 6) { VwGrab(tree.Root, $"load-{grabs++}"); }
+        }
+        VwCheck(seen > 0, $"the LOADING card was up ({seen} frames)");
+        VwCheck(anyBar && maxProgress > 0f, $"the card shows a bar that moves (bar {anyBar}, progress {maxProgress:F2})");
+    }
+
     /// <summary>T on Atomgrad-4's track card opens the Hind film by hand (not the old drone tour); Esc closes it back to the card and marks nothing.</summary>
     IEnumerable VwAtomTourByHand()
     {
@@ -71,7 +103,7 @@ public partial class RaceScene
         _lapsRewardIndex = -1;      // (the awarded silver on the synthetic profile would show a reward card; not what is tested)
         for (int i = 0; i < 20; i++) yield return null;
         VwCheck(HasTour("atomgrad"), "Atomgrad-4 has a tour");
-        foreach (var x in VrTap(Key.T)) yield return x;
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 10; i++) yield return null;
         VwCheck(_tourOpen, $"T opened a tour (card {_card}, sel {Tracks[_cardSel].id}, for {_trackFor}, reward {_lapsRewardIndex}, unlock {FuelUnlockActive}, movie {_previewMovie}, state {_state}, frame {Engine.GetProcessFrames()} vs {_cardFrame}, carTour {_carTourOpen})");
         RaceScene live = null;
@@ -83,11 +115,50 @@ public partial class RaceScene
         }
         VwCheck(_tourOpen && live != null && live._heli != null && live.BriefingAtBarn && !live._droneWait && _tourRunMode == null, $"T on Atomgrad-4 opens the Hind film by hand ({_tourOpen}, live {live != null}, heli {live?._heli != null})");
         foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 20; i++) yield return null;
+        VwCheck(live._tourOpen && live._speechOn, $"Esc in the flight skips the arrival, to the speech (open {live._tourOpen}, speech {live._speechOn}, hint {(live._hud.BriefingSkipArrival ? "ARRIVAL" : "BRIEFING")})");
+        foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 12; i++) yield return null;
-        VwCheck(!_tourOpen && _card == TitleCard.Track && !_campaign.TourSeen("atomgrad"), "Esc closes it back to the card and marks nothing");
+        VwCheck(!live._tourOpen && live._card == TitleCard.Track && !live._campaign.TourSeen("atomgrad"), "the second Esc, in the speech, closes it back to the card and marks nothing");
     }
 
-    IEnumerable VwHeliLookAtomgrad(bool speechOnly = false)
+    /// <summary>Pictures of the rally's CHOOSE FUEL and CHOOSE TRACK cards on a fresh profile (open and closed tracks, the padlocks, the cameras line, the B BRIEFING key) and of the laps' cards.</summary>
+    IEnumerable VwTrackCardLook()
+    {
+        foreach (var x in VwWaitReady()) yield return x;
+        var tree = GetTree();
+        foreach (var id in new[] { "intro", "intro_posting" }) _campaign.MarkStorySeen(id);
+        _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
+        _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);      // (a second track is open: the fuel card is followed by CHOOSE TRACK)
+        _lapsRewardIndex = -1;
+        OpenMenu(MenuItem.Single, MenuItem.Race);
+        OpenRallyStart();
+        for (int i = 0; i < 30; i++) yield return null;
+        VwGrab(tree.Root, "card-1-rally-fuel");
+        _cardSel = (int)FuelGrade.Diesel;
+        foreach (var x in VrTap(Key.Enter)) yield return x;
+        for (int i = 0; i < 30; i++) yield return null;
+        for (int i = 0; i < 400; i++) yield return null;      // (the card's heading types itself out; the new silver's ceremony plays)
+        VwLog("reward", ("index", _lapsRewardIndex), ("fuelUnlock", FuelUnlockActive));
+        VwGrab(tree.Root, "card-2-rally-track-open");
+        int lockedAt = Array.FindIndex(_hud.CardLocked, l => l);
+        VwCheck(_card == TitleCard.Track && lockedAt > 0, $"CHOOSE TRACK is up with a closed track in it ({_card}, closed from {lockedAt})");
+        if (lockedAt > 0) _cardSel = lockedAt;
+        for (int i = 0; i < 60; i++) yield return null;
+        VwGrab(tree.Root, "card-3-rally-track-locked");
+        VwCheck(_hud.CardNote != null && _hud.CardNote.StartsWith("HIDDEN CAMERAS"), $"a locked track shows its cameras line too ('{_hud.CardNote}')");
+        VwLog("card-keys", ("line", _hud.CardKeysLine()));
+        // the fuel card with its closed fuels
+        foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 10; i++) yield return null;
+        OpenRallyStart();
+        for (int i = 0; i < 400; i++) yield return null;
+        _cardSel = (int)FuelGrade.Petrol;
+        for (int i = 0; i < 30; i++) yield return null;
+        VwGrab(tree.Root, "card-4-rally-fuel-locked");
+    }
+
+    IEnumerable VwHeliLookAtomgrad(bool speechOnly = false, bool closeUp = false)
     {
         foreach (var x in VwWaitReady()) yield return x;
         var driver = _vwDrv;
@@ -97,6 +168,12 @@ public partial class RaceScene
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
         _campaign.PresentLaps("atomgrad", true);
+        if (closeUp)      // (a decorated comrade: medals of every grade on several tracks and fuels)
+        {
+            _campaign.Award("ilyich", NormPlan.Medal.Gold, FuelGrade.Petrol); _campaign.Award("ilyich", NormPlan.Medal.Bronze, FuelGrade.Rocket); _campaign.Award("siberia", NormPlan.Medal.Silver, FuelGrade.Diesel);
+            _campaign.Award("siberia", NormPlan.Medal.Gold, FuelGrade.Petrol); _campaign.Award("siberia", NormPlan.Medal.Bronze, FuelGrade.Rocket); _campaign.Award("ilyich", NormPlan.Medal.Gold, FuelGrade.Diesel);
+            _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Petrol); _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Sputnik); _campaign.Award("siberia", NormPlan.Medal.Bronze, FuelGrade.Sputnik);
+        }
         OpenMenu(MenuItem.Single, MenuItem.Race);
         OpenRallyStart();
         _cardSel = (int)FuelGrade.Diesel;
@@ -115,6 +192,16 @@ public partial class RaceScene
         live._vwDrv = driver;
         float len = live._heli.Duration;
         VwLog("heli-look-atomgrad", ("duration", len), ("cruise", live._heliFlight.CruiseSec), ("landed", live._heliFlight.LandedAt), ("walk_start", live._heliFlight.WalkStart), ("follow", live._heliFlight.FollowAt));
+        if (closeUp)
+        {
+            foreach (float k in new[] { 0.3f, 1.5f, 3.0f })
+            {
+                live._sc.Sim = CCCPRacing.Track.HeliArrivalFlight.IntroSec + live._heliFlight.CloseUpAt + k;
+                for (int i = 0; i < 40; i++) yield return null;
+                VwGrab(tree.Root, $"closeup-{k:0.0}");
+            }
+            yield break;
+        }
         if (speechOnly) live._sc.Sim = CCCPRacing.Track.HeliArrivalFlight.IntroSec + live._heliFlight.FilmSec + 0.05f;      // (as SKIP ARRIVAL does)
         foreach (float at in speechOnly ? Array.Empty<float>() : new[] { 0.5f, 3f, 6f, 10f, 16f, 22f, 28f, 34f, 40f, 46f, 52f, 58f, 64f, 70f, 74f, 78f, 84f, 90f, 96f })
         {
@@ -210,21 +297,21 @@ public partial class RaceScene
         for (int i = 0; i < 4; i++) yield return null;
         VwCheck(_card == TitleCard.LapsFuel, $"the Stakhanov laps ask for the fuel ({_card})");
         for (int i = 0; i < 6 && _cardSel != (int)FuelGrade.Diesel; i++) foreach (var x in VrTap(Key.Left)) yield return x;
-        foreach (var x in VrTap(Key.I)) yield return x;
-        VwCheck(_carTourOpen && !_ctBriefing && !_ctWait && _ctSpeech, "I opens the DIESEL's INFO by hand: the film's car speech, no black card");
-        for (int i = 0; i < 30; i++) yield return null;
-        foreach (var x in VrTap(Key.Escape)) yield return x;
-        for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(!_carTourOpen && _card == TitleCard.LapsFuel && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.StorySeen("intro"), "the INFO by hand closes back to the card and marks nothing");
+        foreach (var x in VrTap(Key.B)) yield return x;
+        for (int i = 0; i < 10; i++) yield return null;
+        VwCheck(!_carTourOpen && _card == TitleCard.LapsFuel && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.StorySeen("intro"), "the Stakhanov laps\' CHOOSE FUEL has no briefing: B does nothing and marks nothing");
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 4; i++) yield return null;
         VwCheck(_card == TitleCard.Track && _cardSel == 0, $"then CHOOSE TRACK on the first track ({_card}, {_cardSel})");
-        foreach (var x in VrTap(Key.T)) yield return x;
+        foreach (var x in VrTap(Key.B)) yield return x;
         for (int i = 0; i < 30; i++) yield return null;
         VwCheck(_tourOpen && BriefingAtBarn && !_droneWait && _tourRunMode == null, "T opens the track's tour by hand: the film without a black card");
         foreach (var x in VrTap(Key.Escape)) yield return x;
+        for (int i = 0; i < 20; i++) yield return null;
+        VwCheck(_tourOpen && _speechOn, $"Esc in the hand-opened film's flight skips the arrival, to the speech (open {_tourOpen}, speech {_speechOn})");
+        foreach (var x in VrTap(Key.Escape)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
-        VwCheck(!_tourOpen && _card == TitleCard.Track && !_campaign.TourSeen(BriefingTrack), "the TOUR by hand closes back to the card and marks nothing");
+        VwCheck(!_tourOpen && _card == TitleCard.Track && !_campaign.TourSeen(BriefingTrack), "the second Esc, in the speech, closes back to the card and marks nothing");
         for (int i = 0; i < 4 && _card != TitleCard.None; i++) { foreach (var x in VrTap(Key.Escape)) yield return x; for (int j = 0; j < 4; j++) yield return null; }
         OpenMenu(MenuItem.Single, MenuItem.Race);
         for (int i = 0; i < 4; i++) yield return null;

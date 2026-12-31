@@ -15,6 +15,8 @@ public class LanPlayer
     public int Slot;
     public int PingMs = -1;
     public bool Voted, Finished, Dnf;
+    /// <summary>The medal stars of the player's profile for the four fuels, "GS/B//" (letters B, S, G per fuel, '/' between the fuels): shown on his car's bonnet on every screen (protocol 20).</summary>
+    public string Stars = "";
     public float FinishTime = -1, BestLap = -1;
     /// <summary>He drove the race with a game pad (sent with his finish).</summary>
     public bool Pad;
@@ -97,7 +99,7 @@ public partial class LanSession : Node
     public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
-    public const int Protocol = 19; // 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    public const int Protocol = 20; // 20: the players' medal stars (hello and lobby list: LanPlayer.Stars, shown on the bonnets); 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
     const float PingEvery = 0.25f, PingEveryRacing = 1f, LobbyEvery = 0.5f, HelloTimeout = 5f;
 
     public enum Phase : byte { Lobby, Ballot, Race, Results, Loading, SessionFinished }
@@ -204,7 +206,7 @@ public partial class LanSession : Node
         IsHost = InLobby = true;
         MyName = name;
         State = Phase.Lobby;
-        Players[1] = new LanPlayer { Id = 1, Name = name, Slot = 0, PingMs = 0, Unlocks = MyUnlocks };
+        Players[1] = new LanPlayer { Id = 1, Name = name, Slot = 0, PingMs = 0, Unlocks = MyUnlocks, Stars = MyStars };
         RefreshOptions();
         Players[1].SessionToken=_identity; RegisterScore(1,_identity,Players[1]);
         _heard.Clear();
@@ -305,7 +307,7 @@ public partial class LanSession : Node
     {
         _peer.GetPeer(1)?.SetTimeout(32, 2000, 4000);     // a vanished host is noticed in a few seconds
         _myId = _mp.GetUniqueId();
-        Send(1, Msg.Hello, w => { w.Write(Version + "/lan" + Protocol); w.Write(Signature); w.Write(MyName); w.Write(TrackId); w.Write(_identity); w.Write(MyUnlocks.WriteTracks()); w.Write((byte)MyUnlocks.Fuels); });
+        Send(1, Msg.Hello, w => { w.Write(Version + "/lan" + Protocol); w.Write(Signature); w.Write(MyName); w.Write(TrackId); w.Write(_identity); w.Write(MyUnlocks.WriteTracks()); w.Write((byte)MyUnlocks.Fuels); w.Write(MyStars); });
         Log($"connected as peer {_myId}, hello sent");
     }
 
@@ -447,6 +449,7 @@ public partial class LanSession : Node
                     w.Write((byte)p.Slot);
                     w.Write((short)Math.Clamp(p.PingMs, -1, 9999));
                     w.Write((byte)((p.Voted ? 1 : 0) | (p.Finished ? 2 : 0) | (p.Dnf ? 4 : 0) | (p.BoardShare ? 8 : 0) | (p.BoardBusy ? 16 : 0)));
+                    w.Write(p.Stars ?? "");
                 }
                 WriteTrackOptions(w);
                 w.Write((byte)LoadedCount);
@@ -486,7 +489,8 @@ public partial class LanSession : Node
             string token=r.BaseStream.Position<r.BaseStream.Length?r.ReadString():"";
             string openTracks=r.BaseStream.Position<r.BaseStream.Length?r.ReadString():"";
             int openFuels=r.BaseStream.Position<r.BaseStream.Length?r.ReadByte():0;
-            Hello(from, version, sig, name, track, token, LanUnlocks.Read(openTracks, openFuels));
+            string stars=r.BaseStream.Position<r.BaseStream.Length?r.ReadString():"";
+            Hello(from, version, sig, name, track, token, LanUnlocks.Read(openTracks, openFuels), CleanStars(stars));
             return;
         }
         if (!Players.TryGetValue(from, out var p)) return;
@@ -669,6 +673,7 @@ public partial class LanSession : Node
             p.Finished = (f & 2) != 0;
             p.Dnf = (f & 4) != 0;
             p.BoardShare = (f & 8) != 0; p.BoardBusy = (f & 16) != 0;
+            p.Stars = CleanStars(r.ReadString());
             seen.Add(id);
         }
         foreach (var id in Players.Keys.Where(k => !seen.Contains(k)).ToList()) Players.Remove(id);
@@ -686,7 +691,7 @@ public partial class LanSession : Node
 
     // ------------------------------------------------------------ host: the door
 
-    void Hello(long id, string version, string sig, string name, string track, string token, LanUnlocks unlocks = null)
+    void Hello(long id, string version, string sig, string name, string track, string token, LanUnlocks unlocks = null, string stars = "")
     {
         if (!_pending.Remove(id)) return;
         string why = version != Version + "/lan" + Protocol ? $"VERSION MISMATCH: HOST {Version}, YOU {version}"
@@ -705,7 +710,7 @@ public partial class LanSession : Node
         name = UniqueName(Race.Leaderboard.CleanName(name));
         int slot = _scores.TryGetValue(token,out var prior) && Players.Values.All(p=>p.Slot!=prior.Slot)
             ? prior.Slot : Enumerable.Range(0, MaxPlayers).First(s => Players.Values.All(p => p.Slot != s));
-        Players[id] = new LanPlayer { Id = id, Name = name, Slot = slot, SessionToken=token, Unlocks = unlocks ?? LanUnlocks.Minimum };
+        Players[id] = new LanPlayer { Id = id, Name = name, Slot = slot, SessionToken=token, Unlocks = unlocks ?? LanUnlocks.Minimum, Stars = stars ?? "" };
         RefreshOptions();
         RegisterScore(id,token,Players[id]);
         Log($"{name} joined (peer {id}, slot {slot + 1}), {Players.Count} in the lobby");

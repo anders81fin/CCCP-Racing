@@ -131,9 +131,9 @@ public partial class RaceScene
         if (_card == TitleCard.Custom) return CustomCardInput();      // the list of the player's own tracks (RaceScene.CustomTracks.cs)
         if (CarTourInput()) return true;     // a car's tour is up (RaceScene.CarTour.cs)
         if (TourInput()) return true;        // a track's tour is up (RaceScene.TrackPreview.cs)
-        if (_card == TitleCard.Track && _trackFor != MenuItem.Lan && Input.IsActionJustPressed("tour")) { _briefingTour = false; OpenTour(); return true; }      // (a tour by hand is never a briefing's)
+        if (_card == TitleCard.Track && _trackFor == MenuItem.Race && Input.IsActionJustPressed("tour")) { _briefingTour = false; OpenTour(); return true; }      // (a tour by hand is never a briefing's)
         if (TrackCardBoardsOffered && Input.IsActionJustPressed("track_boards")) { OpenTrackCardBoards(); return true; }      // L / X: the highlighted track's boards (RaceScene.TrackCardBoards.cs)
-        if (_card is TitleCard.RallyFuel or TitleCard.LapsFuel && Input.IsActionJustPressed("info")) { OpenCarTour(); return true; }      // the car of the highlighted fuel (the Stakhanov laps' CHOOSE FUEL has the INFO too)
+        if (_card is TitleCard.RallyFuel && Input.IsActionJustPressed("info")) { OpenCarTour(); return true; }      // the car of the highlighted fuel (the Stakhanov laps' CHOOSE FUEL has the INFO too)
         // One step at a time: the track card has more than two.
         if (Input.IsActionJustPressed("steer_left")) _cardSel = Math.Max(0, _cardSel - 1);
         else if (Input.IsActionJustPressed("steer_right")) _cardSel = Math.Min(CardCount - 1, _cardSel + 1);
@@ -245,7 +245,7 @@ public partial class RaceScene
         return FuelLocked(g) ? FuelLockedLine(g) : FuelGrades.CardLine((int)g);
     }
 
-    string FuelLockedLine(FuelGrade g) => $"LOCKED: SILVER ON {FuelTracksText(g)} REQUIRED";      // (the fuel and the rally are in the key fuel's own cards)
+    string FuelLockedLine(FuelGrade g) => $"SILVER ON {FuelTracksText(g)} REQUIRED";      // (the fuel and the rally are in the key fuel's own cards)
 
     /// <summary>The power the card's fuel starts this run on (taken once), or null: --power or 100 (NewRunPower).</summary>
     int? TakeLapsFuelStart()
@@ -327,15 +327,17 @@ public partial class RaceScene
         _hud.CardSelection = _cardSel;
         _hud.CustomRows = null;
         if (_card == TitleCard.Custom) CustomCardHud();      // the vertical list of the player's own tracks (RaceScene.CustomTracks.cs)
-        _hud.CardLocked = _card == TitleCard.Track ? LockedNow() : null;
+        _hud.CardLocked = _card == TitleCard.Track ? LockedNow()
+            : _card is TitleCard.RallyFuel or TitleCard.LapsFuel ? Enumerable.Range(0, FuelGrades.Names.Length).Select(i => FuelLocked((FuelGrade)i)).ToArray()      // (a closed fuel is dark with a padlock, as a closed track is)
+            : null;
         if (_card == TitleCard.Track && _trackFor != MenuItem.Lan)
             for (int i = 1; i < Tracks.Length; i++)
                 if (!CheatUnlock && !_campaign.LapsPresented(Tracks[i].id, _trackFor == MenuItem.Race)) _hud.CardLocked[i] = true;
         _hud.LapsRewardSource = _lapsRewardIndex >= 0 ? _lapsRewardSource : null;
         _hud.LapsRewardAge = _lapsRewardAge;
-        _hud.CardTour = _card == TitleCard.Track && _trackFor != MenuItem.Lan && HasTour(Tracks[Math.Clamp(_cardSel, 0, Tracks.Length - 1)].id)
-            || _card is TitleCard.RallyFuel or TitleCard.LapsFuel;
-        _hud.CardInfo = _card is TitleCard.RallyFuel or TitleCard.LapsFuel;      // (the fuel card's car tour is called INFO, on I / the pad's Y)
+        _hud.CardTour = _card == TitleCard.Track && _trackFor == MenuItem.Race && HasTour(Tracks[Math.Clamp(_cardSel, 0, Tracks.Length - 1)].id)
+            || _card is TitleCard.RallyFuel;      // (the rally's CHOOSE FUEL: the fuel's car tour, B BRIEFING; the Stakhanov laps have neither that nor a track tour)
+        _hud.CardInfo = _card is TitleCard.RallyFuel;      // (the fuel card's car tour is called INFO, on I / the pad's Y)
         _hud.CardBoards = TrackCardBoardsOffered;
     }
 

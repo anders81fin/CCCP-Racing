@@ -81,7 +81,9 @@ public partial class Hud
         if (PreviewSpeech && !Clean && PreviewSpeechLines is { Length: > 0 }) DrawSpeechSubtitle(r);
         if (CarTour) DrawCarTourExtras(r);
         if (PreviewCardAlpha > 0) DrawPreviewCard(r);
-        if (PreviewFullscreen && !PreviewMovie && BriefingOn)
+        if (PreviewFullscreen && !PreviewMovie && BriefingHeliFilm && !BriefingOn)
+            PixelFont.DrawCentered(this, BriefingSkipArrival ? P("ESC SKIP ARRIVAL", "B SKIP ARRIVAL") : P("ESC SKIP BRIEFING", "B SKIP BRIEFING"), s.X / 2, 7, Grey);      // (a track's briefing opened by hand: the same hint as the first start's)
+        else if (PreviewFullscreen && !PreviewMovie && BriefingOn)
         {
             // The rally's briefing (RaceScene.Briefing.cs): back to the choice that opened it at the top, SKIP BRIEFING as its own action at the bottom.
             if (BriefingHeliFilm) { PixelFont.DrawCentered(this, BriefingSkipArrival ? P("ESC SKIP ARRIVAL", "B SKIP ARRIVAL") : P("ESC SKIP BRIEFING", "B SKIP BRIEFING"), s.X / 2, 7, Grey); return; }      // (the opening film: one key; in the flight it skips to the speech, in the speech it ends the briefing)
@@ -147,39 +149,11 @@ public partial class Hud
 
     float _speechSpecsBottom;
 
-    /// <summary>
-    /// The revs of the car's presentation as a round dial like the Lada's dashboard (the needle turns as the revs rise, the red zone at the end), on the left under the technical data;
-    /// the boost, when there is any, as a small bar under it.
-    /// </summary>
+    /// <summary>The revs of the car's presentation: the speedometer's panel with the revs for the speed (HudCarTour.DrawRevPanel), on the left under the technical data.</summary>
     void DrawSpeechGauge(Rect2 r)
     {
-        const float R = 30f;
         float top = SpeechSpecs is { Length: > 0 } ? _speechSpecsBottom + 8 : r.Position.Y + 22;
-        var c = new Vector2(Mathf.Floor(r.Position.X + 10 + R), Mathf.Floor(top + R));
-        DrawCircle(c, R + 2, new Color(0, 0, 0, 0.72f));
-        DrawCircle(c, R - 1, new Color(0.06f, 0.06f, 0.05f, 0.9f));
-        float sweepStart = Mathf.DegToRad(135f), sweep = Mathf.DegToRad(270f);
-        float full = CarRedline * 1.15f;      // (the dial ends a little past the red line)
-        Vector2 At(float f, float rad) => c + new Vector2(MathF.Cos(sweepStart + sweep * f), MathF.Sin(sweepStart + sweep * f)) * rad;
-        float redF = Math.Clamp(CarRedline * 0.9f / full, 0f, 1f);
-        DrawArc(c, R - 4, sweepStart + sweep * redF, sweepStart + sweep, 12, Red, 3f);
-        for (int t = 0; t <= 8; t++)
-        {
-            float f = t / 8f;
-            DrawLine(At(f, R - 9), At(f, R - 2), f >= redF ? Red : Paper, 1f);
-        }
-        float fill = Math.Clamp(CarRpm / full, 0f, 1f);
-        DrawLine(c, At(fill, R - 5), fill >= redF ? Red : Gold, 2f);
-        DrawCircle(c, 3f, Paper);
-        PixelFont.DrawCentered(this, "RPM", c.X, c.Y + 12, Grey, 1, new Color(0, 0, 0));
-        PixelFont.DrawCentered(this, ((int)(Mathf.Round(CarRpm / 50f) * 50f)).ToString(), c.X, c.Y + 21, Paper, 1, new Color(0, 0, 0));
-        if (CarBoost > 0.02f)
-        {
-            float by = c.Y + R + 8, bx = c.X - R;
-            PixelFont.Draw(this, "BOOST", new Vector2(bx, by), Paper, 1, new Color(0, 0, 0));
-            DrawRect(new Rect2(bx, by + 10, 2 * R, 4), new Color(0, 0, 0, 0.7f));
-            DrawRect(new Rect2(bx + 1, by + 11, (2 * R - 2) * Math.Clamp(CarBoost, 0f, 1f), 2), Paper);
-        }
+        DrawRevPanel(new Vector2(Mathf.Floor(r.Position.X + 10), Mathf.Floor(top)));
     }
 
     void DrawSpeechSubtitle(Rect2 r)

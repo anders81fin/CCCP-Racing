@@ -224,6 +224,10 @@ public partial class RaceScene
                     LiaisonSpeech.Where.BusStop => _track.BusStops.Count > 0 ? _track.BusStops[0].Position : _track.Center[SchoolScript.Wrap(_track, 905)],
                     LiaisonSpeech.Where.Pair => PartyRowboat.PondCentre,      // (no boat in this world: the pond)
                     LiaisonSpeech.Where.Booth when _trap != null => new Vector2(_trap.BoothPosition.X, _trap.BoothPosition.Z),
+                    LiaisonSpeech.Where.Depot => _depotDef != null || _depot != null ? FuelDepot.Layout(_track, _depotDef).Tank : _track.Center[0],
+                    LiaisonSpeech.Where.Gate => BonusCampLayout.Origin + new Vector2(0, BonusCampLayout.GateZ),
+                    LiaisonSpeech.Where.Tank => _tanksAll?.FirstTank ?? new Vector2(68, 204),
+                    LiaisonSpeech.Where.Babushka => _babushkasAll?.CanCarrierPosition(golden: false) ?? _track.Center[SchoolScript.Wrap(_track, 300)],
                     LiaisonSpeech.Where.Dosimetrist => _dosimetrist != null ? _dosimetrist.Home : _track.Center[0],
                     LiaisonSpeech.Where.Mechanic => _drunks != null ? _drunks.MechanicPosition : _track.Center[SchoolScript.Wrap(_track, 905)],
                     _ => new Vector2(s.X, s.Z),

@@ -73,6 +73,34 @@ public partial class Hud
         DrawTypedLines(lines, area.GetCenter().X, y, 1f, _clock - _tourCaptionSince, TourCaptionRate, scale);
     }
 
+    /// <summary>
+    /// The race's speedometer panel (88 px, a little wider for four digits) with the revs where the speed is: RPM for KM/H, the gear a gold N (the car stands in neutral), the same 14-segment
+    /// bar, last three red; the boost, when there is any, as a bar under it. At the top-left corner <paramref name="at"/>. (Owner, 2026-12-31: one look for the instrument everywhere.)
+    /// </summary>
+    void DrawRevPanel(Vector2 at)
+    {
+        var r = new Rect2(at, new Vector2(98, 36));
+        Panel(r);
+        string rpm = ((int)(Mathf.Round(CarRpm / 50f) * 50f)).ToString().PadLeft(4);
+        PixelFont.Draw(this, rpm, new Vector2(r.Position.X + 5, r.Position.Y + 5), Paper, 2);
+        PixelFont.Draw(this, "RPM", new Vector2(r.Position.X + 55, r.Position.Y + 12), Grey);
+        PixelFont.Draw(this, "N", new Vector2(r.Position.X + 82, r.Position.Y + 5), Gold, 2);
+        const int segs = 14;
+        int lit = (int)MathF.Round(Math.Clamp(CarRpm / CarRedline, 0f, 1f) * segs);
+        for (int i = 0; i < segs; i++)
+        {
+            Color c = i >= segs - 3 ? Red : i >= segs - 6 ? Gold : new Color(0.5f, 0.8f, 0.4f);
+            if (i >= lit) c = new Color(c, 0.18f);
+            DrawRect(new Rect2(r.Position.X + 5 + i * 6.4f, r.Position.Y + 26, 4.4f, 5), c);
+        }
+        if (CarBoost > 0.02f)
+        {
+            PixelFont.Draw(this, "BOOST", new Vector2(r.Position.X, r.End.Y + 3), Paper, 1, new Color(0, 0, 0));
+            DrawRect(new Rect2(r.Position.X, r.End.Y + 13, r.Size.X, 4), new Color(0, 0, 0, 0.7f));
+            DrawRect(new Rect2(r.Position.X + 1, r.End.Y + 14, (r.Size.X - 2) * Math.Clamp(CarBoost, 0f, 1f), 2), Paper);
+        }
+    }
+
     void DrawCarTourExtras(Rect2 r)
     {
         if (Clean) return;
@@ -86,21 +114,9 @@ public partial class Hud
             DrawRect(new Rect2(Mathf.Floor(cx - w / 2 - 8), y - 5, Mathf.Ceil(w) + 16, 11 * lines.Length + 8), new Color(0, 0, 0, 0.62f));
             DrawCaptionTyped(lines, cx, y, 1f);
         }
-        // The gauges: the revs and the boost, small, at the bottom left (the dashboard of a car that stands still).
-        if (CarRedline > 0 && !PreviewSpeech)      // (the speech's car presentation has its own round dial: HudTrackPreview.DrawSpeechGauge)
-        {
-            float gx = Mathf.Floor(r.Position.X + 10), gy = Mathf.Floor(r.End.Y - 56);
-            PixelFont.Draw(this, "RPM " + (int)(Mathf.Round(CarRpm / 50f) * 50f), new Vector2(gx, gy - 11), Paper, 1, new Color(0, 0, 0));
-            DrawRect(new Rect2(gx, gy, 84, 6), new Color(0, 0, 0, 0.7f));
-            float fill = Math.Clamp(CarRpm / CarRedline, 0f, 1f);
-            DrawRect(new Rect2(gx + 1, gy + 1, 82 * fill, 4), fill > 0.9f ? Red : Gold);
-            if (CarBoost > 0.02f)
-            {
-                PixelFont.Draw(this, "BOOST", new Vector2(gx, gy + 9), Paper, 1, new Color(0, 0, 0));
-                DrawRect(new Rect2(gx, gy + 19, 84, 4), new Color(0, 0, 0, 0.7f));
-                DrawRect(new Rect2(gx + 1, gy + 20, 82 * Math.Clamp(CarBoost, 0f, 1f), 2), Paper);
-            }
-        }
+        // The gauges: the same panel as the race's speedometer with the revs for the speed, and the boost, at the bottom left (the dashboard of a car that stands still).
+        if (CarRedline > 0 && !PreviewSpeech)      // (the speech's car presentation draws the same panel: HudTrackPreview.DrawSpeechGauge)
+            DrawRevPanel(new Vector2(Mathf.Floor(r.Position.X + 10), Mathf.Floor(r.End.Y - 70)));
         // The data card.
         if (CarSpecAlpha > 0.01f && CarSpecRows.Length > 0)
         {

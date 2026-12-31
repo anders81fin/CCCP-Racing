@@ -105,10 +105,10 @@ public partial class CarLights : Node3D
 
     /// <summary>Per frame: brake 0..1 (the pedal), damage for the headlights' state (null: both work).</summary>
     public void Tick(float dt, float brake, CarDamage damage)
-        => Tick(dt, brake, damage?.HeadlightWorks(true) ?? true, damage?.HeadlightWorks(false) ?? true, damage?.KitWorn ?? false);
+        => Tick(dt, brake, damage?.HeadlightWorks(true) ?? true, damage?.HeadlightWorks(false) ?? true, damage?.KitWorn ?? false, damage?.TailLampWorks(true) ?? true, damage?.TailLampWorks(false) ?? true);
 
     /// <summary>Network puppets receive each lamp's cosmetic state from the owning driver's snapshots.</summary>
-    public void Tick(float dt, float brake, bool left, bool right, bool aux = false)
+    public void Tick(float dt, float brake, bool left, bool right, bool aux = false, bool tailLeft = true, bool tailRight = true)
     {
         bool on = Level > 0.001f;
         bool auxOn = on && aux;
@@ -145,9 +145,10 @@ public partial class CarLights : Node3D
             }
         float glow = 0.7f + 0.3f * Math.Clamp(brake * 1.5f, 0f, 1f);
         _tailMat.AlbedoColor = new Color(glow, glow * 0.08f * (1f + brake), glow * 0.05f, Level);
-        foreach (var t in _tails)
+        for (int ti = 0; ti < _tails.Length; ti++)
         {
-            t.Visible = on;
+            var t = _tails[ti];
+            t.Visible = on && (ti == 0 ? tailLeft : tailRight);      // (a lamp the gun has knocked out stays dark)
             t.Scale = Vector3.One * (1f + 0.35f * Math.Clamp(brake * 1.5f, 0f, 1f));
         }
         string state = !on ? "off" : $"{(left ? "L" : "-")}{(right ? "R" : "-")}";

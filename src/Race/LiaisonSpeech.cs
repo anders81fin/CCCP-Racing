@@ -11,7 +11,7 @@ namespace CCCPRacing.Race;
 /// </summary>
 static class LiaisonSpeech
 {
-    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair, Dosimetrist }
+    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair, Dosimetrist, Depot, Gate, Tank, Babushka }
 
     /// <summary>What the player's car does during a card (the engine starts on its own card and keeps going): Off, Start (the starter, then the engine catches), Idle, Revs (blips with a cloud), Lug (a slow heavy push), Blast (flat out and a lift).</summary>
     public enum CarEngine { Off, Start, Idle, Revs, Lug, Blast, Spool, Surge }
@@ -58,6 +58,14 @@ static class LiaisonSpeech
     static Shot Booth(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Booth, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
     /// <summary>The zone checkpoint's dosimetrist (Atomgrad-4's figure at the line), circled like a Point.</summary>
     static Shot Dose(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Dosimetrist, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
+    /// <summary>The fuel depot's tank (its live place on the track), circled like a Point.</summary>
+    static Shot Dep(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Depot, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
+    /// <summary>Poligon 17's camp gate (the barrier across the gate mouth).</summary>
+    static Shot Gt(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Gate, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
+    /// <summary>The first tank of the exercise, wherever it is now.</summary>
+    static Shot Tk(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Tank, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
+    /// <summary>A babushka who carries a jerrycan (a golden one when golden: Push is not used; Spin is the second).</summary>
+    static Shot Bab(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Babushka, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
     static Shot Mech(float az, float dist, float height, float lookUp, float fov, float spin = 0) => new(Where.Mechanic, Az: az, Dist: dist, Height: height, LookUp: lookUp, Fov: fov, Spin: spin);
 
     static readonly Beat[] DieselBeats =
@@ -200,13 +208,74 @@ static class LiaisonSpeech
         new(new[] { "NOW, COMRADE, THE LAP IS YOURS.", "THE REACTOR IS FINE. GO." }, Officer),
     };
 
+    // Sibirian camp no.2's opening speech (2026-12-31, drafted for the owner to correct): the places, the fuel (new here: how the car drinks, how to save, where to get more, what an empty tank means), the mechanic, the lap.
+    static readonly Beat[] SiberiaBeats =
+    {
+        new(new[] { "COMRADE {NAME}. WELCOME TO SIBLAG NO.2.", "FIVE YEARS IN FOUR. NO COMPLAINTS." }, Officer),
+        new(new[] { "THE LAP STARTS IN THE SOUTH VALLEY.", "IT ALSO ENDS HERE. IT IS A LOOP." }, Pt(97, 290, 200, 22, 5f, 1.5f, 50, spin: 4)),
+        // The fuel
+        new(new[] { "NEW IN SIBERIA: THE CAR DRINKS FUEL.", "THE TANK HOLDS 50 LITRES." }, Car(V(3.8f, 1.2f, -6.2f), V(3.2f, 1.1f, -5.2f), V(0, 0.5f, 1.6f), V(0, 0.5f, 1.6f), 42)),
+        new(new[] { "HARD GAS AND HIGH REVS DRINK THE MOST.", "A LIGHT FOOT AND COASTING SAVE FUEL." }, Car(V(-3.6f, 1.0f, -5.6f), V(-3.2f, 0.9f, -4.6f), V(0, 0.4f, 1.8f), V(0, 0.4f, 1.8f), 42)),
+        new(new[] { "THE GAUGE BLINKS WHEN THE TANK IS LOW.", "NEAR EMPTY, THE ENGINE SPUTTERS." }, Car(V(2.2f, 2.0f, 4.6f), V(1.6f, 1.8f, 3.8f), V(0, 0.8f, 0f), V(0, 0.8f, 0f), 46)),
+        new(new[] { "AN EMPTY TANK STOPS THE ENGINE. YOU ARE", "TOWED TO THE DEPOT. THE LAP IS VOID." }, Dep(200, 20, 5f, 1.5f, 50, spin: 3)),
+        new(new[] { "FUEL ON THE ROAD: SOME BABUSHKAS CARRY", "JERRYCANS. DRIVE PAST HER, IN HER LANE." }, Bab(160, 8, 2.2f, 1.2f, 44, spin: 3)),
+        new(new[] { "THE DEPOT TANK: AT THE END OF THE RUNWAY,", "ON THE RIGHT. STOP BY IT AND IT FILLS." }, Dep(120, 15, 3.5f, 1.8f, 48, spin: -3)),
+        new(new[] { "A GOLD CAN IS THE OCTANE BOOSTER:", "3.5 TIMES THE POWER FOR 20 SECONDS." }, Bab(220, 6, 1.8f, 1.2f, 40, spin: 4)),
+        // The mechanic
+        new(new[] { "THE MECHANIC IS IN THE CAMP, THE FIRST", "BARRACK, RIGHT SIDE. HONK, PARK BY HIM." }, Mech(250, 12, 3f, 1.6f, 46, spin: 3)),
+        // The lap
+        new(new[] { "THE START STRAIGHT IS ICE. PURE ICE.", "BRAKE EARLY. THE ICE DOES NOT BRAKE." }, Rd(70, 18, 10, 5.5f, 54, 22, 1)),
+        new(new[] { "THEN A FAST LEFT, AND THE SWITCHBACKS.", "THE SNOWBANKS ARE SOFT. THE TREES ARE NOT." }, Rd(270, 16, 11, 7f, 56, 14, 1)),
+        new(new[] { "A SNOWPLOUGH WORKS THE SWITCHBACKS.", "IT IS BIG, SLOW AND ALWAYS RIGHT." }, Rd(430, 15, 9, 5f, 54, 14, 1)),
+        new(new[] { "THE RADAR WATCHES THE WHOLE VALLEY.", "IT HAS NOT SEEN ANYTHING SINCE 1961." }, Pt(270, 156, 60, 30, 9f, 8f, 50, spin: 4)),
+        new(new[] { "THE AIRBASE. THE RUNWAY IS ON THE LAP.", "THE JETS LAND ON IT. LOOK UP." }, Pt(120, 40, 80, 46, 14f, 4f, 54, spin: 3)),
+        new(new[] { "THE GAI POST: 90 KM/H, NO MORE.", "KOZLIK THE BEAR GIVES CHASE." }, Booth(130, 14, 3f, 1.8f, 48, spin: 2)),
+        new(new[] { "THEN THE DESCENT TO THE FROZEN RIVER.", "THE ICE HOLDS. WE MEASURED IT. ONCE." }, Pt(30, 96, 330, 42, 12f, 3f, 54, spin: 3)),
+        new(new[] { "THE RIVER HAIRPIN LOOKS LIKE A BEND.", "IT IS A HAIRPIN. IT IS ON ICE." }, Rd(1125, 14, 10, 6f, 56, 10, 1)),
+        new(new[] { "THE GULAG GATE. A COMRADE WHO FAILS", "THE NORM VISITS FOR A WHILE." }, Pt(86, 238, 20, 30, 7f, 3f, 50, spin: -4)),
+        new(new[] { "THE PRISONERS WALK TO WORK ON THE ROAD.", "OVERTAKE SLOWLY. THEY ARE NOT HURRYING." }, Rd(1262, 16, 8, 4.5f, 54, 14, 1)),
+        new(new[] { "NOW, COMRADE, THE LAP IS YOURS.", "THE SNOW IS DEEP. GO." }, Officer),
+    };
+
+    // Poligon 17's opening speech (2026-12-31, drafted for the owner to correct): the base and its gate, the mechanic, the fuel, the dangers (tanks, helicopters, the Buk), the two ways round the north end, the ridge and the lap.
+    static readonly Beat[] BonusBeats =
+    {
+        new(new[] { "COMRADE {NAME}. WELCOME TO POLIGON 17.", "THE EXERCISES HERE ARE ALWAYS LIVE." }, Officer),
+        new(new[] { "THE LAP STARTS AND ENDS ON THE WEST SIDE.", "THE ARMY BASE IS NORTH OF THE ROAD." }, Pt(46, 94, 170, 20, 5f, 2f, 50, spin: 4)),
+        // The base
+        new(new[] { "THE BASE GATE HAS A BARRIER. HONK NEAR", "THE GUARD HUT: HE RAISES IT FOR A WHILE." }, Gt(90, 20, 4f, 2f, 48, spin: 3)),
+        new(new[] { "OR HIT THE BARRIER AT OVER 30 KM/H.", "IT BREAKS. THE ARMY WILL SEND A BILL." }, Gt(60, 14, 3f, 2f, 44, spin: -3)),
+        new(new[] { "INSIDE THE BASE, BY THE MIDDLE PAD, SLEEPS", "THE MECHANIC. HONK AND PARK BY HIM." }, Mech(250, 12, 3f, 1.6f, 46, spin: 3)),
+        // The fuel
+        new(new[] { "THE FUEL RULES ARE THE SAME AS IN SIBERIA.", "50 LITRES. HARD GAS DRINKS THE MOST." }, Car(V(3.8f, 1.2f, -6.2f), V(3.2f, 1.1f, -5.2f), V(0, 0.5f, 1.6f), V(0, 0.5f, 1.6f), 42)),
+        new(new[] { "AN EMPTY TANK STOPS THE ENGINE. YOU ARE", "TOWED TO THE DEPOT. THE LAP IS VOID." }, Dep(200, 20, 5f, 1.5f, 50, spin: 3)),
+        new(new[] { "THE DEPOT TANK IS INLAND, SOUTH OF THE", "ROAD ON THE LEFT. STOP BY IT AND IT FILLS." }, Dep(120, 15, 3.5f, 1.8f, 48, spin: -3)),
+        new(new[] { "BABUSHKAS ON THE ROAD CARRY JERRYCANS.", "DRIVE PAST HER, IN HER LANE. GOLD: BOOST." }, Bab(160, 8, 2.2f, 1.2f, 44, spin: 3)),
+        // The dangers and the landmarks
+        new(new[] { "TANKS EXERCISE IN THE SOUTH. THEY FIRE.", "THEY CROSS THE ROAD AND CAN RUN YOU OVER." }, Tk(200, 26, 8f, 2f, 52, spin: 4)),
+        new(new[] { "A TANK PARKED ACROSS THE ROAD? WAIT FOR IT", "OR DRIVE ROUND IT. DO NOT RAM A TANK." }, Tk(40, 18, 5f, 2f, 48, spin: -4)),
+        new(new[] { "THE CAMP HINDS FLY SORTIES AND", "FIRE ON THE ROAD. WATCH THE SKY." }, Pt(136, 104, 150, 38, 14f, 3f, 54, spin: 3)),
+        new(new[] { "THE NORTH END HAS TWO WAYS: THE SERVICE", "ROAD, OR THE NARROW DIRT BYPASS." }, Pt(140, 58, 90, 62, 32f, 0f, 58, spin: 2)),
+        new(new[] { "THE BYPASS IS SLOWER. BOTH WAYS COUNT", "FOR THE LAP. THE CAMP ROAD IS NOT SHELLED." }, Pt(95, 53, 120, 26, 8f, 1.5f, 50, spin: -3)),
+        new(new[] { "THE CREST BEFORE THE HALL IS A JUMP.", "LAND STRAIGHT. THE GROUND IS HARD." }, Rd(240, 18, 10, 6f, 56, 18, 1)),
+        new(new[] { "THE SOUTH IS MUD. KEEP YOUR SPEED UP", "AND DO NOT STOP IN IT." }, Pt(205, 260, 20, 34, 9f, 1f, 52, spin: 3)),
+        new(new[] { "THE EAST ROAD RUNS ALONG A RIDGE CREST.", "THE FAR SIDE DROPS AWAY. STAY ON THE ROAD." }, Pt(268, 135, 250, 40, 16f, 5f, 54, spin: 3)),
+        new(new[] { "THE BUK BATTERY STANDS BY THE EAST ROAD.", "DO NOT PARK NEXT TO IT." }, Pt(281, 155, 300, 34, 9f, 4f, 50, spin: -4)),
+        new(new[] { "THE GAI POST: 100 KM/H, EVEN HERE.", "KOZLIK THE BEAR GIVES CHASE. EVEN HERE." }, Booth(120, 14, 3f, 1.8f, 48, spin: 2)),
+        new(new[] { "NOW, COMRADE, THE LAP IS YOURS.", "THE ROUNDS ARE LIVE. GO." }, Officer),
+    };
+
+    /// <summary>For tests: the speeches of the other two tracks.</summary>
+    public static Beat[] SiberiaSpeech => SiberiaBeats;
+    public static Beat[] BonusSpeech => BonusBeats;
+
     /// <summary>For tests: Atomgrad-4's speech.</summary>
     public static Beat[] AtomgradSpeech => AtomgradBeats;
 
     /// <summary>The speech in use: the diesel's whole film (the default), or the petrol's car part behind the same first cards. Set by the car INFO; the film uses the diesel's.</summary>
     public static Beat[] Beats { get; private set; } = DieselBeats;
     /// <summary>The speech of a track's opening film (the Kolkhoz: the whole diesel film; Atomgrad-4: its own, with no car).</summary>
-    public static void UseTrack(string trackId) => Beats = trackId == "atomgrad" ? AtomgradBeats : DieselBeats;
+    public static void UseTrack(string trackId) => Beats = trackId switch { "atomgrad" => AtomgradBeats, "siberia" => SiberiaBeats, "bonus" => BonusBeats, _ => DieselBeats };
     public static void Use(FuelGrade fuel) => Beats = fuel == FuelGrade.Petrol ? PetrolBeats : fuel == FuelGrade.Rocket ? RocketBeats : fuel == FuelGrade.Sputnik ? SputnikBeats : DieselBeats;
     /// <summary>The fuels whose INFO is this speech's car part.</summary>
     public static bool HasCarSpeech(FuelGrade fuel) => true;
@@ -215,7 +284,7 @@ static class LiaisonSpeech
     /// <summary>The cards that show the car (first and last index): the DIESEL INFO plays this part of the speech by itself, in the title's world.</summary>
     public static (int First, int Last) CarRange()
     {
-        if (ReferenceEquals(Beats, AtomgradBeats)) return (Beats.Length, Beats.Length - 1);      // (no car in it: an empty range)
+        if (ReferenceEquals(Beats, AtomgradBeats) || ReferenceEquals(Beats, SiberiaBeats) || ReferenceEquals(Beats, BonusBeats)) return (Beats.Length, Beats.Length - 1);      // (no car in it: an empty range)
         int first = -1, last = -1;
         for (int i = 0; i < Beats.Length; i++)
             if (Beats[i].Shot.Where == Where.Car) { if (first < 0) first = i; last = i; }

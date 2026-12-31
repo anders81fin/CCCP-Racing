@@ -28,35 +28,28 @@ public partial class Hud
     public string PlanTrack;
 
     /// <summary>Rows the norms add under the lap panel's usual five (the climate, wrecks).</summary>
-    int PlanExtraRows => PlanLaps <= 0 ? 0 : (PlanFuel != "" ? 1 : 0) + (PlanClimate > 0.005f ? 1 : 0) + (Wrecks > 0 ? 1 : 0);
+    int PlanExtraRows => PlanLaps <= 0 ? 0 : (PlanClimate > 0.005f ? 1 : 0) + (Wrecks > 0 ? 1 : 0);
 
     static readonly Color Banner = new(0.62f, 0.06f, 0.04f);
 
-    /// <summary>The norm row's label (NORM 3/10 ), the time follows it.</summary>
-    string PlanNormLabel => $"NORM {PlanStep + 1}/{PlanSteps} ";
-
     /// <summary>The lap panel's width: 104 px, wider when the norm row needs it (NORM 10/10 1:18.50).</summary>
     /// <summary>The lap panel's height: the five rows (a sixth with the training power line) and the plan's extra rows.</summary>
-    internal float LapPanelHeight => (Training || PlanLaps > 0 ? 53 : 44) + 9 * PlanExtraRows;
+    internal float LapPanelHeight => (Training ? 53 : 44) + 9 * PlanExtraRows + GhostRowH;
 
-    internal float LapPanelWidth => PlanLaps <= 0 ? 104 : Math.Max(104, Mathf.Ceil(PixelFont.Measure(PlanNormLabel) + 1 + PixelFont.Measure(Race.LapTimer.Format(PlanTarget))) + 10);
+    internal float LapPanelWidth => 104;      // (the NORM row is gone from the panel: the norms card at the top right carries it, owner 2026-12-31)
 
-    /// <summary>With norms the panel starts with the NORM row; everything else (laps left, TIME, BEST, LAST) sits one row lower than without. Shared by the draw code so no row keeps a stale y.</summary>
-    internal const float PlanRowShift = 9;
-    internal const float PlanLapsLeftY = 18;
+    /// <summary>With norms the panel starts with the laps-left row (the NORM row was removed 2026-12-31), so nothing shifts. Shared by the draw code so no row keeps a stale y.</summary>
+    internal const float PlanRowShift = 0;
+    internal const float PlanLapsLeftY = 8;
 
-    /// <summary>Lap panel with norms: NORM n/10 and its time on the first row, then the laps left (LAST LAP! blinking on the last). False without norms.</summary>
+    /// <summary>Lap panel with norms: the laps left on the first row (LAST LAP! blinking on the last), then the climate and wrecks below the usual rows. False without norms.</summary>
     bool DrawPlanLines()
     {
         if (PlanLaps <= 0) return false;
         bool blink = (int)(_clock * 3) % 2 == 0;
-        string norm = PlanNormLabel;
-        PixelFont.Draw(this, norm, new Vector2(9, 8), Red);
-        PixelFont.Draw(this, Race.LapTimer.Format(PlanTarget), new Vector2(9 + PixelFont.Measure(norm) + 1, 8), Gold);
         if (PlanLastLap) PixelFont.Draw(this, "LAST LAP!", new Vector2(9, PlanLapsLeftY), blink ? Red : Gold);
         else PixelFont.Draw(this, $"{PlanLeft} LAPS LEFT", new Vector2(9, PlanLapsLeftY), Gold);
-        float y = 54;
-        if (PlanFuel != "") { PixelFont.Draw(this, PlanFuel, new Vector2(9, y), Gold); y += 9; }
+        float y = 45 + GhostRowH;      // (laps left, TIME, BEST, LAST come first; the fuel is told elsewhere)
         if (PlanClimate > 0.005f) { PixelFont.Draw(this, $"(CLIMATE +{PlanClimate:0.0})", new Vector2(9, y), Grey); y += 9; }
         if (Wrecks > 0) PixelFont.Draw(this, $"WRECKS: {Wrecks}", new Vector2(9, y), Red);
         return true;

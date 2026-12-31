@@ -59,10 +59,10 @@ public partial class PhysicsTest
         // the lap panel with norms (NORM row first): the long case (norm 10/10, rocket fuel, climate, wrecks) fits inside its panel
         {
             var lap = new Hud { PlanLaps = 5, PlanLeft = 1, PlanLastLap = true, PlanStep = 9, PlanSteps = 10, PlanTarget = 125.5f, PlanFuel = "ROCKET FUEL", PlanClimate = 12f, Wrecks = 2 };
-            float lastRow = Hud.PlanLapsLeftY + 3 * 9, extras = 54 + 2 * 9;
-            Check(lastRow + 7 <= 4 + lap.LapPanelHeight - 1 && extras + 7 <= 4 + lap.LapPanelHeight, $"lap panel: LAST (y {lastRow}) and the third extra row (y {extras}) are inside the panel ({4 + lap.LapPanelHeight})");
-            Check(lap.LapPanelHeight == 53 + 27, $"lap panel height {lap.LapPanelHeight} = base + three extra rows");
-            Check(Hud.PlanLapsLeftY == 8 + 10 && Hud.PlanRowShift == 9, "NORM at y 8, laps left at y 18, TIME/BEST/LAST one row (9 px) lower than without norms");
+            float lastRow = Hud.PlanLapsLeftY + 28, extras = 45 + 9;      // (laps left 8, TIME 18, BEST 27, LAST 36; extras 45 and 54)
+            Check(lastRow + 7 <= 4 + lap.LapPanelHeight - 1 && extras + 7 <= 4 + lap.LapPanelHeight, $"lap panel: LAST (y {lastRow}) and the second extra row (y {extras}) are inside the panel ({4 + lap.LapPanelHeight})");
+            Check(lap.LapPanelHeight == 44 + 18, $"lap panel height {lap.LapPanelHeight} = base + two extra rows (climate, wrecks)");
+            Check(Hud.PlanLapsLeftY == 8 && Hud.PlanRowShift == 0, "laps left leads the panel at y 8 (the NORM row and the fuel row are gone), TIME/BEST/LAST follow");
             var plain = new Hud { PlanLaps = 0 };
             Check(plain.LapPanelHeight == 44, "other modes: the panel height is unchanged (44)");
             lap.Free(); plain.Free();

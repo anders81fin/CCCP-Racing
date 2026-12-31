@@ -84,6 +84,9 @@ public class RecordStore
     public string SputnikBoardPath => $"{Dir}leaderboard_{TrackId}_sputnik.cfg";
 
     /// <summary>The record sets: 0 the rally on petrol, 1 Stakhanov laps, 2 the rally on diesel, 3 the rally on jet fuel, 4 the rally on the SPUTNIK.</summary>
+    /// <summary>The Stakhanov laps' ghost of one starting fuel (2026-12-31): the best lap driven on that fuel only, so the ghost on the road never ran on another fuel than the lap's own. The board and set 1 keep the all-fuel record.</summary>
+    public string StakhanovFuelGhostPath(FuelGrade fuel) => $"{Dir}ghost_{TrackId}_stakhanov_{fuel.ToString().ToLowerInvariant()}.bin";
+
     public const int Sets = 5;
 
     public string GhostForSet(int set) => set switch { 1 => StakhanovGhostPath, 2 => DieselGhostPath, 3 => RocketGhostPath, 4 => SputnikGhostPath, _ => GhostPath };
@@ -122,6 +125,7 @@ public class RecordStore
             paths.Add(BoardForSet(set));
             paths.Add(TapeForSet(set));
         }
+        for (int f = 0; f < FuelGrades.Count; f++) paths.Add(StakhanovFuelGhostPath((FuelGrade)f));
         var files = paths.FindAll(FileAccess.FileExists);
         if (files.Count == 0) return new List<string>();
         string stored = StoredSignature();

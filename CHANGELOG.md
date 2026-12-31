@@ -3,6 +3,19 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.95
+
+- SIBERIA AND POLIGON 17 OPENING FILMS: the first start of a Socialist Rally on Siberia and on Poligon 17 opens with a Hind that flies over the track and lands near the start line, and a comrade who walks to the liaison officer. B BRIEFING and T TOUR open the same film by hand
+- LIAISON SPEECHES: the officer of each track teaches its own rules: how the car drinks fuel and how to save it, where to get more (babushka jerrycans, the gold OCTANE BOOSTER can, the depot), what an empty tank means (a tow and a void lap), where the mechanic is, and the hazards and landmarks of the lap. On Poligon 17 he also tells how to pass the gate of the army base (honk, or break the barrier) and about the tanks, the Hinds, the north end with its two routes and the ridge. The camera now looks at the depot tank, the gate, a tank and the jerrycan babushka
+- FILM CAMERA: it keeps clear of trees and walls
+- THE BEAR HAS A GUN: in the Socialist Rally the GAI bear Kozlik now opens fire from the chase. Bullets leave holes in the body, crack the rear window, break a tail lamp and cost engine health. He stops shooting when you brake to stop. His gun, the flashes and the shots are on the replay tape
+- STAKHANOV LAPS: the ghost is per fuel. Only a lap run on one fuel from start to finish counts, and it is compared with the best of that fuel. The old all-fuel ghost, record and tape are gone. The power blocks in the top left corner show the rank of the fuel: DIESEL 1/4, PETROL 2/4, JET FUEL 3/4, SPUTNIK 4/4. The lap card has a GHOST row
+- MEDAL STARS: the best medal of each track on the fuel in use shines as a star on the bonnet, on the track, in the car tour, in replays and in LAN games on every car. The comrade wears his medals as pins, with a close-up in the Hind film, and the GULAG prisoner is the comrade of the briefings
+- LAP PANEL: the Socialist Rally card loses the NORM and fuel rows, laps left comes first. The car tour and the briefing show the speedometer panel
+- FANFARES: PLAN FULFILLED and the medal memo have their own bronze, silver and gold fanfares. The radio shows a note and the title of the song
+- MENUS: CHOOSE TRACK and CHOOSE FUEL show padlocks and a strong open and closed contrast. In the rally B BRIEFING replaces T TOUR and I INFO. A tour opened with B no longer sticks on the LOADING card
+- LAN RACE: the false-start penalty follows the shared green light, and every car shows its medal stars (protocol 20)
+
 ## 0.946
 
 - ATOMGRAD-4 OPENING FILM: the first start of a Socialist Rally on Atomgrad-4 now opens with a Hind that flies over the plant and the town and lands at the checkpoint (it replaces the old first-start drone tour). The liaison officer presents the track in 17 cards: the checkpoint, the level crossing, the red forest, the vehicle graveyard, the power plant, the cooling channel, the GAI post, the town, the ferris wheel and the bus stop. The dosimetrist explains the dose meter, the wash and the stop at the line. The film runs in the light rain of an autumn sunset
