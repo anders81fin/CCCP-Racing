@@ -23,7 +23,7 @@ public partial class PhysicsTest
         LanGridLapsTest();
     }
 
-    /// <summary>The secret ballot offers what the comrade with the most opened tracks and fuels has opened.</summary>
+    /// <summary>The ballot offers what the host's own profile has opened (the owner, 2026-12-31).</summary>
     void LanUnlocksTest()
     {
         var rookie = new LanUnlocks(new[] { "ilyich" }, 1);
@@ -39,15 +39,20 @@ public partial class PhysicsTest
         host.Players[1].Unlocks = rookie;
         host.Players.Remove(2);
         host.FixtureHello(2, "VETERAN", veteran);
-        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich", "siberia", "atomgrad" }) && host.FuelMask == 0b0111, "ballot: a veteran joins, the host's rookie ballot offers the veteran's three tracks and three fuels");
+        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich" }) && host.FuelMask == 1, "ballot: a veteran joins a rookie host, the ballot still offers only the host's own first track and diesel");
         host.FixtureHello(3, "OTHER", other);
-        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich", "siberia", "atomgrad" }) && host.FuelMask == 0b0111, "ballot: a tie in the score keeps the lowest slot's set");
+        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich" }) && host.FuelMask == 1, "ballot: a second comrade with more opened does not widen it either");
         var wire = LanSession.FixtureOptionsRoundTrip(host);
         Check(wire.tracks.SequenceEqual(host.TrackOptions) && wire.fuels == host.FuelMask, "ballot: the options and the fuel mask travel in the lobby message");
         host.FixtureLeave(2);
-        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich", "siberia" }) && host.FuelMask == 0b1111, "ballot: the veteran leaves, the options follow the best who is left");
         host.FixtureLeave(3);
         Check(host.TrackOptions.SequenceEqual(new[] { "ilyich" }) && host.FuelMask == 1, "ballot: the host alone offers his own");
+        host.MyUnlocks = veteran;
+        host.FixtureHello(5, "ROOKIE2", rookie);
+        Check(host.TrackOptions.SequenceEqual(new[] { "ilyich", "siberia", "atomgrad" }) && host.FuelMask == 0b0111, "ballot: a veteran host offers his three tracks and three fuels, a rookie comrade does not narrow it");
+        host.FixtureLeave(5);
+        host.MyUnlocks = rookie;
+        host.FixtureHello(6, "TMP", rookie); host.FixtureLeave(6);
         Check(host.OfferedFuels.SequenceEqual(new[] { Training.PercentForKey(1) }), "ballot: the drum's candidates are the offered fuels only");
 
         host.FixtureHello(4, "NEW", rookie);

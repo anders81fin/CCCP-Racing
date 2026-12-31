@@ -180,6 +180,7 @@ public partial class Hud : Control
         // The launch replay gets an uninterrupted video-only lead-in after the cover closes.
         if (StartupVideoOnly) return;
         if (GalleryOn) { DrawGallery(); return; }      // HudSputnikGallery.cs: a driver's Sputnik gallery over the archive
+        if (DuckOn) { DrawDuck(); return; }      // HudDuck.cs: the duck ceremony on the dacha's pier
         if (SpOn) { DrawSputnik(); return; }      // HudSputnik.cs: the test pilots' ceremonies
         if (FuelCeremonyOn) { DrawFuelCeremony(); return; }      // HudFuelCeremony.cs: the new fuel's car on show
         if (TrackPreview) { DrawTrackPreview(); return; }

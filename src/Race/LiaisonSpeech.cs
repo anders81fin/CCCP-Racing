@@ -11,7 +11,7 @@ namespace CCCPRacing.Race;
 /// </summary>
 static class LiaisonSpeech
 {
-    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair, Dosimetrist, Depot, Gate, Tank, Babushka }
+    public enum Where { Officer, Point, Road, BusStop, Mechanic, Booth, Car, Pair, Dosimetrist, Depot, Gate, Tank, Babushka, Pin, Chest }
 
     /// <summary>What the player's car does during a card (the engine starts on its own card and keeps going): Off, Start (the starter, then the engine catches), Idle, Revs (blips with a cloud), Lug (a slow heavy push), Blast (flat out and a lift).</summary>
     public enum CarEngine { Off, Start, Idle, Revs, Lug, Blast, Spool, Surge }
@@ -35,11 +35,15 @@ static class LiaisonSpeech
         foreach (var l in b.Lines) chars += l.Length;
         float sec = chars / 30f + Math.Max(1.6f, chars / 17f);
         if (b.Table >= 0 || b.Specs) sec += 2.5f;
+        if (b.Pin) sec += 2.5f;      // (the comrade steps up, the officer reaches, the duck goes on)
         if (b.Engine is CarEngine.Spool or CarEngine.Surge) sec += 3f;      // (the turbo comes in late at high revs: the engine is held on the limiter for a long while)
         return sec;
     }
 
-    public readonly record struct Beat(string[] Lines, Shot Shot, int Table = -1, CarEngine Engine = CarEngine.Off, bool Specs = false, bool Dosimetrist = false);
+    /// <summary>Pin: the card where the liaison officer pins the student's duck on a comrade with no medal (played only then, RaceScene.LiaisonSpeech.cs).</summary>
+    public readonly record struct Beat(string[] Lines, Shot Shot, int Table = -1, CarEngine Engine = CarEngine.Off, bool Specs = false, bool Dosimetrist = false, bool Pin = false);
+    static Shot PinShot => new(Where.Pin, Fov: 40);
+    static Shot ChestShot => new(Where.Chest, Fov: 30);
 
     static Shot Officer => new(Where.Officer, Fov: 44);
     static Shot Pt(float x, float z, float az, float dist, float height, float lookUp, float fov, float spin = 0, float push = 1f, float fov1 = float.NaN) =>
@@ -72,7 +76,11 @@ static class LiaisonSpeech
     {
         // The places
         new(new[] { "COMRADE {NAME}.", "THIS IS KOLKHOZ NO.3: ILYICH´S LAMP." }, Officer),
-        new(new[] { "IT IS NAMED IN HONOUR OF COMRADE", "VLADIMIR ILYICH LENIN." }, Pt(61, 163, 100, 17, 1.8f, 5f, 46, push: 0.95f, fov1: 38)),
+        // The student's duck: a driver with no medal yet gets it from the officer's hand (the owner, 2026-12-31)
+        new(new[] { "A NEW DRIVER WEARS THE MARK OF A STUDENT.", "THE RED DUCK STAYS UNTIL YOUR FIRST SOLO." }, PinShot, Pin: true),
+        // ...and the comrade back in his place, the duck on his breast in close-up
+        new(new[] { "THE DUCK SUITS YOU, COMRADE {NAME}.", "WEAR IT WITH PRIDE." }, ChestShot, Pin: true),
+        new(new[] { "THE KOLKHOZ IS NAMED IN HONOUR OF", "COMRADE VLADIMIR ILYICH LENIN." }, Pt(61, 163, 100, 17, 1.8f, 5f, 46, push: 0.95f, fov1: 38)),
         new(new[] { "HERE WE HAVE ELECTRICITY IN ABUNDANCE." }, Pt(144, 53, 60, 15, 5f, 4f, 40, spin: 3)),
         new(new[] { "THE NIGHTS ARE LIT, AND THE FIELD WORK", "GOES ON AROUND THE CLOCK." }, Pt(190, 130, 30, 50, 38f, 0f, 60, spin: -8)),
         new(new[] { "THE PARTY DACHA IS OUR REGION´S JEWEL.", "OUR HARVESTS PAID FOR IT." }, Pt(220, 176, 100, 42, 16f, 3f, 50, spin: -9)),

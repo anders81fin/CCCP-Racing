@@ -3,6 +3,15 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.951
+
+- RED DUCK: a comrade with no medal wears the student driver patch, a red embroidered rubber duck, on his chest. At the very first start the liaison officer pins it on him in his speech on the Kolkhoz, and a close-up shows it
+- FIRST MEDAL CEREMONY: after the first medal in the Socialist Rally on the Kolkhoz the title opens on the dacha pier. The liaison officer and the supervisor throw the comrade head first into the pond (the second solo), take the duck off his chest and pin the best medal of the run in its place
+- THE BEAR HAS A ROCKET LAUNCHER: when the two magazines of the bear are empty Kozlik takes a rocket launcher from his shoulder. The rocket is not guided, so it can be dodged with some distance. A direct hit costs most of the car health. It is on the world tape
+- TELEGRAMS: every telegram of the Ministry is one page, with no page numbers. The stamp comes by itself when the whole telegram has been shown. The track postings and the fuel telegrams use one common wording
+- LAN RACE AND SOCIALIST COMPETITION: the host profile decides the tracks and fuels on offer, so that new drivers do not get cars too strong for them. Locked tracks and fuels stay on the card in grey
+- LIAISON OFFICER: his folder no longer sinks into his chest
+
 ## 0.95
 
 - SIBERIA AND POLIGON 17 OPENING FILMS: the first start of a Socialist Rally on Siberia and on Poligon 17 opens with a Hind that flies over the track and lands near the start line, and a comrade who walks to the liaison officer. B BRIEFING and T TOUR open the same film by hand

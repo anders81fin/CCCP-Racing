@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace CCCPRacing.UI;
@@ -35,6 +36,8 @@ public partial class Hud
         public int Laps, Power, Choice;
         /// <summary>The fuels the ballot offers (a bit per fuel grade; the comrade with the most opened decides).</summary>
         public int FuelMask = 15;
+        /// <summary>Tracks the host has not opened (names): drawn grey after the ones on offer.</summary>
+        public string[] LockedTracks = Array.Empty<string>();
         public float BallotLeft = -1;
         public string Address;
         // The count: ballots (name, colour, percent), the tally and the drum, the grid.
@@ -234,7 +237,7 @@ public partial class Hud
     /// <paramref name="columns"/> per line (a short last line is centred). The chosen cell is boxed:
     /// gold when this row has the cursor, grey when not, green once the ballot is in. Returns the height used.
     /// </summary>
-    float DrawLanChoices(string[] options, int chosen, bool focus, float x0, float width, int columns, float y)
+    float DrawLanChoices(string[] options, int chosen, bool focus, float x0, float width, int columns, float y, int lockedFrom = int.MaxValue)
     {
         var v = Lan;
         columns = Math.Max(1, columns);
@@ -250,7 +253,7 @@ public partial class Hud
                 DrawRect(b, new Color(v.Voted ? Green : Gold, 0.25f));
                 DrawRect(b, v.Voted ? Green : focus ? Gold : Grey, false, 1f);
             }
-            Color c = !sel ? Grey : v.Voted ? Green : focus ? Gold : Paper;
+            Color c = i >= lockedFrom ? new Color(.36f, .36f, .36f) : !sel ? Grey : v.Voted ? Green : focus ? Gold : Paper;
             PixelFont.DrawCentered(this, options[i], x + cell / 2, fy, c);
         }
         return (options.Length + columns - 1) / columns * ChoicePitch;
@@ -269,25 +272,30 @@ public partial class Hud
         var offered = new List<int>();
         for (int g = 0; g < Net.LanRace.FuelCount; g++) if ((v.FuelMask >> g & 1) != 0) offered.Add(g);
         if (offered.Count == 0) offered.Add(0);
-        int fuelCols = narrow ? Math.Min(2, offered.Count) : offered.Count;
-        int trackLines = tracks > 1 ? (tracks + trackCols - 1) / trackCols : tracks == 1 ? 1 : 0;
-        int fuelLines = (offered.Count + fuelCols - 1) / fuelCols;
+        // The locked ones stay on the card in grey after the offered ones (the host's profile has not opened them), never chosen.
+        var locked = new List<int>();
+        for (int g = 0; g < Net.LanRace.FuelCount; g++) if ((v.FuelMask >> g & 1) == 0) locked.Add(g);
+        int fuelCols = narrow ? Math.Min(2, offered.Count + locked.Count) : offered.Count + locked.Count;
+        int allTracks = tracks + v.LockedTracks.Length;
+        if (allTracks > 1) trackCols = narrow ? Math.Min(2, allTracks) : Math.Max(1, allTracks);
+        int trackLines = allTracks > 1 ? (allTracks + trackCols - 1) / trackCols : tracks == 1 ? 1 : 0;
+        int fuelLines = (offered.Count + locked.Count + fuelCols - 1) / fuelCols;
         float choices = (trackLines + fuelLines + 3) * ChoicePitch + (trackLines > 0 ? 4 : 0) + 4;
         var r = LanPanel(w, 42 + choices + 13 + Math.Max(4, v.Players.Count) * 11 + 34);
         LanHeading(r, "THE HOST DECIDES", Screen.X<330?"YOUR CALL FOR ALL":"CHOOSE THE TRACK, FUEL AND RULES FOR ALL");
         float cx = r.Position.X + r.Size.X / 2, x0 = r.Position.X + 8, y = r.Position.Y + 42;
-        if (tracks > 1)
+        if (allTracks > 1)
         {
-            y += DrawLanChoices(v.TrackOptions, Math.Clamp(v.TrackChoice, 0, tracks - 1), v.Sel == 3, x0, inner, trackCols, y) + 4;
+            y += DrawLanChoices(v.TrackOptions.Concat(v.LockedTracks).ToArray(), Math.Clamp(v.TrackChoice, 0, tracks - 1), v.Sel == 3, x0, inner, trackCols, y, tracks) + 4;
         }
         else if (tracks == 1)
         {
             PixelFont.DrawCentered(this, "TRACK: " + v.TrackOptions[0], cx, y, Paper);
             y += ChoicePitch + 4;
         }
-        var fuels = new string[offered.Count];
-        for (int i = 0; i < fuels.Length; i++) fuels[i] = $"{offered[i] + 1} {Race.FuelGrades.Names[offered[i]]}";
-        y += DrawLanChoices(fuels, Math.Max(0, offered.IndexOf(v.Choice - 1)), v.Sel == 0, x0, inner, fuelCols, y) + 4;
+        var fuels = new string[offered.Count + locked.Count];
+        for (int i = 0; i < fuels.Length; i++) { int g = i < offered.Count ? offered[i] : locked[i - offered.Count]; fuels[i] = $"{g + 1} {Race.FuelGrades.Names[g]}"; }
+        y += DrawLanChoices(fuels, Math.Max(0, offered.IndexOf(v.Choice - 1)), v.Sel == 0, x0, inner, fuelCols, y, offered.Count) + 4;
         // DAMAGE and MOVING OBSTACLES: a right-aligned label, then YES / NO in the same cells.
         const float yesNo = 34, gap = 8;
         float labelW = PixelFont.Measure("MOVING OBSTACLES"), gx = Mathf.Floor(cx - (labelW + gap + 2 * yesNo) / 2);

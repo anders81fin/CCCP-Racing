@@ -30,10 +30,39 @@ public partial class RaceScene
     /// <summary>The T TOUR's speech leaves the car's cards out (the car is shown in the opening and in the DIESEL INFO).</summary>
     bool _speechNoCar;
 
+    /// <summary>The film's comrade has no medal yet: he arrives without the student's duck, and the officer pins it on him in the speech (the owner, 2026-12-31).</summary>
+    bool PinWanted => _speechOn && PinFilm;
+    /// <summary>Only the game's very first start (the diesel rally on the Kolkhoz, the first-start briefing film) pins the duck: a briefing opened later from CHOOSE TRACK or by T shows a comrade who already wears it.</summary>
+    bool PinFilm => _heli != null && BriefingFilm && _trackId == "ilyich" && _rallyFuel == FuelGrade.Diesel && _campaign != null && MedalPins().Count == 0;
+    int PinBeat => Array.FindIndex(LiaisonSpeech.Beats, b => b.Pin);
+
+    /// <summary>The pinning's state by the card and its age: the comrade steps up, the officer reaches out, the duck goes on his breast.</summary>
+    void PinDrive()
+    {
+        if (_heli == null) return;
+        bool wanted = PinFilm;
+        int pin = PinBeat;
+        float step = 0, reach = 0; bool duck = !wanted || pin < 0;
+        if (wanted && pin >= 0 && _speechOn)
+        {
+            if (_speechBeat > pin) { step = 0; duck = true; }
+            else if (_speechBeat == pin)
+            {
+                float a = _speechAge;
+                step = Mathf.SmoothStep(0, 1, Math.Clamp(a / 1.6f, 0f, 1f)) * (1f - Mathf.SmoothStep(0, 1, Math.Clamp((a - 5.4f) / 1.5f, 0f, 1f)));      // (up to the officer, then back to his place)
+                reach = Mathf.SmoothStep(0, 1, Math.Clamp((a - 1.9f) / 0.7f, 0f, 1f)) * (1f - Mathf.SmoothStep(0, 1, Math.Clamp((a - 3.7f) / 0.8f, 0f, 1f)));
+                duck = a >= 2.8f;
+            }
+        }
+        _heli.StepK = step; _heli.ShowDuck(duck);
+        if (_kgb != null) _kgb.Pin = reach;
+    }
+
     /// <summary>The card a step of <paramref name="dir"/> from <paramref name="beat"/> lands on, the car's cards skipped when they are left out; clamped to the speech.</summary>
     int SpeechStep(int beat, int dir)
     {
         int n = Math.Clamp(beat + dir, 0, LiaisonSpeech.Beats.Length - 1);
+        while (!PinWanted && LiaisonSpeech.Beats[n].Pin && n + dir >= 0 && n + dir < LiaisonSpeech.Beats.Length) n += dir;      // (the duck's card only for a comrade without a medal)
         if (!_speechNoCar) return n;
         var (first, last) = LiaisonSpeech.CarRange();
         while (n >= first && n <= last) n = Math.Clamp(n + dir, 0, LiaisonSpeech.Beats.Length - 1);
@@ -51,6 +80,7 @@ public partial class RaceScene
         SpeechCarDrive(dt);
         _sc.Caption = "";
         float filmSec = _heliFlight.FilmSec;
+        PinDrive();
         _heli?.Seek(t, dt);
         t -= HeliArrivalFlight.IntroSec;      // (the Hind's own clock: the film begins with its introduction from the ground)
         if (_heli != null && _kgb != null) _kgb.Gaze = t < 0 ? null : _heliFlight.Gaze(t);
@@ -177,11 +207,36 @@ public partial class RaceScene
                 // Over the comrade's shoulder: he is in the lower corner with his back to us and the officer faces us beyond him.
                 Vector2 lp = _kgb.LiaisonPosition;
                 Vector3 officer = new(lp.X, _track.MeshHeight(lp.X, lp.Y), lp.Y);
-                Vector3 comrade = _heliFlight != null ? _heliFlight.Walk(1e6f).Pos : _car.Pos;      // (a car INFO at the barn: the comrade stands where the car does)
+                Vector3 comrade = _heli != null ? _heli.ComradePos : _heliFlight != null ? _heliFlight.Walk(1e6f).Pos : _car.Pos;      // (a car INFO at the barn: the comrade stands where the car does)
                 Vector3 u = officer - comrade; u.Y = 0; u = u.Normalized();
                 Vector3 perp = new(-u.Z, 0, u.X);
                 eye = comrade - u * (1.7f - 0.05f * Math.Min(_speechOfficerAge, 12f)) + perp * 0.95f + Vector3.Up * 2.8f;
                 target = officer + Vector3.Up * 1.7f;      // (below the faces: the people sit in the middle of the picture, the wall and the roof beam do not fill it)
+                break;
+            }
+            case LiaisonSpeech.Where.Pin when _kgb != null && _heli != null:
+            {
+                // The comrade and the officer in profile, from the comrade's left (the side of his breast), a little above the middle, pushing in slowly.
+                Vector2 lp = _kgb.LiaisonPosition;
+                Vector3 officer = new(lp.X, _track.MeshHeight(lp.X, lp.Y), lp.Y), comrade = _heli.ComradePos;
+                Vector3 mid = (officer + comrade) * 0.5f;
+                Vector2 f = new Vector2(officer.X - comrade.X, officer.Z - comrade.Z).Normalized();
+                Vector3 left = new(f.Y, 0, -f.X);
+                float dist = 3.7f - 0.4f * Math.Clamp(age / 6f, 0f, 1f);
+                eye = mid + left * dist + Vector3.Up * 1.75f;
+                target = mid + Vector3.Up * 1.4f;
+                break;
+            }
+            case LiaisonSpeech.Where.Chest when _kgb != null && _heli != null:
+            {
+                // Close on his breast with the duck, from where the officer stands (a little to the comrade's left), pushing in slowly.
+                Vector2 lp = _kgb.LiaisonPosition;
+                Vector3 officer = new(lp.X, _track.MeshHeight(lp.X, lp.Y), lp.Y), comrade = _heli.ComradePos;
+                Vector2 f = new Vector2(officer.X - comrade.X, officer.Z - comrade.Z).Normalized();
+                Vector3 front = new(f.X, 0, f.Y), left = new(f.Y, 0, -f.X);
+                float dist = 1.55f - 0.2f * Math.Clamp(age / 5f, 0f, 1f);
+                eye = comrade + front * dist + left * 0.35f + Vector3.Up * 1.75f;
+                target = comrade + left * 0.12f + Vector3.Up * 1.62f;      // (the left breast: 1.37 m of his figure at 1.2 scale)
                 break;
             }
             case LiaisonSpeech.Where.Car:

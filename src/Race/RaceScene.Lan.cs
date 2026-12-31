@@ -878,6 +878,7 @@ public partial class RaceScene
         if(_net.Active) v.Track=_net.TrackOptions.Count==1?TrackIds.Label(_net.TrackOptions[0]):"TRACK BY BALLOT";
         v.TrackOptions=_net.TrackOptions.Select(TrackIds.Label).ToArray();v.TrackChoice=_lanTrackChoice;
         v.FuelMask = _net.FuelMask;
+        v.LockedTracks = Tracks.Where(t => !_net.TrackOptions.Contains(t.id) && TrackIds.Known(t.id)).Select(t => TrackIds.Label(t.id)).ToArray();
         v.Laps = _lanReveal?.Laps ?? _net.Laps;
         v.Power = _lanReveal?.Power ?? 100;
         switch (_lanPage)

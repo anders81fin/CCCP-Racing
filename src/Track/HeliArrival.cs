@@ -408,6 +408,9 @@ public sealed class HeliArrivalFlight
         return TrackData.YawFor(b - a);
     }
 
+    /// <summary>Where the liaison officer stands (the comrade halts StopShort from it).</summary>
+    public Vector2 LiaisonAt => _liaison;
+
     public WalkPose Walk(float t)
     {
         float u = t - _walkT0;
@@ -567,6 +570,7 @@ public partial class HeliArrival : Node3D
         var a = new HeliArrival { Name = "HeliArrival", Flight = FlightFor(track), _fx = fx };
         a.Build();
         a.SetMedals(medals ?? System.Array.Empty<CCCPRacing.Race.NormPlan.Medal>());
+        a.ShowDuck(false);      // (a comrade with no medal arrives without the student's duck: the officer pins it on in his speech)
         parent.AddChild(a);
         return a;
     }
@@ -631,11 +635,24 @@ public partial class HeliArrival : Node3D
         }
     }
 
+    /// <summary>The student's duck on or off his breast (the officer pins it on in the speech).</summary>
+    public void ShowDuck(bool on) { foreach (Node child in _pins.GetChildren()) if (child is Node3D n && n.Name == "StudentDuck") n.Visible = on; }
+    /// <summary>0..1: the comrade has stepped up from where he halted to the liaison officer's side (the pinning); his place now.</summary>
+    public float StepK;
+    public Vector3 ComradePos => _comrade.Visible ? _comrade.Position : Flight.Walk(1e6f).Pos;
+
     void SeekComrade(float t)
     {
         var w = Flight.Walk(t);
         _comrade.Visible = w.Out;
         if (!w.Out) return;
+        if (StepK > 0f)
+        {
+            // up to the officer: a metre and a bit from him, on the line he stood on
+            Vector2 lp = Flight.LiaisonAt, p0 = new(w.Pos.X, w.Pos.Z), dir = (p0 - lp).Normalized();
+            Vector2 p1 = lp + dir * 1.15f, p = p0.Lerp(p1, StepK);
+            w = w with { Pos = new Vector3(p.X, Flight.GroundAt(p.X, p.Y), p.Y), Stride = w.Stride + StepK * 6f, Moving = StepK < 1f ? 1f : 0f };
+        }
         float swing = MathF.Sin(w.Stride) * .62f * w.Moving;
         _comrade.Position = w.Pos;
         _comrade.Rotation = new Vector3(0, w.Yaw, 0);

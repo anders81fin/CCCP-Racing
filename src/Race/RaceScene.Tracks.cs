@@ -132,7 +132,7 @@ public partial class RaceScene
     }
 
     /// <summary>The rally medal on the required track that opens a track for this mode: bronze for Stakhanov laps, silver for the rally.</summary>
-    static NormPlan.Medal MedalToOpen(MenuItem mode) => mode == MenuItem.Race ? NormPlan.Medal.Silver : NormPlan.Medal.Bronze;
+    static NormPlan.Medal MedalToOpen(MenuItem mode) => mode is MenuItem.Race or MenuItem.Lan ? NormPlan.Medal.Silver : NormPlan.Medal.Bronze;
 
     /// <summary>Track i is still locked for this mode (the track card's mode by default). anyFuel: the rally counts the medals of every fuel (the school's lists, where no fuel is chosen).</summary>
     bool Locked(int i, MenuItem? mode = null, bool anyFuel = false) => !(CheatUnlock && (mode ?? _trackFor) != MenuItem.Lan) && LockedByMedals(i, mode, anyFuel);      // (the LAN host's tracks follow his real medals)
@@ -144,7 +144,7 @@ public partial class RaceScene
     bool LockedByMedals(int i, MenuItem? mode = null, bool anyFuel = false)
     {
         mode ??= _trackFor;
-        if (mode == MenuItem.Lan) return false;      // (LAN races have every track open, whoever hosts)
+        if (mode == MenuItem.Lan) { mode = MenuItem.Race; anyFuel = true; }      // (the LAN host's tracks open as in his rally, whatever fuel: the owner, 2026-12-31; the track card shows the rest grey)
         NormPlan.Medal Medal(string id) => _campaign.Best(id);      // (a track opened on any fuel is open on every fuel; the fuel itself opens by its own medals, FuelOpenByMedals)
         if (Tracks[i].requires == Bonus)
         {
@@ -346,6 +346,7 @@ public partial class RaceScene
         var rallyBefore = LockedNow(MenuItem.Race);
         var lapsBefore = LockedNow(MenuItem.Training);
         if (medal == NormPlan.Medal.None) return;
+        _campaign.DuckNote(_trackId, medal);      // (the first Ilyich medal retires the student's duck: RaceScene.DuckCeremony.cs)
         bool improved = _campaign.Award(_trackId, medal, _rallyFuel);
         string[] Opened(bool[] before, MenuItem mode) => Enumerable.Range(0, Tracks.Length).Where(i => before[i] && !Locked(i, mode)).Select(i => Tracks[i].name).ToArray();
         var rally = improved ? Opened(rallyBefore, MenuItem.Race) : Array.Empty<string>();

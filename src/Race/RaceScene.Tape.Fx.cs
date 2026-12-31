@@ -84,6 +84,7 @@ public partial class RaceScene
             else if (a.Node == _drunksAll) _drunksAll.TapeFx = new TapeFxHost(this, key);
             else if (a.Node == _slurryAll) _slurryAll.TapeFx = new TapeFxHost(this, key);
             else if (a.Node == _trap) _trap.TapeFx = new TapeFxHost(this, key);
+            else if (a.Node == _kozlikAll) _kozlikAll.TapeFx = new TapeFxHost(this, key);      // (the bear's rocket)
             else if (a.Node == _zoneAll) _zoneAll.TapeFx = new TapeFxHost(this, key);      // (the catfish's splashes)
             else if (a.Node == _engineFx) _engineFx.TapeFx = new TapeFxHost(this, key);      // (the player's engine: seizure, explosion)
             else if (a.Node == _weather) _weather.TapeFx = new TapeFxHost(this, key);      // (the lightning)

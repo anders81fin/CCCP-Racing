@@ -17,7 +17,7 @@ public partial class RaceScene
     /// </summary>
     bool CeremonyClear => _state == State.Title && !_booting && _archiveDone && !_filesAtLaunch && TrackLoadingScreen.Active == null
         && !_hud.StartupArchivePending && !_hud.StartupVideoOnly && TitleMenuToggleAllowed && !TitleSettingsOpen && !_titleMenuHidden && _card == TitleCard.None
-        && !FuelCeremonyActive && !SputnikCeremonyActive && _tourCapture == false;
+        && !FuelCeremonyActive && !SputnikCeremonyActive && !DuckCeremonyActive && _tourCapture == false;
     bool _fcSetup, _fcDamageWas;      // (the car on show, below)
     float _fcPowerWas, _fcTurboWas, _fcVolumeWas, _fcFov, _fcNear, _fcFar;
 
@@ -57,7 +57,7 @@ public partial class RaceScene
     void FuelCeremonyFrame(float dt)
     {
         ShowCarFrame();
-        if (_ceremonyDue && CeremonyClear) { _ceremonyDue = false; BeginFuelCeremony(); if (_fuelCeremony == null) BeginSputnikCeremony(); }
+        if (_ceremonyDue && CeremonyClear) { _ceremonyDue = false; BeginFuelCeremony(); if (_fuelCeremony == null) { BeginDuckCeremony(); if (_duck == null) BeginSputnikCeremony(); } }
         if (_fuelCeremony == null) return;
         if (_state != State.Title) { _fuelCeremony = null; _hud.EndFuelCeremony(); return; }
         _hud.FuelCeremonyTick(Math.Min(dt, 0.1f));
@@ -80,7 +80,7 @@ public partial class RaceScene
 
     FuelGrade ShowCarFuel => _fuelCeremony ?? FuelGrade.Sputnik;
     /// <summary>A ceremony has the car on the whole screen: the new fuel's, or the chief test pilot's being painted.</summary>
-    bool CarOnShow => FuelCeremonyActive || SputnikPaintActive || GalleryCarActive;
+    bool CarOnShow => FuelCeremonyActive || SputnikPaintActive || GalleryCarActive || DuckCeremonyActive;
     float ShowCarAge => FuelCeremonyActive ? _hud.FuelCeremonyAge : _hud.GalleryAge;
 
     /// <summary>Per frame: the car is put out on show when a ceremony wants it, and back as it was when none does (so that a ceremony following another needs no second set-up).</summary>
@@ -128,7 +128,8 @@ public partial class RaceScene
     void ShowCarDrive()
     {
         float th = 0f;
-        if (SputnikPaintActive) { float c = _hud.SpPaintAge - _hud.SpPaintDoneAt; th = c is >= 0f and < 0.8f ? 0.9f : c is >= 1.4f and < 1.9f ? 0.55f : 0f; }
+        if (DuckCeremonyActive) { }
+        else if (SputnikPaintActive) { float c = _hud.SpPaintAge - _hud.SpPaintDoneAt; th = c is >= 0f and < 0.8f ? 0.9f : c is >= 1.4f and < 1.9f ? 0.55f : 0f; }
         else { float a = ShowCarAge; if (a >= 2.7f) { float c = (a - 2.7f) % 4.5f; th = c < 0.7f ? 0.9f : c is >= 1.2f and < 1.7f ? 0.55f : 0f; } }
         _car.Neutral = true;
         _car.Clutch = true;
@@ -139,6 +140,7 @@ public partial class RaceScene
 
     void ShowCarCamera(float dt)
     {
+        if (DuckCeremonyActive) { DuckCeremonyCamera(dt); return; }
         if (SputnikPaintActive) { SputnikPaintCamera(dt); return; }
         float age = ShowCarAge;
         float ang = Mathf.DegToRad(30f + age * 26f), dist = 7.2f + 0.9f * MathF.Sin(age * 0.5f), height = 1.5f + 0.35f * MathF.Sin(age * 0.37f + 1f);

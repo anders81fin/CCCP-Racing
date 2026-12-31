@@ -30,7 +30,7 @@ public partial class LanUiReview : Node
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             vp.GetTexture().GetImage().SavePng(Path.Combine(output,$"{width}-Sputnik-locked.png"));
             // The Ministry's letters (StoryScript.cs): the opening letter's three pages and the Atomgrad posting.
-            foreach(var (id,pageNo) in new[]{("intro",0),("intro",1),("intro_posting",0),("intro_posting",1),("post_atomgrad",1),("fuel_sputnik",0),("finale",0),("finale",2)})
+            foreach(var (id,pageNo) in new[]{("intro",0),("post_atomgrad",0),("fuel_sputnik",0),("finale",0)})
             {
                 var pages=CCCPRacing.Race.StoryScript.For(id);var pg=pages[pageNo];
                 h.StoryTitle=pg.Title.Replace("{NAME}","AJK 928");h.StoryBody=pg.Body.Select(l=>l.Replace("{NAME}","AJK 928")).ToArray();h.StoryPage=pageNo;h.StoryPages=pages.Length;h.StoryOn=true;h.StoryStamp=pg.Stamp;h.StoryPageShown();h.StoryFinish();

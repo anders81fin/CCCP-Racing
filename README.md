@@ -3,7 +3,7 @@
 Rally-Sport-inspired time trial on a Soviet kolkhoz. Power: ACCORDING TO PLAN. Suspension: NYET.
 
 Source code: [anders81fin/CCCP-Racing](https://github.com/anders81fin/CCCP-Racing).
-Source for version **0.95**: [v0.95](https://github.com/anders81fin/CCCP-Racing/tree/v0.95).
+Source for version **0.951**: [v0.951](https://github.com/anders81fin/CCCP-Racing/tree/v0.951).
 GitHub account: [anders81fin](https://github.com/anders81fin).
 
 Source code is offered under **GPL-3.0-or-later** and game models, images, track

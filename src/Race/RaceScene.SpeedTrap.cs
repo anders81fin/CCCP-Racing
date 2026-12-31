@@ -64,7 +64,7 @@ public partial class RaceScene
     {
         if (_kozlik == null || StakhanovRules || !_kozlik.AtTrap || _timer.LapsDone == _chaseLap) return false;
         _chaseLap = _timer.LapsDone;
-        _bearWarned = false; _bearHits = _bearShots = 0;
+        _bearWarned = false; _bearLauncherWarned = false; _bearHits = _bearShots = 0; ClearBearRockets();
         _kozlik.StartChase();
         if (CardsOn)
             QueueCard("gai_chase", "RADAR TRAP!", Hud.Red, "RADAR TRAP!", "THE OFFICER IS AFTER YOU!",

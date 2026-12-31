@@ -27,7 +27,7 @@ public partial class RaceScene
 
     /// <summary>A ceremony is going to start over the title (the fuel's car, the programme's) or is up.</summary>
     bool CeremonyDue() => ViewerMode == false && !_previewMovie && InstructionTrack == null && _campaign != null
-        && (FuelCeremonyActive || SputnikCeremonyActive || FuelCeremonyCandidate() != null);
+        && (FuelCeremonyActive || SputnikCeremonyActive || DuckCeremonyActive || DuckPendingNow || FuelCeremonyCandidate() != null);
 
     void AfterCeremoniesFrame()
     {

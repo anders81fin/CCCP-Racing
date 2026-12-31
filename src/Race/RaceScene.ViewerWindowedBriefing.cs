@@ -18,7 +18,7 @@ public partial class RaceScene
         var driver = _vwDrv;
         var tree = GetTree();
         SetCheatUnlock(true);
-        foreach (var id in new[] { "intro", "intro_posting" }) _campaign.MarkStorySeen(id);
+        foreach (var id in new[] { "intro" }) _campaign.MarkStorySeen(id);
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         OpenMenu(MenuItem.Single, MenuItem.Race);
         OpenRallyStart();
@@ -60,7 +60,7 @@ public partial class RaceScene
         foreach (var x in VwWaitReady()) yield return x;
         var tree = GetTree();
         SetCheatUnlock(true);
-        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        foreach (var id in new[] { "intro", "post_atomgrad" }) _campaign.MarkStorySeen(id);
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
         OpenMenu(MenuItem.Single, MenuItem.Race);
@@ -91,7 +91,7 @@ public partial class RaceScene
     {
         foreach (var x in VwWaitReady()) yield return x;
         SetCheatUnlock(true);
-        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        foreach (var id in new[] { "intro", "post_atomgrad" }) _campaign.MarkStorySeen(id);
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
         OpenMenu(MenuItem.Single, MenuItem.Race);
@@ -127,7 +127,7 @@ public partial class RaceScene
     {
         foreach (var x in VwWaitReady()) yield return x;
         var tree = GetTree();
-        foreach (var id in new[] { "intro", "intro_posting" }) _campaign.MarkStorySeen(id);
+        foreach (var id in new[] { "intro" }) _campaign.MarkStorySeen(id);
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);      // (a second track is open: the fuel card is followed by CHOOSE TRACK)
         _lapsRewardIndex = -1;
@@ -164,7 +164,7 @@ public partial class RaceScene
         var driver = _vwDrv;
         var tree = GetTree();
         SetCheatUnlock(true);
-        foreach (var id in new[] { "intro", "intro_posting", "post_atomgrad" }) _campaign.MarkStorySeen(id);
+        foreach (var id in new[] { "intro", "post_atomgrad" }) _campaign.MarkStorySeen(id);
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         _campaign.Award("ilyich", NormPlan.Medal.Silver, FuelGrade.Diesel);
         _campaign.PresentLaps("atomgrad", true);
@@ -418,7 +418,7 @@ public partial class RaceScene
         Input.ParseInputEvent(VwKey(Key.S, false, 0));
         yield return null;
         _vwDrv.SetControl(false);
-        VwCheck(_campaign.StorySeen("intro") && _campaign.FuelInfoSeen(FuelGrade.Diesel) && _campaign.StorySeen("intro_posting") && _campaign.TourSeen(BriefingTrack),
+        VwCheck(_campaign.StorySeen("intro") && _campaign.FuelInfoSeen(FuelGrade.Diesel) && _campaign.TourSeen(BriefingTrack),
             "S in the letter's first frame skips the whole briefing of this start: every part marked");
         VwCheck(!StoryActive && !_carTourOpen && !_briefingChain, "no letter or film is left");
         bool film = false, started = false;

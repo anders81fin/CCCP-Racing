@@ -97,6 +97,27 @@ public class Campaign
         return n;
     }
 
+    /// <summary>
+    /// The student's red rubber-duck patch (the comrade's chest until the first medal on the first track): a first Ilyich medal earned in the rally waits here (the best of the run, 1 bronze .. 3 gold)
+    /// until the duck ceremony has played (RaceScene.DuckCeremony.cs); a profile with a medal from before the patch existed never gets the ceremony.
+    /// </summary>
+    public NormPlan.Medal DuckPending => (NormPlan.Medal)(int)_cfg.GetValue("duck", "pending", 0);
+    public bool DuckRetired => (bool)_cfg.GetValue("duck", "retired", false);
+    /// <summary>A medal was just won on this track: the first one on Ilyich (and each better one of the same run) is kept for the ceremony.</summary>
+    public void DuckNote(string track, NormPlan.Medal medal)
+    {
+        if (track != "ilyich" || DuckRetired || medal <= DuckPending) return;
+        if (DuckPending == NormPlan.Medal.None && Best(track) > NormPlan.Medal.None) return;
+        _cfg.SetValue("duck", "pending", (int)medal);
+        if (_path != null) _cfg.Save(_path);
+    }
+    public void DuckRetire()
+    {
+        _cfg.SetValue("duck", "pending", 0);
+        _cfg.SetValue("duck", "retired", true);
+        if (_path != null) _cfg.Save(_path);
+    }
+
     /// <summary>A beat of the Ministry's letters (StoryScript.cs) was shown on this profile.</summary>
     public bool StorySeen(string id) => (bool)_cfg.GetValue("story_seen", id, false);
     public void MarkStorySeen(string id)

@@ -575,7 +575,7 @@ public partial class RaceScene : Node3D
         if (CarTourRawInput(e)) return;                // RaceScene.CarTour.cs: any key starts a car's tour from its black card
         if (CheatCodeInput(e)) return;                 // RaceScene.Cheat.cs: the Konami code opens every fuel and track
         if (StoryInput(e)) return;                     // RaceScene.Story.cs: the Ministry's letter takes every key
-        if (SputnikCeremonyInput(e) || FuelCeremonyInput(e)) return;                // RaceScene.FuelCeremony.cs: a newly opened fuel's ceremony takes every key
+        if (DuckCeremonyInput(e) || SputnikCeremonyInput(e) || FuelCeremonyInput(e)) return;                // RaceScene.FuelCeremony.cs: a newly opened fuel's ceremony takes every key
         if (CompRawInput(e) || CardInput(e) || PadRawInput(e) || GulagInput(e) || PlanInput(e) || LanKeepRawInput(e) || LanRawInput(e)) return;      // LanKeep: the KEEP question after a LAN race (RaceScene.LanKeep.cs)
         if (e is InputEventKey labKey && LabKeyInput(labKey)) return;      // RaceScene.Lab.cs
         if (RecordingsRawInput(e)) return;             // RaceScene.Recordings.cs: the RECORDINGS list, KEEP and its name field
@@ -1737,6 +1737,7 @@ public partial class RaceScene : Node3D
         FuelUnlockFrame(dt);      // RaceScene.FuelUnlock.cs
         FuelCeremonyFrame(dt);
         SputnikCeremonyFrame(dt);
+        DuckCeremonyFrame(dt);
         AfterCeremoniesFrame();      // (the cards a return from a run waits to open)
         FinaleTestFrame();      // (--finale-test, RaceScene.Story.cs)
         StoryFrame();      // (an acknowledged stamp's hold, RaceScene.Story.cs)

@@ -1769,3 +1769,16 @@ src/Tests/PhysicsTest.Story.cs.uid
 src/Track/ComradeFigure.cs.uid
 src/UI/HudMedalEnd.cs.uid
 src/UI/HudStory.cs.uid
+src/Race/RaceScene.DuckCeremony.cs
+src/Track/DuckCeremonyScene.cs
+src/UI/HudDuck.cs
+src/Audio/SmgSound.cs.uid
+src/Car/CarDamage.Bullets.cs.uid
+src/Race/RaceScene.DuckCeremony.cs.uid
+src/Race/RaceScene.FuelGhosts.cs.uid
+src/Race/RaceScene.GaiFire.cs.uid
+src/Tests/PhysicsTest.BulletHoles.cs.uid
+src/Tests/PhysicsTest.HeliArrivalTracks.cs.uid
+src/Track/DuckCeremonyScene.cs.uid
+src/Track/KozlikPatrol.Fire.cs.uid
+src/UI/HudDuck.cs.uid

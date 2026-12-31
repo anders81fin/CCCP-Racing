@@ -122,11 +122,11 @@ public partial class LanSession
     /// <summary>The ballot's powers for the fuels on offer (the drum's candidates when nobody voted).</summary>
     public IReadOnlyList<int> OfferedFuels=>LanBallot.AllFuels.Where(FuelOffered).ToList();
     public bool FuelOffered(int pct) => Race.Training.GradeOf(pct) is Race.FuelGrade g && (FuelMask>>(int)g&1)!=0;
-    /// <summary>Host, in the lobby: the ballot offers the tracks and fuels of the comrade with the most opened of both (a tie: the lowest slot); it follows who is in the lobby.</summary>
+    /// <summary>Host, in the lobby: the ballot offers the tracks and fuels the host himself has opened (a comrade's own set does not count).</summary>
     void RefreshOptions()
     {
         if(!IsHost || State!=Phase.Lobby) return;
-        var best=LanUnlocks.Best(Players.Values.OrderBy(p=>p.Slot).Select(p=>p.Unlocks));
+        var best=MyUnlocks;      // (the host's own profile decides what is offered, the owner 2026-12-31: a comrade with more opened does not widen it)
         var list=best.Tracks.Where(TrackIds.Known).Distinct().Take(4).ToList();
         if(list.Count==0) list.Add("ilyich");
         TrackOptions=list;

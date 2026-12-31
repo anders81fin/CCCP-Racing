@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace CCCPRacing.Race;
 
 /// <summary>
-/// The Socialist Rally's story: the Ministry's letters to the driver (the player, by the name of the KGB file; {NAME}). One beat is a few pages; a page is a heading and short paragraphs the card wraps
+/// The Socialist Rally's story: the Ministry's letters to the driver (the player, by the name of the KGB file; {NAME}). One beat is one page (2026-12-31: the briefing films say the rest); a page is a heading and short paragraphs the card wraps
 /// itself. The letters replace the old automatic T TOUR of a track's first start and the automatic INFO of a fuel's first choice (the tour and the INFO stay on the track and fuel cards, on request).
 /// Pixel-font characters only, no apostrophes (as in the school and tour scripts); every beat is shown once per profile (Campaign.StorySeen). Test: PhysicsTest.Story.cs.
 /// </summary>
@@ -56,6 +56,16 @@ public static class StoryScript
         _ => null,
     };
 
+    static Page[] Posting(string place) => new[]
+    {
+        new Page("A TELEGRAM FROM THE MINISTRY", new[]
+        {
+            "COMRADE {NAME},",
+            "THE POLITBURO IS PLEASED TO SEE YOU PROGRESSING.",
+            $"REPORT FOR DUTY IMMEDIATELY TO {place} WHERE YOUR RALLY CAR IS WAITING FOR YOU.",
+        }, AckStamp: "POSTED"),
+    };
+
     static readonly Dictionary<string, Page[]> Beats = new()
     {
         ["intro"] = new[]
@@ -69,89 +79,31 @@ public static class StoryScript
             }, AckStamp: "ISSUED"),
         },
 
-        // The rest of the opening letter: shown after the DIESEL INFO, and the Kolkhoz T TOUR follows it (RaceScene.Story.cs, StartRun).
-        ["intro_posting"] = new[]
-        {
-            new Page("YOUR FIRST POSTING", new[]
-            {
-                "REPORT TO KOLKHOZ NO.3, ILYICH´S LAMP WHERE THE HARVEST IS ALWAYS EXCELLENT. BEST IN THE WORLD OF COURSE.",
-                "THE DEPARTMENT SETS YOU NORMS. A NORM IS A LAP TIME YOU CANNOT BEAT. TRY ANYWAY.",
-            }),
-            new Page("THE SMALL PRINT", new[]
-            {
-                "BRONZE FOR AN HONEST TRIER. SILVER FOR A GOOD COMRADE. GOLD FOR A TRUE HERO OF THE STATE.",
-                "NO MEDAL AT ALL AND THE GULAG IS WAITING. FOR MOTIVATIONAL PURPOSES ONLY.",
-                "THE DEPARTMENT OF ENTHUSIASM",
-            }, AckStamp: "POSTED"),
-        },
-
-        // The finale: gold on all four tracks on SPUTNIK (the Chief Test Pilot, RaceScene.SputnikCeremony.cs); the credits follow it and the profile's KGB file is stamped CASE CLOSED.
+        // The finale: gold on all four tracks on SPUTNIK (the Chief Test Pilot, RaceScene.SputnikCeremony.cs); the credits follow it and the profile's KGB file is stamped CASE CLOSED. One page; the stamp lands by itself.
         ["finale"] = new[]
         {
             new Page("THE ROAD IS FULFILLED", new[]
             {
                 "COMRADE {NAME},",
-                "THE DEPARTMENT OF ENTHUSIASM CONFIRMS: ALL FOUR TRACKS, ALL ON GOLD. NOBODY BELIEVED IT. NOBODY WAS ASKED.",
-                "THE FUNERAL BUDGET HAS BEEN REASSIGNED TO ENTHUSIASM.",
-            }),
-            new Page("YOUR REWARD", new[]
-            {
-                "THE STATE AWARDS YOU THE TITLE HERO OF THE STATE. IT COMES WITH NO PAYMENT, NO HOUSE AND NO QUESTIONS.",
-                "YOU LOOKED HONOURED. THAT WAS A FRIENDLY ADVICE. THE ADVICE WORKED.",
-            }),
-            new Page("THE LAST PAGE", new[]
-            {
-                "YOUR FILE IS CLOSED.",
-                "IT WAS NEVER OPEN.",
-                "THE DEPARTMENT OF ENTHUSIASM",
+                "ALL FOUR TRACKS ON GOLD. NOBODY BELIEVED IT. NOBODY WAS ASKED.",
+                "THE STATE AWARDS YOU THE TITLE HERO OF THE STATE. NO PAYMENT, NO HOUSE, NO QUESTIONS.",
+                "YOUR FILE IS CLOSED. IT WAS NEVER OPEN.",
             }, "CASE CLOSED"),
         },
 
-        ["post_atomgrad"] = new[]
-        {
-            new Page("ATOMGRAD-4: THE ZONE", new[]
-            {
-                "REPORT TO ATOMGRAD-4, WHERE THE FOREST IS RED BECAUSE OF AUTUMN. ONLY AUTUMN. THE DOSIMETER AGREES, BECAUSE WE TOLD IT TO.",
-            }),
-            new Page("WATCH THE LIMIT", new[]
-            {
-                "STAY ON THE ROAD. THE GROUND IS NOT AS FINE AS THE DOSIMETER SAYS.",
-                "IF YOU GLOW TOO MUCH THE INSPECTOR WILL WASH YOU. THE SOAP IS FREE. YOUR TIME IS NOT.",
-            }, AckStamp: "POSTED"),
-        },
+        // A track's posting: the same telegram for every track after the first (only the place changes); the briefing film and the officer's speech say the rest. The ISSUED-style stamp lands by itself.
+        ["post_atomgrad"] = Posting("ATOMGRAD-4"),
+        ["post_siberia"] = Posting("SIBLAG NO.2"),
+        ["post_bonus"] = Posting("POLIGON 17"),
 
-        ["post_siberia"] = new[]
-        {
-            new Page("SIBLAG NO.2: FIVE YEARS IN FOUR", new[]
-            {
-                "REPORT TO SIBLAG NO.2. YOU ARE FREE TO LEAVE WHENEVER YOU LIKE. LEAVING REQUIRES A SIGNATURE, AND THE SIGNATURE IS BUSY.",
-            }),
-            new Page("WATCH THE ICE", new[]
-            {
-                "ICE, SNOW AND SOFT BANKS. THE PLOUGHS HAVE RIGHT OF WAY. THEY DO NOT ASK, AND YOU DO NOT OBJECT.",
-                "PRISONERS CROSS IN A COLUMN. LET THEM. THEY ARE ALSO ON A SCHEDULE.",
-            }, AckStamp: "POSTED"),
-        },
-
-        ["post_bonus"] = new[]
-        {
-            new Page("POLIGON 17: THE EXERCISE", new[]
-            {
-                "REPORT TO POLIGON 17 FOR THE EXERCISE. THE EXERCISE IS LIVE. THE ROAD IS OPEN. DO NOT CONFUSE THESE.",
-                "THREE HINDS, TWO TANKS AND A MISSILE BATTERY WILL BE USING THE ROAD. THEY WERE NOT TOLD ABOUT YOU.",
-            }),
-            new Page("WATCH THE SKY", new[]
-            {
-                "THE COOK HAS NOT BEEN INFORMED OF THE EXERCISE. HIS SOUP IS ALSO LIVE.",
-                "STOP FOR FUEL AT THE DEPOT. EVERYTHING ELSE HERE IS A TARGET.",
-            }, AckStamp: "POSTED"),
-        },
-
+        // A fuel's telegram: the posting's template ("REPORT FOR DUTY IMMEDIATELY. YOUR CAR UPGRADE IS WAITING FOR YOU.") with the car upgrade of the fuel and its own joke; the heading names the fuel.
         ["fuel_petrol"] = new[]
         {
             new Page("PETROL: THE REFERENCE", new[]
             {
-                "YOU HAVE PROVEN YOUR WORTHINESS. THE DUTY OFFICER WILL NOT BE PLEASED. HE IS NEVER PLEASED. DRIVE.",
+                "COMRADE {NAME},",
+                "THE POLITBURO IS PLEASED TO SEE YOU PROVING YOUR WORTHINESS.",
+                "REPORT FOR DUTY IMMEDIATELY. YOUR CAR UPGRADE IS WAITING FOR YOU. THE DUTY OFFICER WILL NOT BE PLEASED. HE IS NEVER PLEASED.",
             }, AckStamp: "ISSUED"),
         },
 
@@ -159,8 +111,9 @@ public static class StoryScript
         {
             new Page("JET FUEL: FROM THE AIRBASE", new[]
             {
-                "THE AIRBASE HAS LOST SOME FUEL. WE DID NOT NOTICE. YOU DID NOT NOTICE EITHER.",
-                "IF THE AIRBASE ASKS, YOU WERE ALWAYS HONEST.",
+                "COMRADE {NAME},",
+                "THE POLITBURO IS PLEASED TO SEE YOU PROGRESSING. THE AIRBASE HAS LOST SOME FUEL. WE DID NOT NOTICE. YOU DID NOT NOTICE EITHER.",
+                "REPORT FOR DUTY IMMEDIATELY. YOUR CAR UPGRADE IS WAITING FOR YOU. IF THE AIRBASE ASKS, YOU WERE ALWAYS HONEST.",
             }, AckStamp: "ISSUED"),
         },
 
@@ -168,8 +121,9 @@ public static class StoryScript
         {
             new Page("SPUTNIK: THE TEST PILOTS", new[]
             {
-                "THE TEST PILOTS HAVE ASKED FOR SOMEONE EXPENDABLE. YOU WERE AVAILABLE.",
-                "THE STATE HAS NEVER BEEN PROUDER. OR LESS INFORMED.",
+                "COMRADE {NAME},",
+                "THE POLITBURO IS PLEASED TO SEE YOU PROGRESSING. THE TEST PILOTS HAVE ASKED FOR SOMEONE EXPENDABLE. YOU WERE AVAILABLE.",
+                "REPORT FOR DUTY IMMEDIATELY. YOUR CAR UPGRADE IS WAITING FOR YOU. THE STATE HAS NEVER BEEN PROUDER. OR LESS INFORMED.",
             }, AckStamp: "ISSUED"),
         },
     };

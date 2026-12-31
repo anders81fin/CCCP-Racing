@@ -256,6 +256,10 @@ public sealed partial class TapeFxPlayer
                 _root.AddChild(pr.Node);
                 if (age < .1f) { _fx.BeginReplay(age); HindSorties.MuzzleFx(_fx, e.Pos, e.Dir); _fx.EndReplay(); }
                 break;
+            case TapeFxKind.BearRocket:
+                pr.Node = KozlikPatrol.RocketNode();
+                _root.AddChild(pr.Node);
+                break;
             case TapeFxKind.BtrTracer:
                 pr.Node = BtrPatrols.TracerNode();
                 _root.AddChild(pr.Node);
@@ -282,6 +286,14 @@ public sealed partial class TapeFxPlayer
                 break;
             }
             case TapeFxKind.BtrTracer: p.Node.Position = pos; break;
+            case TapeFxKind.BearRocket:
+            {
+                Vector3 v = e.Velocity + new Vector3(0, -e.Gravity * t, 0);
+                Vector3 dir = v.LengthSquared() > 1e-6f ? v.Normalized() : Vector3.Forward;
+                p.Node.Transform = new Transform3D(Basis.LookingAt(dir, MathF.Abs(dir.Y) > .98f ? Vector3.Right : Vector3.Up), pos);
+                if (stepping && p.Placed) { _fx.BeginReplay(0); Buk21Battery.TrailFx(_fx, pos); _fx.EndReplay(); }
+                break;
+            }
             case TapeFxKind.TankShell:
                 if (stepping && p.Placed) { _fx.BeginReplay(0); TankBattle.TracerFx(_fx, pos, p.Last); _fx.EndReplay(); }
                 break;

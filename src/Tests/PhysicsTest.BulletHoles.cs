@@ -50,5 +50,16 @@ public partial class PhysicsTest
         Check(d.Holes == CarDamage.MaxHoles / 2, $"bullets: the mechanic's first blows take the holes away by the same share ({d.Holes})");
         d.Reset();
         Check(d.Holes == 0 && d.RearGlassStage == 0 && d.TailLampWorks(true) && !d.IsDamaged, "bullets: a repair takes everything away");
+        // The bear's rocket (2026-12-31): a clean car survives a direct hit, and an unguided round aimed at a steady course misses a car that has swerved.
+        Check(1f - Race.RaceScene.RocketDirectLoss >= 0.35f, $"rocket: a clean car survives a direct hit with at least 35 % ({(1f - Race.RaceScene.RocketDirectLoss) * 100f:F0} %)");
+        Vector3 from = new(0, 1.2f, 0), car0 = new(0, 0.5f, 50), vel = new(0, 0, 19f);
+        float flight = from.DistanceTo(car0) / Track.KozlikPatrol.RocketSpeed;
+        for (int k = 0; k < 3; k++) flight = from.DistanceTo(car0 + vel * flight) / Track.KozlikPatrol.RocketSpeed;
+        Vector3 aim = car0 + vel * flight + Vector3.Up * (0.5f * Track.KozlikPatrol.RocketGravity * flight * flight);
+        Vector3 dir = (aim - from).Normalized();
+        Vector3 hitPoint = from + dir * Track.KozlikPatrol.RocketSpeed * flight + Vector3.Down * (0.5f * Track.KozlikPatrol.RocketGravity * flight * flight);
+        Vector3 steady = car0 + vel * flight, swerved = car0 + (vel + new Vector3(5f, 0, -3f)) * flight;
+        Check(new Vector2(hitPoint.X - steady.X, hitPoint.Z - steady.Z).Length() < 1.3f, $"rocket: aimed at a steady course it arrives at the car ({new Vector2(hitPoint.X - steady.X, hitPoint.Z - steady.Z).Length():F2} m off, {flight:F2} s)");
+        Check(new Vector2(hitPoint.X - swerved.X, hitPoint.Z - swerved.Z).Length() > 2.6f, $"rocket: a car that swerves 5 m/s sideways and brakes is clear of it ({new Vector2(hitPoint.X - swerved.X, hitPoint.Z - swerved.Z).Length():F1} m off)");
     }
 }

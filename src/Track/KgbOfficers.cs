@@ -84,6 +84,8 @@ public partial class KgbOfficers : Node3D
     public Vector2 LiaisonPosition => _liaison.Pos;
     /// <summary>Set by the Kolkhoz opening film: the point on the ground the supervisor and the liaison officer look at (instead of the car); null otherwise.</summary>
     public Vector2? Gaze;
+    /// <summary>The liaison officer's reach to the comrade's chest, 0 none .. 1 arm out (the duck's pinning, RaceScene.LiaisonSpeech.cs).</summary>
+    public float Pin;
     /// <summary>The liaison officer's collision circle in the track's obstacle list.</summary>
     public int LiaisonObstacle { get; private set; }
     /// <summary>The liaison officer's figure (hidden with the norms).</summary>
@@ -135,6 +137,7 @@ public partial class KgbOfficers : Node3D
 
     public void Reset()
     {
+        Pin = 0;
         _lookUp = _scribble = _bubble = _bossBubble = _gesture = _liaisonBubble = _liaisonWag = 0;
         _watchCd = 4f;
         _prevAlong = float.NaN;
@@ -377,12 +380,24 @@ public partial class KgbOfficers : Node3D
         l.ArmL.Rotation = new Vector3(0.5f, 0, 0.25f);
         float wag = _liaisonWag > 0 ? MathF.Sin(_time * 16f) * 0.25f : 0f;
         l.ArmR.Rotation = _liaisonWag > 0 ? new Vector3(2.5f, wag, -0.15f + wag) : new Vector3(0.1f, 0, -0.12f);
+        if (Pin > 0f) l.ArmR.Rotation = l.ArmR.Rotation.Lerp(new Vector3(1.4f, 0.15f, 0f), Pin);      // (the arm out to the comrade's breast)
         l.Head.Rotation = new Vector3(_liaisonWag > 0 ? 0.1f : -0.05f, 0, 0);
     }
 
     // ------------------------------------------------------------ models
 
     /// <summary>The Party's liaison officer: grey coat, red armband, astrakhan hat, spectacles, the norms in a red folder.</summary>
+    /// <summary>The liaison officer or the supervisor as a loose figure at the officers' size, for a scene of its own (the duck ceremony): feet at the root's origin, facing -z at yaw 0.</summary>
+    public static (Node3D Root, Node3D Body, Node3D Head, Node3D ArmL, Node3D ArmR) BuildStandalone(bool liaison)
+    {
+        var builder = new KgbOfficers();
+        var o = liaison ? builder.BuildLiaison(Vector2.Zero) : builder.Build(Vector2.Zero, clerk: false);
+        builder.RemoveChild(o.Root);
+        builder.Free();
+        o.Root.Scale = Vector3.One * SizeScale;
+        return (o.Root, o.Body, o.Head, o.ArmL, o.ArmR);
+    }
+
     Officer BuildLiaison(Vector2 pos)
     {
         var o = new Officer { Pos = pos };
@@ -423,8 +438,8 @@ public partial class KgbOfficers : Node3D
         }
         // The red armband on the left sleeve, the folder with the norms held against the chest.
         o.ArmL.AddChild(Props.Part(Props.Box(0.17f, 0.12f, 0.18f), Piping, new Vector3(0, -0.14f, 0)));
-        o.ArmL.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, new Vector3(0.16f, -0.28f, -0.12f), new Vector3(0, 0, 10)));      // (high on the arm: with the arm forward the folder is held at the chest, not in the lap)
-        o.ArmL.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0.16f, -0.28f, -0.15f), new Vector3(0, 0, 10)));
+        o.ArmL.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, new Vector3(0.16f, -0.28f, -0.25f), new Vector3(0, 0, 10)));      // (with the arm turned in and forward the folder's back must stand about 2.5 cm clear of the coat: at -0.12 it sank into the chest, 2026-12-31)
+        o.ArmL.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0.16f, -0.28f, -0.28f), new Vector3(0, 0, 10)));
         o.ArmR.AddChild(Props.Part(Props.Box(0.035f, 0.14f, 0.035f), Skin, new Vector3(0, -0.66f, 0)));        // the finger
         return o;
     }

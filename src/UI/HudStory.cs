@@ -12,6 +12,8 @@ public partial class Hud
     public string StoryTitle = "";
     public string[] StoryBody = Array.Empty<string>();
     public int StoryPage, StoryPages;
+    /// <summary>The page ends with a stamp that the reader may bring down at once (it lands by itself after the text has been readable for a while): the hint says STAMP.</summary>
+    public bool StoryAckPending;
     /// <summary>A rubber stamp on the page (null: none); it thuds on shortly after the telegram has typed itself out.</summary>
     public string StoryStamp;
     float _storyT0;
@@ -54,7 +56,7 @@ public partial class Hud
     }
 
     static readonly Color NoShadow = new(0, 0, 0, 0), InkShadow = new(0.3f, 0, 0);
-    const float StoryStampDelay = 0.15f;
+    const float StoryStampDelay = 1.2f;      // (the stamp of a plain letter lands this long after it stands written whole)
     int _storyShownSum;
     float _storyMoveT = -9;
 
@@ -156,8 +158,8 @@ public partial class Hud
         if (BriefingOn)
         {
             // The briefing: Enter reads on, S skips the whole briefing, Esc goes back to the choice that opened it. Nothing more to press once the stamp has landed.
-            string next = StoryTyping ? P("ENTER: SHOW ALL", "A: SHOW ALL") : P("ENTER: NEXT", "A: NEXT");
-            string line = StoryStamped ? "" : $"{StoryPage + 1}/{StoryPages}   {next}   " + P("S: SKIP BRIEFING   ESC: BACK", "X: SKIP BRIEFING   B: BACK");
+            string next = StoryTyping ? P("ENTER: SHOW ALL", "A: SHOW ALL") : StoryAckPending ? P("ENTER: STAMP", "A: STAMP") : P("ENTER: NEXT", "A: NEXT");
+            string line = StoryStamped ? "" : $"{next}   " + P("S: SKIP BRIEFING   ESC: BACK", "X: SKIP BRIEFING   B: BACK");
             if (line.Length > 0) PixelFont.DrawCentered(this, line, cx, r.End.Y - 14, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
             return;
         }
@@ -165,7 +167,7 @@ public partial class Hud
             : StoryPage + 1 < StoryPages
             ? P("ANY KEY: NEXT   ESC: SKIP", "A: NEXT   B: SKIP")
             : P("ANY KEY: CONTINUE", "A: CONTINUE");
-        PixelFont.DrawCentered(this, $"{StoryPage + 1}/{StoryPages}   " + hint, cx, r.End.Y - 14, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
+        PixelFont.DrawCentered(this, hint, cx, r.End.Y - 14, (int)(_clock * 2) % 2 == 0 ? Gold : Grey);
     }
 
     /// <summary>A red rubber stamp, slanted, landing big and shrinking to its size in a quarter of a second (age below 0: not yet).</summary>

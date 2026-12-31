@@ -19,7 +19,7 @@ public partial class RaceScene
         foreach (var x in VwWaitReady()) yield return x;
         for (int i = 0; i < 600 && !(_state == State.Title && _card == TitleCard.None && !_showLog && !_askName); i++) yield return null;
         for (int i = 0; i < 90; i++) yield return null;
-        _campaign.MarkStorySeen("intro"); _campaign.MarkFuelInfoSeen(FuelGrade.Diesel); _campaign.MarkStorySeen("intro_posting");
+        _campaign.MarkStorySeen("intro"); _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
         for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
@@ -223,7 +223,7 @@ public partial class RaceScene
         for (int i = 0; i < 90; i++) yield return null;
         if (cards) SetCheatUnlock(true);
         else VwCheck(OnlyDieselOpen() && OnlyFirstRallyTrackOpen(), "the fresh profile has DIESEL and the first track only");
-        VwCheck(!_campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.StorySeen("intro_posting") && !_campaign.TourSeen(BriefingTrack), "nothing of the briefing is seen on the fresh profile");
+        VwCheck(!_campaign.StorySeen("intro") && !_campaign.FuelInfoSeen(FuelGrade.Diesel) && !_campaign.TourSeen(BriefingTrack), "nothing of the briefing is seen on the fresh profile");
         for (int i = 0; i < 6 && _menu != MenuItem.Single; i++) foreach (var x in VrTap(Key.Left)) yield return x;
         foreach (var x in VrTap(Key.Enter)) yield return x;
         for (int i = 0; i < 6; i++) yield return null;
@@ -255,7 +255,7 @@ public partial class RaceScene
         foreach (var x in VrTap(Key.Enter)) yield return x;      // (a second press under the stamp is no second acknowledgement)
         VwCheck(StoryActive && _storyAcked && _hud.StoryPage == 0, "a press under the stamp changes nothing");
         for (int i = 0; i < 400 && StoryActive; i++) yield return null;
-        VwCheck(!StoryActive && !_carTourOpen && _campaign.FuelInfoSeen(FuelGrade.Diesel) && _campaign.StorySeen("intro_posting"),
+        VwCheck(!StoryActive && !_carTourOpen && _campaign.FuelInfoSeen(FuelGrade.Diesel),
             "the telegram goes on at once: no DIESEL INFO and no posting letter (the film's speech tells them), both marked seen with it");
         if (cards)
         {

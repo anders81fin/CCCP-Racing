@@ -54,6 +54,7 @@ public partial class RaceScene
         _hud.StoryBody = Array.ConvertAll(page.Body, line => line.Replace("{NAME}", StoryName));
         _hud.StoryPage = _storyPage; _hud.StoryPages = _story.Length;
         _hud.StoryStamp = page.Stamp;
+        _hud.StoryAckPending = page.AckStamp != null;
         _hud.StoryPageShown();
         _hud.StoryOn = true;
         _storyPressFrame = Engine.GetProcessFrames();
@@ -88,19 +89,20 @@ public partial class RaceScene
         if (OS.HasEnvironment("BRIEFINGDBG")) GD.Print($"briefing: {_storyId} acknowledged, stamp {stamp}");
     }
 
-    const ulong TelegramAutoMsec = 5000;
+    /// <summary>The wait after a telegram stands written whole, before its stamp lands by itself (owner 2026-12-31): 2 s and 12 ms a letter, at least 3 s. Any key brings it down at once.</summary>
+    static ulong TelegramAutoMsec(string[] body) { int n = 0; foreach (var b in body) n += b.Length; return (ulong)Math.Max(3000, 2000 + 12 * n); }
     ulong _storyReadMsec;      // (when the page in view stood written whole; 0 = still typing)
 
     /// <summary>
-    /// The briefing's opening telegram (owner 2026-12-30): five seconds after it stands written whole it is acknowledged by itself, ISSUED, and the film follows. A key still acknowledges it earlier.
+    /// A briefing telegram (owner 2026-12-30, every one since 2026-12-31): a while after it stands written whole it is stamped by itself (ISSUED, POSTED) and the film follows. A key still stamps it earlier.
     /// </summary>
     void AutoAckOpeningTelegram()
     {
-        if (!_briefingChain || _storyId != "intro" || _storyPage + 1 < _story.Length || _story[_storyPage].AckStamp is not { } stamp) { _storyReadMsec = 0; return; }
+        if (!_briefingChain || _storyPage + 1 < _story.Length || _story[_storyPage].AckStamp is not { } stamp) { _storyReadMsec = 0; return; }
         if (_hud.StoryTyping) { _storyReadMsec = 0; return; }
         ulong now = Time.GetTicksMsec();
         if (_storyReadMsec == 0) { _storyReadMsec = now; return; }
-        if (now - _storyReadMsec >= TelegramAutoMsec) { _storyReadMsec = 0; AckStory(stamp); }
+        if (now - _storyReadMsec >= TelegramAutoMsec(_story[_storyPage].Body)) { _storyReadMsec = 0; AckStory(stamp); }
     }
 
     /// <summary>Per frame: the acknowledged stamp's hold (the diesel's knock under ISSUED: RaceScene.Briefing.cs), then the letter goes on.</summary>

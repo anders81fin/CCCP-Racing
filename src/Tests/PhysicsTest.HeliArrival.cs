@@ -186,7 +186,7 @@ public partial class PhysicsTest
         foreach (var b in beats)
             foreach (string line in b.Lines)
                 if (line.Length > 42 || line.Replace("{NAME}", "WWWWWWWWWWWW").Any(c => !CCCPRacing.UI.PixelFont.CanDraw(c) || c == '\'')) { fits = false; badLine ??= line; }
-        Check(beats.Length == 47 && fits && beats.All(b => b.Lines.Length is 1 or 2), "speech: 47 beats, one or two lines each, every line drawable and at most 42 characters" + (badLine != null ? $" ({badLine})" : ""));
+        Check(beats.Length == 49 && fits && beats.All(b => b.Lines.Length is 1 or 2), "speech: 49 beats, one or two lines each, every line drawable and at most 42 characters" + (badLine != null ? $" ({badLine})" : ""));
         // the petrol's car part (the same eleven places as the diesel's): drawable, short, the same shape, and Use() goes back to the diesel's
         // the rocket's: the same shape, and the torque figures of its card 7 are the technical data's
         CCCPRacing.Race.LiaisonSpeech.Use(CCCPRacing.Race.FuelGrade.Rocket);

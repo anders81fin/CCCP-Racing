@@ -8,7 +8,7 @@ namespace CCCPRacing.Race;
 /// <summary>
 /// The Socialist Rally's start briefings as one presentation (docs/rallin-lahtomaarays.md). One controller, three kinds of start, each part with the profile's existing mark:
 /// - Opening (the first rally): the opening letter ("intro", ends with ISSUED), the DIESEL INFO (fuel_info_seen Diesel: the car's tour, opened under the stamp with no black card, the name in its first
-///   shot), the posting letter ("intro_posting", written over the parked diesel ticking over, ends with POSTED) and the Ilyich first-start tour (tour_seen ilyich: no black card, the name in the opening
+///   shot; the Ilyich has no posting letter, the opening telegram covers it) and the Ilyich first-start tour (tour_seen ilyich: no black card, the name in the opening
 ///   shot of the barn, the last shot back at the barn with the player's own car on the line), then the usual loading card and the driver's clutch.
 /// - Fuel (a fuel chosen for the first time on CHOOSE FUEL): the fuel's letter ("fuel_petrol" etc., ends with ISSUED; the engine wakes under the stamp in its own voice), the fuel's INFO with no black
 ///   card, then the start on the Ilyich as before (a saved rally there is still asked).
@@ -95,7 +95,6 @@ public partial class RaceScene
         // shown any more (the speech tells what they told), and are marked seen with the telegram so that nothing asks for them later.
         if (!BeginBriefing(BriefingKind.Opening, "intro", null, null, then)) return false;
         _campaign.MarkFuelInfoSeen(FuelGrade.Diesel);
-        _campaign.MarkStorySeen("intro_posting");
         _briefingOpener = default;      // (opened from the SOCIALIST RALLY row)
         return true;
     }

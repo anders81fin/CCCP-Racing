@@ -41,7 +41,7 @@ public partial class LanSession
     internal void FixtureLeave(long peer)=>OnPeerDisconnected(peer);
     internal void FixtureOpenBallot()=>State=Phase.Ballot;
     /// <summary>Test: the host has opened every fuel (the ballot then offers them all to a lobby of rookies).</summary>
-    internal void FixtureHostOpenedAll(){Players[1].Unlocks=new LanUnlocks(new[]{"ilyich"},LanUnlocks.AllFuels);RefreshOptions();}
+    internal void FixtureHostOpenedAll(){MyUnlocks=Players[1].Unlocks=new LanUnlocks(new[]{"ilyich"},LanUnlocks.AllFuels);RefreshOptions();}
     /// <summary>The lobby message as the host writes it, read back by a fresh client (the track options and the fuel mask travel in it).</summary>
     internal static (System.Collections.Generic.List<string> tracks,int fuels) FixtureOptionsRoundTrip(LanSession host)
     {

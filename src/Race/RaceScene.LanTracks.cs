@@ -48,7 +48,13 @@ public partial class RaceScene
     Net.LanUnlocks LanUnlocksNow()
     {
         if(_lanTestTracks!=null) return new Net.LanUnlocks(LanHostTracks().ToList(),Net.LanUnlocks.AllFuels);
-        return new Net.LanUnlocks(LanHostTracks().ToList(),Net.LanUnlocks.AllFuels);      // (LAN races have every track and every fuel open)
+        if(CheatUnlock) return new Net.LanUnlocks(LanHostTracks().ToList(),Net.LanUnlocks.AllFuels);
+        // The host's own profile decides what a LAN race and the SOCIALIST COMPETITION can use (the owner, 2026-12-31): the tracks and fuels his rally has opened, so that new drivers do not get cars too strong for them.
+        int fuels=0;
+        for(int g=0;g<FuelGrades.Count;g++) if(!FuelLocked((FuelGrade)g)) fuels|=1<<g;
+        var tracks=LanHostTracks().Where(id=>{int i=Array.FindIndex(Tracks,t=>t.id==id);return i<0||!LockedByMedals(i,MenuItem.Lan);}).ToList();
+        if(tracks.Count==0) tracks.Add(Tracks[0].id);
+        return new Net.LanUnlocks(tracks,fuels|1);
     }
 
     IEnumerable<string> LanHostTracks()

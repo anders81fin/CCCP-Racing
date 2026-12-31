@@ -59,7 +59,8 @@ public static class ComradeFigure
     /// <summary>The medals as star pins on the left breast of the jacket: five to a row, rows downwards, bronze, silver or gold; none when there are none.</summary>
     public static void SetMedals(Node3D pins, IReadOnlyList<NormPlan.Medal> medals)
     {
-        foreach (var old in pins.GetChildren()) old.QueueFree();
+        foreach (var old in pins.GetChildren()) { pins.RemoveChild(old); old.QueueFree(); }
+        if (medals.Count == 0) { pins.AddChild(BuildDuck()); return; }      // (no medal yet: the student's duck, until the first one on the first track)
         var bronze = new Color(.8f, .5f, .25f); var silver = new Color(.84f, .86f, .92f); var gold = new Color(1f, .82f, .2f);
         var star = StarMesh(.034f);
         for (int i = 0; i < medals.Count && i < 20; i++)
@@ -68,6 +69,38 @@ public static class ComradeFigure
             pins.AddChild(Props.Part(star, m == NormPlan.Medal.Gold ? gold : m == NormPlan.Medal.Silver ? silver : bronze,
                 new Vector3(-.21f + (i % 5) * .056f, 1.37f - (i / 5) * .056f, -.158f)));      // (the jacket's front is at z -.15; his left breast is -x)
         }
+    }
+
+    /// <summary>
+    /// The student's patch (the owner's picture, 2026-12-31): an embroidered rubber duck in red on red, the patch cut to the duck's own outline with a darker stitched edge, the eye, the wing and the beak's line in a deeper
+    /// red and a lighter red shine on the belly. The duck looks to the viewer's left when seen from the front (+x here). The army joke it comes from: the pilot trainee wears it until his first solo. Placed where the
+    /// medal pins go, on the left breast; the origin is the pins' own (the jacket's front is at z -.15).
+    /// </summary>
+    public static Node3D BuildDuck()
+    {
+        var duck = new Node3D { Name = "StudentDuck" };
+        Color red = new(.78f, .09f, .09f), dark = new(.42f, .03f, .05f), light = new(.96f, .34f, .26f), beak = new(.92f, .27f, .14f);
+        const float cx = -.11f, cy = 1.355f, z0 = -.158f;
+        void Blob(Color c, float x, float y, float rx, float ry, float layer, float tilt = 0f)
+        {
+            var m = Props.Part(Props.Ball(1, 12), c, new Vector3(cx + x, cy + y, z0 - layer), new Vector3(0, 0, tilt)); m.Scale = new Vector3(rx, ry, .006f); duck.AddChild(m);
+        }
+        // the outline (the stitched edge) and the red cloth inside it: body, head, the raised tail, the beak
+        foreach (var (grow, color, layer) in new[] { (1.14f, dark, 0f), (1f, red, .004f) })
+        {
+            Blob(color, -.008f, -.034f, .066f * grow, .05f * grow, layer);          // the round body
+            Blob(color, .024f, .038f, .04f * grow, .043f * grow, layer);            // the head
+            Blob(color, -.056f, -.004f, .028f * grow, .032f * grow, layer, 25f);    // the tail, up at the right
+            Blob(color == dark ? dark : beak, .068f, .026f, .034f * grow, .018f * grow, layer);      // the beak, to the left
+        }
+        Blob(dark, .066f, .018f, .02f, .0035f, .011f);          // the line of the mouth
+        Blob(dark, .034f, .05f, .0125f, .0125f, .010f);         // the eye's ring
+        Blob(red, .034f, .05f, .0085f, .0085f, .012f);
+        Blob(dark, .035f, .05f, .0045f, .0045f, .014f);         // the pupil
+        Blob(dark, -.018f, -.03f, .031f, .021f, .010f, 15f);    // the wing's outline
+        Blob(red, -.018f, -.03f, .027f, .017f, .012f, 15f);
+        Blob(light, .012f, -.052f, .008f, .016f, .010f, -20f);  // the shine
+        return duck;
     }
 
     /// <summary>A flat five-pointed star facing forward (seen from both sides).</summary>

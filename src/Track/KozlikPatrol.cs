@@ -199,10 +199,10 @@ public partial class KozlikPatrol : Node3D
     /// <summary>The world tape parts: the model (it moves, the Kozlik node does not), body, crew, wheels (spinners), beacon lamps.</summary>
     void MarkTape()
     {
-        Tape.Version(this, 3); Tape.Part(this, "root"); Tape.Part(_model, "model"); Tape.Part(_body, "body");
+        Tape.Version(this, 4); Tape.Part(this, "root"); Tape.Part(_model, "model"); Tape.Part(_body, "body");
         Tape.Part(_driverHead, "driverHead"); Tape.Part(_driverArm, "driverArm");
         Tape.Part(_bear, "bear"); Tape.Part(_bearHead, "bearHead"); Tape.Part(_bearArmR, "bearArmR"); Tape.Part(_bearArmL, "bearArmL"); Tape.Part(_bottle, "bottle");
-        Tape.Part(_gun, "gun"); Tape.Part(_muzzle, "muzzle"); Tape.Part(_flash, "flash"); Tape.Part(_flashLight, "flashLight"); Tape.Part(_tracer, "tracer");      // (the gun, version 3, 2026-12-31)
+        Tape.Part(_gun, "gun"); Tape.Part(_muzzle, "muzzle"); Tape.Part(_flash, "flash"); Tape.Part(_flashLight, "flashLight"); Tape.Part(_tracer, "tracer"); Tape.Part(_launcher, "launcher");      // (the gun, version 3, 2026-12-31)
         Tape.Sound(_gun, TapeSoundChannel.GunFiring, () => _gunSound.Firing ? 1f : 0f, v => _gunSound.Firing = v > 0.5f);
         Tape.Part(_beacon, "beacon"); Tape.Part(_beaconL, "beaconL"); Tape.Part(_beaconR, "beaconR"); Tape.Part(_beaconLight, "beaconLight");
         for (int i = 0; i < _wheels.Count; i++) { Tape.Part(_wheels[i], "wheel" + i); Tape.Spin(_wheels[i], Vector3.Right, () => _wheelSpin); }
@@ -260,6 +260,7 @@ public partial class KozlikPatrol : Node3D
         _warnCd = _hitCd = 0;
         _chaseT = _caughtT = _askT = _pause = 0;
         _chaseOut = false; _ram = null; _serialUnknown = true; _ramDelta = RamDelta; _wasBehind = false; LastWasPass = false;
+        ResetArms();
         Siren(false);
         foreach (var g in _spots) g.Passes = 0;
         PlaceOnRoad(n);
@@ -728,6 +729,7 @@ public partial class KozlikPatrol : Node3D
         SetPath(Hermite(_cur.Spot, _cur.Face, _t.Center[_chaseJoin] + new Vector2(-rd.Y, rd.X) * (Lane * _t.HalfWidth[_chaseJoin]), rd));
         _carK = -1;
         _chaseOut = true;
+        ResetArms();
         _chaseT = _caughtT = 0; _kissing = false; _ram = null; LastRam = null; _serialUnknown = true; _wasBehind = false; LastWasPass = false;
         _waiting = false;
         Siren(true);
