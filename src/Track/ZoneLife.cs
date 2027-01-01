@@ -361,6 +361,7 @@ public partial class ZoneLife : Node3D
         _robotProbe.Rotation = new Vector3(-.93f * probe, 0, 0);
         _surveyLamp.Visible = probe > .6f;
         _t.Obstacles[_robotObs] = new Obstacle(p, 1.5f, moving ? dir * RobotSpeed : Vector2.Zero, Height: ObstacleHeights.Robot);
+        MoverBlockers.SetRobot(new MoverBlockers.Circle(p, 1.5f, moving ? dir * RobotSpeed : Vector2.Zero), moving ? dir * RobotSpeed : Vector2.Zero);      // (the traffic waits for it too)
     }
 
     // ------------------------------------------------------------ the train
@@ -469,6 +470,18 @@ public partial class ZoneLife : Node3D
         {
             float z = _train.GlobalPosition.Z - 11.9f + k * 2.2f;
             _t.Obstacles[_trainObs[k]] = new Obstacle(new Vector2(tr.X, z), 1.7f, v, Height: ObstacleHeights.Train);
+        }
+        {
+            // the traffic's view of the train: where it is and where it will be in 1.5 s and 3 s (MoverBlockers.Train)
+            bool moving = _trainSpeed > 0.3f;
+            var solids = new System.Collections.Generic.List<MoverBlockers.Circle>(_trainObs.Count * (moving ? 3 : 1));
+            for (int k = 0; k < _trainObs.Count; k++)
+            {
+                var c = _t.Obstacles[_trainObs[k]].Center;
+                solids.Add(new MoverBlockers.Circle(c, 1.7f, v));
+                if (moving) foreach (float ahead in new[] { 1.5f, 3f }) solids.Add(new MoverBlockers.Circle(c + v * ahead, 1.7f, Vector2.Zero));
+            }
+            MoverBlockers.SetTrain(solids);
         }
         // The crossing: lamps blink and the horn blows while the train is within 70 m of it.
         float toCross = MathF.Abs(_train.GlobalPosition.Z - tr.Cross);

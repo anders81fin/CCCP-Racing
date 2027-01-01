@@ -9,7 +9,7 @@ namespace CCCPRacing.Track;
 /// <summary>Small local winter work scenes. Layout is shared by forest reservations, collisions and rendering.</summary>
 public partial class SiberiaDetails : Node3D
 {
-    public const float WorkerScale = 1.6f, BodyRadius = .64f;
+    public const float WorkerScale = 1.55f, BodyRadius = .4f * WorkerScale;      // 2027-01-01: 1.35 (was 1.6)
     public record WorkerSpec(string Id, WinterJob Job, Vector2 A, Vector2 B, float Yaw,
         int Variant = 0, float Period = 20, float Phase = 0);
     public record PropSpec(string Id, Vector2 Position, float Yaw, Func<Node3D> Build);
@@ -151,7 +151,7 @@ public partial class SiberiaDetails : Node3D
         _clock = _step = 0;
         foreach (var worker in _workers) { worker.Time = worker.Spec.Phase; Place(worker, 0); }
         foreach (var (model, rest, spec) in _saws)
-            model.Position = rest + model.Basis.X * (.20f * SawStroke(spec.Phase));
+            model.Position = rest + model.Basis.X * (.125f * WorkerScale * SawStroke(spec.Phase));
     }
 
     /// <summary>Empty-road modes hide people, while physical scene props remain visible.</summary>
@@ -190,7 +190,7 @@ public partial class SiberiaDetails : Node3D
             Place(worker, step, blocked);
         }
         foreach (var (model, rest, spec) in _saws)
-            model.Position = rest + model.Basis.X * (.20f * SawStroke(_clock + spec.Phase));
+            model.Position = rest + model.Basis.X * (.125f * WorkerScale * SawStroke(_clock + spec.Phase));
     }
 
     void Place(Worker worker, float dt, bool blocked = false)

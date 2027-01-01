@@ -53,6 +53,26 @@ public partial class PhysicsTest
         Check(plan.PassedTimes.All(t => t == 0), "a new run clears passing times");
         Check(plan.OnLap(1, true) == NormPlan.Outcome.Success && plan.PassedTimes[^1] == 1,
             "the final gold norm also records its passing lap");
+        {
+            // the session's own laps (BEST, LAST, the ghost of the best lap) go with the save
+            var laps = point with { SessionBest = 71.25f, LastLap = 73.5f, LastVoid = true, LastRanked = false };
+            RallyResume.Save(dir, "ilyich", "layout-a", laps);
+            var back = RallyResume.Load(dir, "ilyich", "layout-a");
+            Check(back != null && back.SessionBest == 71.25f && back.LastLap == 73.5f && back.LastVoid && !back.LastRanked, "the session's best and last lap survive the save");
+            var plain = RallyResume.Load(dir, "siberia", "layout-a");
+            Check(plain != null && plain.SessionBest < 0f && plain.LastLap < 0f, "a save with no laps (or an older one) has none");
+            string gf = RallyResume.GhostFile(dir, "ilyich", FuelGrade.Petrol);
+            System.IO.File.WriteAllText(ProjectSettings.GlobalizePath(gf), "x");
+            Check(RallyResume.Clear(dir, "ilyich") == Error.Ok && !System.IO.File.Exists(ProjectSettings.GlobalizePath(gf)), "consuming the save removes its ghost file");
+            var rt = new Ghost(); var car = new CCCPRacing.Car.CarSim(new CCCPRacing.Car.CarParams(), null);
+            for (int i = 0; i < 30; i++) { car.Pos = new Vector3(i * .5f, 1, 0); rt.Record(i / 30f, car, 0, 0, 0, -1); }
+            rt = rt.CopyWithTime(71.25f); rt.Save(gf);
+            var loadedGhost = Ghost.Load(gf, new CCCPRacing.Car.CarParams(), null);
+            Check(loadedGhost != null && System.Math.Abs(loadedGhost.LapTime - 71.25f) < 1e-3f, "the ghost of the session's best lap is read back from its file");
+            RallyResume.DeleteGhost(dir, "ilyich", FuelGrade.Petrol);
+            Check(!System.IO.File.Exists(ProjectSettings.GlobalizePath(gf)), "the ghost file can be removed alone");
+            RallyResume.Clear(dir, "ilyich");
+        }
         RallyResume.Save(dir, "ilyich", "layout-a", point);
         var legacy = new ConfigFile();
         legacy.Load(dir + RallyResume.Filename);

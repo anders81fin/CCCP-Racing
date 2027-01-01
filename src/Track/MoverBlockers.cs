@@ -29,6 +29,24 @@ public static class MoverBlockers
     public static void SetGhost(object owner, Circle[] circles) { if (circles == null || circles.Length == 0) _ghosts.Remove(owner); else _ghosts[owner] = circles; }
     public static void ClearGhosts() => _ghosts.Clear();
 
+    // The train (Atomgrad): a solid the road traffic (the bus, the mixers, the Kozlik) never drives through. Its circles are here whether it moves or stands, and with them the places its cars will be in the next
+    // 1.5 and 3 seconds (the crossing is taken as occupied a little before the train gets there), so that the traffic waits in front of the rails.
+    static readonly List<Circle> _train = new();
+    public static IReadOnlyList<Circle> Train => _train;
+    // The plant's robot that crosses the road (Atomgrad) is a solid too, moving or standing.
+    static readonly List<Circle> _robot = new();
+    public static void SetRobot(Circle? circle, Vector2 velocity)
+    {
+        _robot.Clear();
+        if (circle is not { } c) return;
+        _robot.Add(c);
+        if (velocity.LengthSquared() > 0.09f) foreach (float ahead in new[] { 1.5f, 3f }) _robot.Add(new Circle(c.Centre + velocity * ahead, c.Radius, Vector2.Zero));
+    }
+    /// <summary>What the road traffic (the bus, the ploughs and mixers, the Kozlik) never drives through and waits in front of: the train and the robot, moving or standing, with the places they reach in the next seconds.</summary>
+    public static IEnumerable<Circle> TrafficSolids { get { foreach (var c in _train) yield return c; foreach (var c in _robot) yield return c; } }
+    public static void SetTrain(IEnumerable<Circle> circles) { _train.Clear(); if (circles != null) _train.AddRange(circles); }
+    public static void ClearTrain() { _train.Clear(); _robot.Clear(); }
+
     public static void AddCar(CarSim car)
     {
         if (car == null) return;

@@ -191,6 +191,13 @@ public partial class SnowPloughs : Node3D
                 float ahead = rel.Dot(p.Fwd), lat = rel.Dot(new Vector2(-p.Fwd.Y, p.Fwd.X));
                 if (ahead > 0f && ahead < 14f && MathF.Abs(lat) < BladeHalf + s.Radius + 0.3f) target = 0;
             }
+            // The train or the robot ahead, moving or standing: stop in front of them.
+            foreach (var s in MoverBlockers.TrafficSolids)
+            {
+                Vector2 rel = s.Centre - p.Pos;
+                float ahead = rel.Dot(p.Fwd), lat = rel.Dot(new Vector2(-p.Fwd.Y, p.Fwd.X));
+                if (ahead > 0f && ahead < 14f && MathF.Abs(lat) < BladeHalf + s.Radius + 0.3f) target = 0;
+            }
             // Any other vehicle moving in its lane ahead (the Kozlik, the bus, a tractor): stop short of it.
             target = Math.Min(target, TrafficCap.Cap(_t, p.Pos, p.Fwd, p.Speed, BladeHalf + 0.3f, IsPloughObstacle));
             // A convoy: keep a truck's length or two behind the one ahead going the same way.
@@ -231,6 +238,8 @@ public partial class SnowPloughs : Node3D
         {
             Vector2 at = pos + (right * x - fwd * z) * Size;
             foreach (var b in GulagTruck.Solids)
+                worst = Math.Max(worst, r * Size + b.Radius + 0.1f - at.DistanceTo(b.Centre));
+            foreach (var b in MoverBlockers.TrafficSolids)
                 worst = Math.Max(worst, r * Size + b.Radius + 0.1f - at.DistanceTo(b.Centre));
         }
         return worst;

@@ -14,7 +14,7 @@ namespace CCCPRacing.Track;
 /// </summary>
 public partial class KgbOfficers : Node3D
 {
-    const float SizeScale = 1.3f;               // cartoon-sized, 2026-12-30: 1.3 (was 1.75), nearer the real size of the doors and the car
+    const float SizeScale = 1.5f;               // cartoon-sized, 2027-01-01: 1.3 (about 2.55 m, 104 % of the player; it was 1.4, and 1.3 and 1.75 before)
     const float Radius = 0.45f * SizeScale;      // obstacle circle
     const float VergeGap = 2.6f;                 // metres beyond the road edge
     const float BeforeLine = 4.5f;               // metres before the line, towards the grid
@@ -438,9 +438,18 @@ public partial class KgbOfficers : Node3D
         }
         // The red armband on the left sleeve, the folder with the norms held against the chest.
         o.ArmL.AddChild(Props.Part(Props.Box(0.17f, 0.12f, 0.18f), Piping, new Vector3(0, -0.14f, 0)));
-        o.ArmL.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, new Vector3(0.16f, -0.28f, -0.25f), new Vector3(0, 0, 10)));      // (with the arm turned in and forward the folder's back must stand about 2.5 cm clear of the coat: at -0.12 it sank into the chest, 2026-12-31)
-        o.ArmL.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0.16f, -0.28f, -0.28f), new Vector3(0, 0, 10)));
-        o.ArmR.AddChild(Props.Part(Props.Box(0.035f, 0.14f, 0.035f), Skin, new Vector3(0, -0.66f, 0)));        // the finger
+        // The folder stands upright against the coat whatever the arm's pose (2027-01-01: the arm's forward and outward turn used to tip it about 25 degrees on its side, an unnatural hold):
+        // its holder carries the inverse of the arm's resting turn (see the liaison's arm rotation in Animate: 0.5, 0, 0.25), with a small lean for a hand-held look.
+        var folder = new Node3D { Position = new Vector3(0.16f, -0.28f, -0.25f) };
+        folder.Basis = (new Basis(Vector3.Right, 0.5f) * new Basis(Vector3.Back, 0.25f)).Inverse() * new Basis(Vector3.Back, Mathf.DegToRad(-4f));
+        o.ArmL.AddChild(folder);
+        folder.AddChild(Props.Part(Props.Box(0.36f, 0.46f, 0.05f), Folder, Vector3.Zero));      // (its back stands about 2.5 cm clear of the coat: at -0.12 it sank in)
+        folder.AddChild(Props.Part(Props.Box(0.3f, 0.4f, 0.02f), Paper, new Vector3(0, 0, -0.03f)));
+        // The wagging finger (2027-01-01: it was a thin square stick): a rounded index finger with a tip, and the other three fingers curled into the fist with the thumb across them.
+        o.ArmR.AddChild(Props.Part(Props.Cyl(0.03f, 0.14f, 6, 0.024f), Skin, new Vector3(0, -0.655f, -0.01f)));
+        o.ArmR.AddChild(Props.Part(Props.Ball(0.03f), Skin, new Vector3(0, -0.73f, -0.01f)));
+        foreach (float kx in new[] { -0.05f, 0f, 0.05f }) o.ArmR.AddChild(Props.Part(Props.Ball(0.034f), Skin, new Vector3(kx, -0.6f, -0.05f)));      // (the curled fingers)
+        o.ArmR.AddChild(Props.Part(Props.Ball(0.03f), Skin, new Vector3(0.075f, -0.56f, -0.035f)));      // (the thumb)
         return o;
     }
 

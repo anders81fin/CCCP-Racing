@@ -80,5 +80,29 @@ public static partial class TrackBuilder
             if (kind == 2) scale = Math.Min(scale, 1.1f);
             t.Taiga.Add((new Vector3(p.X, t.MeshHeight(p.X, p.Y), p.Y), scale, rng.RandfRange(0, MathF.Tau), kind));
         }
+        PlaceOuterTaiga(def, t);
+    }
+
+    const float OuterTaigaReach = 170f;
+
+    /// <summary>The taiga goes on outside the map's edge (2027-01-01: the backdrop beyond it had only a few scattered cones, far too empty against the forest inside): the same spruces and pines, a little looser, thinning out to nothing towards the fade of the horizon so that there is no wall of trees ending at a line.</summary>
+    static void PlaceOuterTaiga(TrackDef def, TrackData t)
+    {
+        var rng = new RandomNumberGenerator { Seed = (ulong)(def.Seed + 406) };
+        float world = t.WorldSize, spacing = 5.4f;
+        for (float z = -OuterTaigaReach; z < world + OuterTaigaReach; z += spacing)
+        for (float x = -OuterTaigaReach; x < world + OuterTaigaReach; x += spacing)
+        {
+            var p = new Vector2(x + rng.RandfRange(-2.2f, 2.2f), z + rng.RandfRange(-2.2f, 2.2f));
+            float d = WorldBackdrop.OutsideDistance(t, p);
+            float keep = rng.Randf(), chance = 0.9f * (1f - Mathf.SmoothStep(50f, OuterTaigaReach, d));
+            if (d < 3f || d > OuterTaigaReach || keep > chance) continue;      // (the map's own taiga keeps 4 m off its edge)
+            if (Noise.Value(p.X / 38f, p.Y / 38f, def.Seed + 405) < -0.7f) continue;      // a clearing now and then
+            if (WorldBackdrop.RiverAt(t, p, out float riverDistance, out float riverWidth, out _) && riverDistance < riverWidth * 0.5f + 8f) continue;
+            float scale = 0.8f + 0.8f * MathF.Pow(rng.Randf(), 1.3f);
+            int kind = Noise.Value(p.X / 26f, p.Y / 26f, def.Seed + 78) > 0.5f && rng.Randf() < 0.7f ? 2 : rng.Randf() < 0.5f ? 0 : 1;
+            if (kind == 2) scale = Math.Min(scale, 1.1f);
+            t.Taiga.Add((new Vector3(p.X, WorldBackdrop.SurfaceHeightAt(t, p), p.Y), scale, rng.RandfRange(0, MathF.Tau), kind));
+        }
     }
 }

@@ -22,6 +22,10 @@ public partial class RaceScene
         SyncVisualHud();
         VwCheck(_hud.VisualRowIds.Contains(VisualRowId.NormsCard), "the Socialist Rally lists NORMS INFO");
         foreach (var x in VrShot("hudtoggles-1-all-on")) yield return x;
+        // the medal star arrives big in the middle of the right edge: clear of the NORMS card and the other HUD parts (owner 2027-01-01)
+        _hud.CelebrateMedal(NormPlan.Medal.Gold, null);
+        foreach (var x in VrShot("hudtoggles-1b-medal-star-big")) yield return x;
+        _hud.ResetMedalCelebration();
         // the owner's row order, and every row's hit test lands on its own row
         var want = new List<VisualRowId> { VisualRowId.Comments, VisualRowId.LapInfo, VisualRowId.NormsCard, VisualRowId.Map, VisualRowId.CarInstruments };
         if (_hud.GameplayCameraName != null) want.Add(VisualRowId.Camera);

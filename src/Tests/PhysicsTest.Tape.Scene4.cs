@@ -281,7 +281,7 @@ public partial class PhysicsTest
         string trA = a + ".trace.txt", trOff = off + ".trace.txt";
         try
         {
-            var lapArgs = new[] { "--start", "--autodrive", "--track=bonus", "--ap-speed=0.8", "--tape-lap-speeds=0,1", "--tape-debug", "--tape-pos-at=40" };
+            var lapArgs = new[] { "--start", "--autodrive", "--track=bonus", "--ap-speed=0.8", "--tape-lap-speeds=0,1", "--tape-debug", "--tape-pos-at=40", "--tape-immortal" };
             var env = new Dictionary<string, string> { ["HINDDBG"] = "1", ["WORLDTRACE"] = trA, ["WORLDTRACE_FRAMES"] = "60000" };
             // ---- A: lap 1 (slow) then lap 2 (a record that starts with lap 1's Hinds alive); then the title replay in the SAME scene: starts at 40 s, wraps every 6 s
             var c = TapeGame(a, lapArgs.Concat(new[] { "--tape-title-after-lap=2", "--tape-replay-start=40", "--tape-wrap-every=6", "--tape-replay-quit=66" }).ToArray(), 1200, env: env);
@@ -364,10 +364,11 @@ public partial class PhysicsTest
                 TapeCheck(c.Exit == 0 && !c.Crashed && seeks.Count == 2 && seeks[0].Inst.Count >= 2 && seeks[0].Hash == seeks[1].Hash && seeks[0].Inst.Select(i => i.Id).SequenceEqual(seeks[1].Inst.Select(i => i.Id)), $"{label}: the replay seeks at the start and again on return, to the same instances ({seeks.Count} seeks, {seeks.FirstOrDefault()?.Inst.Count} instances)");
                 var m = Regex.Match(rel ?? "", @"replay instances (\d+) made, (\d+) removed, (\d+) left");
                 TapeCheck(m.Success && m.Groups[1].Value == m.Groups[2].Value && m.Groups[3].Value == "0" && int.Parse(m.Groups[1].Value) >= seeks[0].Inst.Count, $"{label}: leaving the replay despawned every replay-owned instance ({rel?.Trim()})");
+                // (the preview runs the live world for seconds: the sorties that spawn meanwhile are live Hinds too, so its bound is wider; the replay-owned ones are counted exactly above)
                 // after leaving, the live Hinds are the actor's again (the exercise is reset, its parked aircraft stand there): only live ones are in the tree
                 var live = Regex.Match(rel ?? "", @"nodes (.*)$").Groups[1].Value;
                 int liveHinds = Regex.Matches(live, @"hind=(\d+)").Sum(x => int.Parse(x.Groups[1].Value));
-                TapeCheck(liveHinds is >= 1 and <= 4, $"{label}: after the release only the live parked Hinds are in the tree ({live})");
+                TapeCheck(liveHinds >= 1 && liveHinds <= (preview ? 8 : 4), $"{label}: after the release only the live parked Hinds are in the tree ({live})");
                 var sum = TapeSummaryLine(c, "replay done"); var inst = c.Lines.LastOrDefault(x => x.StartsWith("tape: replay instances (replay done)"));
                 TapeCheck((int)TapeNum(inst, "made") - (int)TapeNum(inst, "removed") == (int)TapeNum(inst, "live") && (int)TapeNum(inst, "live") == seeks[1].Inst.Count && c.Find("scene exit: replay instances")?.Contains("0 left") == true, $"{label}: no instance leaks over the trip ({inst?.Trim()})");
                 TapeCheck(TapeCountOf(sum, "skipped", "Jets:HindSorties") > 300, $"{label}: the Hind sorties are skipped in the replay again after the return");

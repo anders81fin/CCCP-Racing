@@ -12,7 +12,7 @@ namespace CCCPRacing.Track;
 public static class ComradeFigure
 {
     /// <summary>Smaller than the 1.6 of the workers: at that size he stood too big beside the Hind and the officers (owner, 2026-12-30).</summary>
-    public const float Scale = 1.2f;
+    public const float Scale = 1.17f;      // 2027-01-01: 1.17 (was 1.2, then 1.38; the owner: player 15 % smaller than that): about 2.4 m
 
     public sealed record Figure(Node3D Root, Node3D Body, Node3D LegL, Node3D LegR, Node3D ArmL, Node3D ArmR, Node3D Pins);
 
@@ -67,7 +67,7 @@ public static class ComradeFigure
         {
             var m = medals[i];
             pins.AddChild(Props.Part(star, m == NormPlan.Medal.Gold ? gold : m == NormPlan.Medal.Silver ? silver : bronze,
-                new Vector3(-.21f + (i % 5) * .056f, 1.37f - (i / 5) * .056f, -.158f)));      // (the jacket's front is at z -.15; his left breast is -x)
+                new Vector3(-.165f + (i % 5) * .056f, 1.37f - (i / 5) * .056f, -.158f)));      // (the jacket's front is at z -.15; his left breast is -x)
         }
     }
 

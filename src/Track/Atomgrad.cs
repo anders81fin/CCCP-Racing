@@ -233,7 +233,7 @@ public static partial class Atomgrad
     public static readonly Vector3 DosimetristAt = new(-12f, 0, 6.7f);
 
     /// <summary>His size: officials are 1.75 (the KGB officers), the people 1.6; he must read from the high camera.</summary>
-    internal const float DosimetristScale = 1.75f;
+    internal const float DosimetristScale = 1.5f;      // 2027-01-01: 1.3 (was 1.75): about 2.5 m in the suit
 
     /// <summary>
     /// The dosimetrist: a white coverall and hood, boots, a grey respirator, gloves, a probe on a lead held out, a meter on a strap, and

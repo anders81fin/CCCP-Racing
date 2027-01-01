@@ -53,6 +53,11 @@ public partial class RaceScene
             _hud.RallyExitError = "SAVE FAILED - TRY AGAIN OR CANCEL";
             return;
         }
+        if (selection == 0)      // (the ghost of the session's best lap goes beside the save; none: an older one is removed)
+        {
+            if (_sessionGhost != null) _sessionGhost.Save(RallyResume.GhostFile(FileDir, _trackId, _rallyFuel));
+            else RallyResume.DeleteGhost(FileDir, _trackId, _rallyFuel);
+        }
         CloseRallyExit();
         LeaveRally(saved: selection == 0);
     }
@@ -80,6 +85,7 @@ public partial class RaceScene
         Litres = _tank.Enabled ? _tank.Litres : -1f,
         Revenges = ActiveRevenges(),
         Body = _carVis?.Damage is { IsDamaged: true } body ? body.SavedText() : "",
+        SessionBest = _sessionBest, LastLap = _timer.LastLap, LastVoid = _timer.LastLapVoid, LastRanked = _timer.LastLapRanked,
     };
 
     void RestoreRallyRun()
@@ -111,6 +117,11 @@ public partial class RaceScene
         _runMedal = NormPlan.MedalFor(point.Step);
         _fileAlert = true;
         _goAlert = null;
+        // The session's own laps come back: BEST, LAST and the ghost the next laps race (EnterCountdown has cleared them)
+        _sessionBest = point.SessionBest;
+        if (point.LastLap > 0f) _timer.RestoreLast(point.LastLap, point.LastVoid, point.LastRanked);
+        _sessionGhost = Ghost.Load(RallyResume.GhostFile(FileDir, _trackId, _rallyFuel), _params, _track);
+        if (_sessionGhost != null && _sessionBest <= 0f) _sessionBest = _sessionGhost.LapTime;
         _resumeLoaded = true;
         _hud.PauseNormsResumed = true;
     }

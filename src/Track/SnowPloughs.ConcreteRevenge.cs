@@ -146,39 +146,51 @@ public partial class SnowPloughs
         return new Vector3(p.X, _t.MeshHeight(p.X, p.Z) + .045f, p.Z);
     }
 
+    /// <summary>Deterministic lumpiness from a world position (the strip must look the same live and on the tape).</summary>
+    static float ConcreteNoise(float x, float z, float k) => Mathf.Sin(x * 3.1f + z * 1.7f + k) * .5f + Mathf.Sin(x * 7.3f - z * 5.9f + k * 2.3f) * .5f;
+
+    /// <summary>A poured stretch of wet concrete (2027-01-01 redo): a wide, low heap with a ragged, feathered edge that sinks into the road colour, a lumpy crown, and a darker wet middle with a lighter ridge, so it reads as a pile of concrete and not a loose grey sausage.</summary>
     internal static Node3D MakeConcreteStrip(TrackData track, Vector3 from, Vector3 to, float startYaw, float endYaw)
     {
         var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         var startSide = new Basis(Vector3.Up, startYaw).X;
         var endSide = new Basis(Vector3.Up, endYaw).X;
-        Vector3 Edge(Vector3 centre, Vector3 side, float offset)
+        float[] offsets = { -.86f, -.66f, -.36f, -.1f, .16f, .42f, .68f, .88f };
+        Color edge = new(.27f, .26f, .25f), wet = new(.36f, .35f, .33f), ridge = new(.47f, .45f, .41f);
+        (Vector3 P, Color C) Vert(Vector3 centre, Vector3 side, int k)
         {
-            var p = centre + side * offset;
-            p.Y = track.MeshHeight(p.X, p.Z) + .035f + .075f * (1f - Math.Abs(offset) / .62f);
-            return p;
+            float o = offsets[k];
+            float t = Math.Abs(o) / .88f;                              // 0 in the middle, 1 on the edge
+            float rag = k == 0 || k == offsets.Length - 1 ? 1f + .16f * ConcreteNoise(centre.X, centre.Z, k) : 1f + .07f * ConcreteNoise(centre.X, centre.Z, k);
+            var p = centre + side * (o * rag);
+            float crown = Mathf.Pow(1f - t * t, 1.3f);                  // rounded heap, falling to the road at the edge
+            float lump = .022f * ConcreteNoise(p.X, p.Z, 9f) * (1f - t);
+            p.Y = track.MeshHeight(p.X, p.Z) + .012f + .11f * crown + lump;
+            Color c = k == 0 || k == offsets.Length - 1 ? edge : wet.Lerp(ridge, Mathf.Clamp(.5f + .5f * ConcreteNoise(p.X * 1.3f, p.Z * 1.3f, 4f) - t * .5f, 0f, 1f) * (1f - t * .6f));
+            return (p, c);
         }
-        float[] offsets = { -.62f, -.34f, .14f, .62f };
         for (int i = 0; i < offsets.Length - 1; i++)
         {
-            var a = Edge(from, startSide, offsets[i]);
-            var b = Edge(from, startSide, offsets[i + 1]);
-            var c = Edge(to, endSide, offsets[i + 1]);
-            var d = Edge(to, endSide, offsets[i]);
-            mesh.SetColor(i == 1 ? WetConcreteColor.Lightened(.12f) : WetConcreteColor);
+            var a = Vert(from, startSide, i);
+            var b = Vert(from, startSide, i + 1);
+            var c = Vert(to, endSide, i + 1);
+            var d = Vert(to, endSide, i);
             foreach (var v in new[] { a, b, c, a, c, d })
             {
+                mesh.SetColor(v.C);
                 mesh.SetNormal(Vector3.Up);
-                mesh.AddVertex(v);
+                mesh.AddVertex(v.P);
             }
         }
+        mesh.GenerateNormals();
         return new MeshInstance3D
         {
             Name = "WetConcreteStrip",
             Mesh = mesh.Commit(),
             MaterialOverride = new StandardMaterial3D
             {
-                VertexColorUseAsAlbedo = true, Roughness = .46f,
+                VertexColorUseAsAlbedo = true, Roughness = .62f,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             },
         };

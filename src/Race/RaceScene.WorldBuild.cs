@@ -506,6 +506,7 @@ public partial class RaceScene
             else if (a == "--follow-kozlik") _followKozlik = true;              // test: camera on the guard Kozlik
             else if (a.StartsWith("--kozlik-at=")) _kozlik.StartS = float.Parse(a["--kozlik-at=".Length..], System.Globalization.CultureInfo.InvariantCulture);  // test: Kozlik starts at this road metre
             else if (a == "--kozlik-guard") _kozlik.AlwaysGuard = true;         // test: Kozlik stands guard at every pass
+            else if (a == "--bear-berserk") _berserkTest = true;                 // test: the bear is sent wild at t=6 s from where he stands
             else if (a == "--gai-chase") _gaiChaseTest = true;                   // test: the Kozlik waits in the GAI ambush from the start and chases the car at the radar, whatever its speed
             else if (a == "--kozlik-ram") { _kozlik.CentreLine = true; _kozlik.StartS = -60f; }  // test: Kozlik drives the centre line into the car parked on the start line
             else if (a == "--shot-on-shell") { _shotOnShell = true; _shotAt = 1e9f; }  // test: screenshot right after a nearby shell lands

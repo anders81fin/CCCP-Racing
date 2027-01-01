@@ -59,19 +59,19 @@ public static class WellHouse
             for (int k = 0; k < 3; k++)
                 n.AddChild(Props.Part(Props.Cyl(0.075f, 1.7f, 7), BuildKit.Tone(LogDark, rng, 0.14f), new Vector3(x, 1.025f + k * 0.15f, 0), new Vector3(90, 0, 0)));
         foreach (float x in new[] { -0.9f, 0.9f }) foreach (float z in new[] { -0.8f, 0.8f })
-            n.AddChild(Props.Part(Props.Cyl(0.11f, 1.65f, 7), BuildKit.Tone(LogDark, rng, 0.12f), new Vector3(x, 1.75f + 0.0f, z)));          // corner posts rising to the roof
+            n.AddChild(Props.Part(Props.Cyl(0.11f, 1.55f, 7), BuildKit.Tone(LogDark, rng, 0.12f), new Vector3(x, 1.625f, z)));          // corner posts rising to the roof (they end just under the shingles: 2027-01-01, before they stuck out through the roof)
         // The roof: two shingled planes, a ridge, bargeboards and a small drip carving.
         float ridge = 2.95f, half = 1.25f, theta = MathF.Atan2(0.62f, half - 0.2f);
         foreach (float side in new[] { -1f, 1f })
             for (int row = 0; row < 5; row++)
             {
                 float t = (row + 0.5f) * 0.33f;
-                n.AddChild(B(new Vector3(2.5f, 0.05f, 0.38f), BuildKit.Tone(Shingle, rng, 0.16f), new Vector3(0, ridge - t * MathF.Sin(theta), side * t * MathF.Cos(theta)), new Vector3(Mathf.RadToDeg(side * theta), 0, 0)));
+                n.AddChild(B(new Vector3(2.5f, 0.05f, 0.335f), BuildKit.Tone(Shingle, rng, 0.16f), new Vector3(0, ridge - t * MathF.Sin(theta), side * t * MathF.Cos(theta)), new Vector3(Mathf.RadToDeg(side * theta), 0, 0)));
             }
         n.AddChild(B(new Vector3(2.6f, 0.12f, 0.16f), LogDark, new Vector3(0, ridge + 0.04f, 0)));
         foreach (float x in new[] { -1.25f, 1.25f }) foreach (float side in new[] { -1f, 1f })
-            n.AddChild(B(new Vector3(0.06f, 0.2f, 1.75f), LogDark, new Vector3(x, ridge - 0.55f, side * 0.82f), new Vector3(Mathf.RadToDeg(side * theta), 0, 0)));
-        foreach (float x in new[] { -1.05f, 1.05f }) n.AddChild(Props.Part(new PrismMesh { Size = new Vector3(1.6f, 0.62f, 0.07f) }, LogDark, new Vector3(x, ridge - 0.45f, 0), new Vector3(0, 90, 0)));
+            n.AddChild(B(new Vector3(0.06f, 0.2f, 1.5f), LogDark, new Vector3(x, ridge - 0.64f * MathF.Tan(theta) + 0.02f, side * 0.64f), new Vector3(Mathf.RadToDeg(side * theta), 0, 0)));
+        foreach (float x in new[] { -1.05f, 1.05f }) n.AddChild(Props.Part(new PrismMesh { Size = new Vector3(2.4f, 0.7f, 0.07f) }, LogDark, new Vector3(x, 2.55f, 0), new Vector3(0, 90, 0)));
         // The windlass: a drum between the posts, the crank at one end, the rope wound on it, the bucket hanging.
         n.AddChild(Props.Part(Props.Cyl(0.13f, 1.8f, 8), Log, new Vector3(0, 2.2f, 0), new Vector3(0, 0, 90)));
         for (int k = 0; k < 7; k++) n.AddChild(Props.Part(Props.Cyl(0.145f, 0.05f, 8), Rope, new Vector3(-0.3f + k * 0.1f, 2.2f, 0), new Vector3(0, 0, 90)));

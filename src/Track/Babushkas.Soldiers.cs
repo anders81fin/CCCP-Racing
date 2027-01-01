@@ -9,7 +9,7 @@ public partial class Babushkas
         Color cloth=w.Index%3==0?new(.31f,.35f,.21f):new(.25f,.29f,.17f);
         Color webbing=new(.47f,.43f,.29f),boots=new(.07f,.075f,.065f),metal=new(.19f,.21f,.17f);
         w.Scarf=cloth;
-        w.Root=new Node3D {Name="SupplyTrooper"+w.Index,Scale=Vector3.One*SizeScale};AddChild(w.Root);
+        w.Root=new Node3D {Name="SupplyTrooper"+w.Index,Scale=Vector3.One*FigScale};AddChild(w.Root);
         w.Body=new Node3D();w.Root.AddChild(w.Body);
         void Box(Node3D parent,Vector3 size,Color c,Vector3 at) => parent.AddChild(Props.Part(Props.Box(size.X,size.Y,size.Z),c,at));
         foreach(float side in new[]{-1f,1f}) {

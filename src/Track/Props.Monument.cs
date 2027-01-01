@@ -60,8 +60,13 @@ public static partial class Props
         Oval(new Vector3(0.43f, 0.43f, 0.43f), bronze, elbow);
         Limb(elbow, wrist, 0.21f, bronze, 0.16f);
         Limb(wrist, new Vector3(2.02f, 6.13f, -0.7f), 0.17f, dark);
-        Oval(new Vector3(0.39f, 0.23f, 0.31f), light, new Vector3(2.08f, 6.17f, -0.74f));
-        Limb(new Vector3(2.16f, 6.2f, -0.77f), new Vector3(2.47f, 6.37f, -0.9f), 0.075f, light, 0.05f);
+        // The pointing hand (2027-01-01: it was one thin stick continuing the arm): a fist with three curled fingers and a thumb, and a short, thick index finger with a knuckle and a tip.
+        Oval(new Vector3(0.33f, 0.25f, 0.28f), light, new Vector3(2.07f, 6.16f, -0.74f));
+        foreach (var f in new[] { new Vector3(2.15f, 6.05f, -0.66f), new Vector3(2.2f, 6.1f, -0.72f), new Vector3(2.22f, 6.14f, -0.6f) }) Oval(new Vector3(0.14f, 0.14f, 0.14f), light, f);
+        Oval(new Vector3(0.13f, 0.1f, 0.12f), light, new Vector3(2.1f, 6.04f, -0.86f));
+        Oval(new Vector3(0.12f, 0.12f, 0.12f), light, new Vector3(2.2f, 6.25f, -0.8f));
+        Limb(new Vector3(2.2f, 6.25f, -0.8f), new Vector3(2.44f, 6.38f, -0.9f), 0.085f, light, 0.065f);
+        Oval(new Vector3(0.13f, 0.12f, 0.12f), light, new Vector3(2.46f, 6.39f, -0.91f));
         // The other hand holds a broad worker's cap away from the coat silhouette.
         Limb(new Vector3(-0.65f, 5.37f, 0), new Vector3(-0.95f, 4.7f, -0.04f), 0.24f, bronze, 0.19f);
         Limb(new Vector3(-0.95f, 4.7f, -0.04f), new Vector3(-1.03f, 4.27f, -0.26f), 0.19f, bronze, 0.14f);

@@ -140,6 +140,7 @@ public partial class KozlikPatrol
             lined = dist > 0.01f && fwd.Dot(to / dist) > 0.8f;      // (within about 37 degrees of where he faces)
             inRange = dist is >= FireMinRange and <= FireRange && lined;
             ArrestSigns(dt, car);
+            if (_berserk) _holdFire = false;      // (no stopping saves him from a bear gone wild)
         }
         else { _peakSpeed = 0; _stoppingT = _resumeT = 0; _holdFire = false; _burstLeft = 0; }
         // The gun comes up when he has a target in the neighbourhood, and goes down when he has none.

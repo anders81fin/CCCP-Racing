@@ -169,6 +169,23 @@ public partial class PhysicsTest
         float near = TrafficCap.Cap(track, officerAt - new Vector2(8f, 0), new Vector2(1, 0), 12f, 1.3f, i => true);
         float far = TrafficCap.Cap(track, officerAt - new Vector2(8f, 25f), new Vector2(1, 0), 12f, 1.3f, i => true);
         Check(near < 5f && far > 1e6f, $"gulag solids: a vehicle 8 m behind the officer is capped to a stop ({near:F1} m/s), one in another lane is not");
+        // The train and the robot (Atomgrad) are solid to the traffic, standing or moving: a vehicle behind them is capped to a stop, one in another lane is not, and a cleared scene has none.
+        {
+            Vector2 at = spot + new Vector2(40f, 0), ahead = new(1, 0);
+            float Cap(Vector2 from) => TrafficCap.Cap(track, from, ahead, 12f, 1.3f, i => true);
+            float free = Cap(at - new Vector2(10f, 0));
+            MoverBlockers.SetTrain(new[] { new MoverBlockers.Circle(at, 1.7f, Vector2.Zero) });
+            float train = Cap(at - new Vector2(10f, 0)), otherLane = Cap(at - new Vector2(10f, 25f));
+            Check(free > 1e6f && train < 8f && otherLane > 1e6f, $"traffic solids: a standing train ahead caps a vehicle to a stop ({train:F1} m/s), one in another lane is not capped");
+            MoverBlockers.SetTrain(new[] { new MoverBlockers.Circle(at + new Vector2(30f, 0), 1.7f, Vector2.Zero), new MoverBlockers.Circle(at, 1.7f, Vector2.Zero) });
+            Check(MoverBlockers.TrafficSolids.Count() == 2 && Cap(at - new Vector2(12f, 0)) < 8f, "traffic solids: the places the train reaches in the next seconds count as well");
+            MoverBlockers.ClearTrain();
+            MoverBlockers.SetRobot(new MoverBlockers.Circle(at, 1.5f, Vector2.Zero), Vector2.Zero);
+            float robot = Cap(at - new Vector2(10f, 0));
+            Check(robot < 8f && MoverBlockers.TrafficSolids.Count() == 1, $"traffic solids: a standing robot ahead caps a vehicle to a stop ({robot:F1} m/s)");
+            MoverBlockers.ClearTrain();
+            Check(!MoverBlockers.TrafficSolids.Any() && Cap(at - new Vector2(10f, 0)) > 1e6f, "traffic solids: a cleared scene has no train and no robot");
+        }
         // The walkers go round the standing obstacles of the scene.
         Vector2 a = spot + new Vector2(-6, 0), b = spot + new Vector2(6, 0), mid = spot;
         track.Obstacles.Add(new Obstacle(mid, 0.8f));

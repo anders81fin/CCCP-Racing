@@ -28,8 +28,19 @@ public partial class RaceScene
         CarDamage.BulletKind.Glass => 0.013f, CarDamage.BulletKind.Pipe => 0.008f, CarDamage.BulletKind.Lamp => 0.005f, _ => 0.007f,
     };
 
+    bool _berserkTest; float _berserkTestT;
+    int _berserkLap = -1;      // the lap a hard hit sent the bear wild: once a lap
+
     void InitBearGun()
     {
+        _kozlik.Berserked += () =>
+        {
+            _berserkLap = _timer.LapsDone;
+            _bearWarned = false; _bearLauncherWarned = false; _bearHits = _bearShots = 0; ClearBearRockets();
+            _hud.Show("THE BEAR HAS LOST HIS TEMPER!", "HE WILL NOT STOP UNTIL HIS AMMUNITION IS GONE", 3f, Hud.Red, Prio.Critical, urgent: true);
+            Log($"berserk at {_clock:F1} s");
+        };
+        _kozlik.BerserkOver += () => { if (_state == State.Racing) _hud.Show("THE BEAR IS OUT OF AMMUNITION", "HE CALMS DOWN. FOR NOW", 2.8f, Hud.Gold, Prio.Important); Log($"berserk over at {_clock:F1} s"); };
         _kozlik.Shot += OnBearShot;
         _kozlik.RocketShot += OnBearRocket;
     }
@@ -38,11 +49,13 @@ public partial class RaceScene
     void GaiFireTick(float dt)
     {
         _kozlik.GunAllowed = _run == RunMode.Rally && !StakhanovRules && !ViewerMode && _state == State.Racing && _tapePlayer == null;
+        _kozlik.BerserkAllowed = _kozlik.GunAllowed && _timer.LapsDone != _berserkLap;
         if (_kozlik.LauncherUp && !_bearLauncherWarned && _state == State.Racing)
         {
             _bearLauncherWarned = true;
             _hud.Show("THE BEAR SHOULDERS A LAUNCHER!", "SWERVE WHEN HE FIRES - OR STOP!", 2.8f, Hud.Red, Prio.Critical, urgent: true);
         }
+        if (_berserkTest && _state == State.Racing && (_berserkTestT += dt) > 4f && !_kozlik.Chasing && !_kozlik.Berserk && _berserkLap < 0) _kozlik.BeginBerserk();
         UpdateBearRockets(dt);
     }
 

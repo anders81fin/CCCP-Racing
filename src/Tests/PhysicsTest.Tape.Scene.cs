@@ -229,6 +229,16 @@ public partial class PhysicsTest
             try
             {
                 var c = TapeGame(dir, new[] { "--start", "--autodrive", "--track=ilyich", "--tape-debug", "--tape-quit-laps=1" }.Concat(modes[set]).ToArray(), 300);
+                if (set == 1)
+                {
+                    // Stakhanov laps: since 0.95 the ghost is per fuel (the all-fuel set-1 ghost and tape are no longer written) and a fuel ghost has no world tape
+                    string fg = Path.Combine(dir, "ghost_ilyich_stakhanov_diesel.bin");
+                    TapeCheck(!c.TimedOut && c.Exit == 0 && !c.Crashed && File.Exists(fg) && Ghost.Load(fg, TapeParams, null) != null, $"scene 2: set 1 (Stakhanov) wrote the per-fuel ghost ghost_ilyich_stakhanov_diesel.bin ({c.Seconds:F0} s)");
+                    TapeCheck(!File.Exists(TapeGhostFile(dir, "ilyich", 1)) && !File.Exists(TapeTapeFile(dir, "ilyich", 1)) && !Directory.GetFiles(dir, "tape_ilyich_stakhanov*").Any(), "scene 2: set 1 wrote no all-fuel ghost and no tape (a fuel ghost has no world tape yet)");
+                    var others1 = Enumerable.Range(0, 4).Where(s2 => s2 != 1).Count(s2 => File.Exists(TapeGhostFile(dir, "ilyich", s2)) || File.Exists(TapeTapeFile(dir, "ilyich", s2)));
+                    TapeCheck(others1 == 0, "scene 2: set 1 touched no other set's files");
+                    continue;
+                }
                 var (g, t, paired) = TapeSceneLoad(dir, "ilyich", set);
                 TapeCheck(!c.TimedOut && c.Exit == 0 && !c.Crashed && g != null && t != null && paired && t.Set == set, $"scene 2: set {set} ({new[] { "petrol rally", "Stakhanov", "diesel rally", "rocket rally" }[set]}) wrote ghost_ilyich{TapeSetNames[set]}.bin and tape_ilyich{TapeSetNames[set]}.bin, a matching pair (tape set {t?.Set}, {c.Seconds:F0} s)");
                 var others = Enumerable.Range(0, 4).Where(s => s != set).Count(s => File.Exists(TapeGhostFile(dir, "ilyich", s)) || File.Exists(TapeTapeFile(dir, "ilyich", s)));
@@ -406,7 +416,24 @@ public partial class PhysicsTest
     /// hit or a crash cannot destroy the car; the actors still fly, shoot and drive). Existing flag, nothing added to the game. It does NOT prove the original
     /// scene 8 path (the rally rules with a mortal bot, where the autodriven car is destroyed by the Hind at lap clock ~48 s: that stays a real failure of scene 8).
     /// </summary>
-    void TapeSceneBonusSurvivable() => TapeSceneBonusRun("scene 8b", 1, new[] { "--start", "--autodrive", "--track=bonus", "--training", "--tape-debug", "--tape-quit-laps=1" });
+    void TapeSceneBonusSurvivable()
+    {
+        // Since 0.95 a Stakhanov lap saves only a per-fuel ghost (no pair), so this fixture checks what a Stakhanov lap does keep: the lap archive entry with its world tape (the source of F2, F3 and leaderboard replays)
+        string dir = TapeSceneDir("bonus8b");
+        try
+        {
+            var c = TapeGame(dir, new[] { "--start", "--autodrive", "--track=bonus", "--training", "--tape-debug", "--tape-quit-laps=1" }, 500, env: new() { ["FORCEBOOT"] = "1" });
+            var failLine = c.Lines.FirstOrDefault(l => l.StartsWith("AUTODRIVE FAILED:"));
+            if (c.Exit == 3 && failLine != null) { TapeCheck(false, $"scene 8b: the autodriven bonus run did not finish its lap; the child exited 3 after \"{failLine.Trim()}\" ({c.Seconds:F0} s)"); return; }
+            var arch = c.Lines.FirstOrDefault(l => l.StartsWith("lap archive: bonus set 1 "));
+            TapeCheck(!c.TimedOut && c.Exit == 0 && !c.Crashed && arch != null && arch.Contains("kept") && arch.Contains("tape yes"), $"scene 8b: a Stakhanov lap on the Bonus world is kept in the lap archive with its world tape ({arch?.Trim()}; {c.Seconds:F0} s)");
+            var lap = c.Find("tape: lap 1 ");
+            TapeCheck(lap != null && lap.Contains("recording True") && TapeNum(lap, "samples") > 300, $"scene 8b: the lap was recorded by the world tape ({lap?.Trim()})");
+            TapeCheck(Directory.GetFiles(dir, "ghost_bonus_stakhanov_*.bin").Length == 1 && !Directory.GetFiles(dir, "tape_bonus_stakhanov*").Any(), "scene 8b: the lap left the one per-fuel ghost file and no tape file (the decision of 2026-12-31)");
+        }
+        finally { TapeSceneRm(dir); }
+    }
+    void TapeSceneBonusSurvivableOld() => TapeSceneBonusRun("scene 8b", 1, new[] { "--start", "--autodrive", "--track=bonus", "--training", "--tape-debug", "--tape-quit-laps=1" });
 
     void TapeSceneBonusRun(string label, int set, string[] childArgs)
     {

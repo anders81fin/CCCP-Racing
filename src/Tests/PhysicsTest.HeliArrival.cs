@@ -79,7 +79,7 @@ public partial class PhysicsTest
         var f = HeliArrival.FlightFor(track);
         Vector2 fwd = track.CenterDir(0);
         { double sum = 0; for (float t = 0; t <= f.FilmSec; t += 0.5f) { var q = f.At(t); var w = f.Walk(t); f.Camera(t, out var ce, out var ct, out var cf); sum += q.Pos.X + 2 * q.Pos.Y + 3 * q.Pos.Z + q.Yaw + q.Roll + w.Pos.X + ce.X + 2 * ce.Y + ct.Z + cf; }
-          Check(Math.Abs(f.Duration - 47.8785f) < 0.001f && Math.Abs(f.FilmSec - 55.1222f) < 0.001f && Math.Abs(sum - 110759.187) < 0.5, $"heli: Ilyich's flight, walk and camera are as pinned (the close-up of the comrade was added 2026-12-31: film 53.62 -> 55.12 s) (flight {f.Duration:F4} s, film {f.FilmSec:F4} s, sum {sum:F3})"); }
+          Check(Math.Abs(f.Duration - 47.8785f) < 0.001f && Math.Abs(f.FilmSec - 55.1222f) < 0.001f && Math.Abs(sum - 110719.656) < 0.5, $"heli: Ilyich's flight, walk and camera are as pinned (the close-up of the comrade was added 2026-12-31: film 53.62 -> 55.12 s; 2027-01-01: smoother settling and bank, sum 110759.187 -> 110719.656) (flight {f.Duration:F4} s, film {f.FilmSec:F4} s, sum {sum:F3})"); }
         Check(f.Duration is > 35f and < 60f && f.FilmSec is > 40f and < 65f, $"heli: the Hind's flight is {f.Duration:F1} s and the film {f.FilmSec:F1} s");
         var s0 = f.At(0);
         Check(s0.Pos.X > 300 && s0.Pos.Z > 285 && s0.Agl > 15, $"heli: it starts over the river in the south-east corner ({s0.Pos.X:F0}, {s0.Pos.Z:F0}), {s0.Agl:F0} m up");

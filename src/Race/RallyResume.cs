@@ -19,7 +19,15 @@ public static class RallyResume
         public string Body { get; init; } = "";
         /// <summary>The revenges already under way, which a saved rally does not shake off: "jet" (the Balalaika's or the Hind's), "tanks", "slurry:N" (N laps left); comma separated, empty: none.</summary>
         public string Revenges { get; init; } = "";
+        /// <summary>The session's own laps (-1: none, or a save from before they were kept): the best valid lap (the top-left BEST), the last lap (its time, whether it was void and whether it was ranked). The ghost of the best lap is a file beside the save (GhostFile).</summary>
+        public float SessionBest { get; init; } = -1f;
+        public float LastLap { get; init; } = -1f;
+        public bool LastVoid { get; init; }
+        public bool LastRanked { get; init; }
     }
+
+    /// <summary>The ghost of the saved run's best lap: one file per track and fuel, beside the save.</summary>
+    public static string GhostFile(string dir, string track, FuelGrade fuel) => $"{dir}rally-resume-ghost_{track}_{FuelGrades.Ids[(int)fuel]}.bin";
 
     public static Error Save(string dir, string track, string signature, Checkpoint point, FuelGrade fuel = FuelGrade.Petrol)
     {
@@ -44,6 +52,8 @@ public static class RallyResume
         if (point.Litres >= 0f) cfg.SetValue(track, "litres", point.Litres);
         if (!string.IsNullOrEmpty(point.Body)) cfg.SetValue(track, "body", point.Body);
         if (!string.IsNullOrEmpty(point.Revenges)) cfg.SetValue(track, "revenges", point.Revenges);
+        if (point.SessionBest > 0f) cfg.SetValue(track, "session_best", point.SessionBest);
+        if (point.LastLap > 0f) { cfg.SetValue(track, "last_lap", point.LastLap); cfg.SetValue(track, "last_void", point.LastVoid); cfg.SetValue(track, "last_ranked", point.LastRanked); }
         for (int i = 0; i < NormPlan.Steps; i++)
         {
             cfg.SetValue(track, $"passed_{i}", i < point.PassedTimes.Length ? point.PassedTimes[i] : 0f);
@@ -86,6 +96,8 @@ public static class RallyResume
             }
             float Car(string key, float max) { float v = (float)cfg.GetValue(track, key, -1f); return float.IsFinite(v) && v >= 0f && v <= max ? v : -1f; }
             p = p with { PassedTimes = times, PassedTargets = targets, Health = Car("health", 1f), Dose = Car("dose", 100f), Litres = Car("litres", 1000f), Body = CleanBody((string)cfg.GetValue(track, "body", "")), Revenges = CleanRevenges((string)cfg.GetValue(track, "revenges", "")) };
+            float Lap(string key) { var v = cfg.GetValue(track, key, -1f); return v.VariantType == Variant.Type.Float && float.IsFinite((float)v) && (float)v > 0f && (float)v < 3600f ? (float)v : -1f; }
+            p = p with { SessionBest = Lap("session_best"), LastLap = Lap("last_lap"), LastVoid = (bool)cfg.GetValue(track, "last_void", false), LastRanked = (bool)cfg.GetValue(track, "last_ranked", false) };
             return p.Step >= 0 && p.Step < NormPlan.Steps && p.Left >= 1 && p.Left <= NormPlan.MaxLaps
                 && p.Used >= 0 && p.Wrecks >= 0 && float.IsFinite(p.RunTime) && p.RunTime >= 0
                 && p.RunLaps >= 0 && p.DayOffset >= 0 && p.DayOffset < DayNight.CycleLaps ? p : null;
@@ -114,11 +126,18 @@ public static class RallyResume
         return cfg.Load(dir + Filename) == Error.Ok && Section(cfg, track, fuel) != null;
     }
 
+    public static void DeleteGhost(string dir, string track, FuelGrade fuel)
+    {
+        string path = ProjectSettings.GlobalizePath(GhostFile(dir, track, fuel));
+        try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); } catch (System.IO.IOException) { }
+    }
+
     public static Error Clear(string dir, string track, FuelGrade fuel = FuelGrade.Petrol)
     {
         var cfg = new ConfigFile();
         if (cfg.Load(dir + Filename) != Error.Ok || Section(cfg, track, fuel) is not { } section) return Error.Ok;
         cfg.EraseSection(section);
+        DeleteGhost(dir, track, fuel);
         return cfg.Save(dir + Filename);
     }
 }

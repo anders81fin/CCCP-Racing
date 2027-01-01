@@ -3,6 +3,18 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.952
+
+- THE BEAR GOES BERSERK: in the Socialist Rally, if you touch Kozlik with your car even a little, outside the GAI chase, he loses his temper and comes after you at once. He never holds his fire, never settles for an autograph and never gives up until both magazines and the rocket launcher are empty. Once a lap
+- PEOPLE ARE IN PROPORTION: all figures are sized by one ladder relative to the player. Grandmas are smaller than the player and the Poligon soldiers the biggest. Workers, drunks, the mechanic and the dosimetrist are no longer giants, and the player himself is a little smaller
+- SOCIALIST RALLY: a saved rally keeps the best lap, the last lap and the best lap ghost. After a wreck the car respawns at the line with the lap clock at zero and a fresh valid lap. The medal star appears mid-height at the right edge, clear of the NORMS card
+- ATOMGRAD-4: the bus, the mixers and Kozlik stop for the train and for the robot, moving or standing
+- POLIGON 17: the GAI post is nearer the start line, before the jump, on the fastest stretch
+- SIBERIA: the people stay on the road side of the snowbanks, also the comrade walking from the Hind. The taiga goes on outside the edge of the map, thinning out towards the horizon
+- HIND FILM: the flight runs smoothly into the landing and the take-off, and the horizon has no hard seam where the map ends
+- MIXER CONCRETE: the poured concrete is a low, wide heap with a ragged edge that sinks into the road, not a loose grey sausage
+- DETAILS: medal pins sit nearer the middle of the chest. The wagging finger of the liaison officer and the pointing hand of the statue are real hands. The well house roof no longer has posts through it. The liaison officer folder stands upright
+
 ## 0.951
 
 - RED DUCK: a comrade with no medal wears the student driver patch, a red embroidered rubber duck, on his chest. At the very first start the liaison officer pins it on him in his speech on the Kolkhoz, and a close-up shows it

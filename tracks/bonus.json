@@ -87,8 +87,9 @@
     {"type": "wood", "from": 277, "to": 347, "side": "right"},
     {"type": "wood", "from": 362, "to": 432, "side": "right"}
   ],
-  // GAI at the southern end of the western start straight, before the hairpin; metres precede reorientation.
-  "speedTrap": {"at": 855, "side": "right", "limit": 100},
+  // GAI on the start straight, just before the jump (the fastest stretch of the lap; owner 2027-01-01): 955 here is road metre 45 of the lap as driven (the metres precede the reorientation at 1000), the jump is at 103,
+  // and the Kozlik's ambush stands 28 m past the radar, clear of the ramp. It used to stand at 855 (metre 145), after the jump.
+  "speedTrap": {"at": 955, "side": "right", "limit": 100},
   "babushkas": 8,
   "busStops": [],
   // The tank exercise (2026-11-19: roaming): four tanks drive about the whole south of the range, from z 145 down (never to the base's height or above), fast, with a quick turret, stopping where they are to fire,

@@ -127,8 +127,9 @@ public sealed class HeliArrivalFlight
     /// <param name="ground">The terrain's height at (x, z).</param>
     /// <param name="line">The start line's centre.</param>
     /// <param name="forward">The driving direction along the road at the line (out of the barn).</param>
-    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison, HeliPlan plan = null, System.Collections.Generic.IEnumerable<Obstacle> solids = null)
+    public HeliArrivalFlight(Func<float, float, float> ground, Vector2 line, Vector2 forward, Vector2 supervisor, Vector2 liaison, HeliPlan plan = null, System.Collections.Generic.IEnumerable<Obstacle> solids = null, Func<Vector2, Vector2> keepInside = null)
     {
+        _keepInside = keepInside ?? (p => p);
         if (solids != null) foreach (var o in solids) if (o.Velocity == default && o.Radius >= 0.15f) { _solidC.Add(o.Center); _solidR.Add(o.Radius); }
         _plan = plan ?? HeliPlan.Ilyich;
         _supervisor = supervisor; _liaison = liaison;
@@ -268,8 +269,8 @@ public sealed class HeliArrivalFlight
     float CruiseYaw(float t)
     {
         Locate(t, out int k, out _);
-        int a = Math.Min(k, _x.Length - 1), b = Math.Min(k + 10, _x.Length - 1);
-        if (b == a) { a = Math.Max(0, _x.Length - 11); b = _x.Length - 1; }
+        int a = Math.Min(k, _x.Length - 1), b = Math.Min(k + 18, _x.Length - 1);
+        if (b == a) { a = Math.Max(0, _x.Length - 19); b = _x.Length - 1; }
         return TrackData.YawFor(new Vector2(_x[b] - _x[a], _z[b] - _z[a]));
     }
 
@@ -311,34 +312,44 @@ public sealed class HeliArrivalFlight
         fov = Mathf.Lerp(34f, 24f, Smoothstep(u / IntroSec));
     }
 
+    Pose CruisePose(float t)
+    {
+        var (xz, agl, speed) = CruiseAt(t);
+        float yaw = CruiseYaw(t);
+        float yawRate = Mathf.AngleDifference(CruiseYaw(t - 0.9f), CruiseYaw(t + 0.9f)) / 1.8f;      // (over a longer stretch: the bank follows the turn without twitching)
+        float accel = (CruiseAt(t + 0.8f).speed - CruiseAt(t - 0.8f).speed) / 1.6f;
+        float pitch = Math.Clamp(-speed * 0.006f - accel * 0.05f, -.20f, .24f);
+        float roll = BankForTurn(speed, yawRate);
+        Vector2 dir = new(-MathF.Sin(yaw), -MathF.Cos(yaw));
+        float gear = Smoothstep((t - (CruiseSec - 7f)) / 3.5f);
+        return new Pose(new Vector3(xz.X, Y(xz, dir, agl), xz.Y), yaw, pitch, roll, gear, speed, agl);
+    }
+
     public Pose At(float t)
     {
         t = Math.Max(t, 0f);
         float gearUp = 0;      // (the gear: up in the cruise, down for the landing, up again after the take-off)
-        if (t <= CruiseSec)
-        {
-            var (xz, agl, speed) = CruiseAt(t);
-            float yaw = CruiseYaw(t);
-            float yawRate = Mathf.AngleDifference(CruiseYaw(t - 0.3f), CruiseYaw(t + 0.3f)) / 0.6f;
-            float accel = (CruiseAt(t + 0.4f).speed - CruiseAt(t - 0.4f).speed) / 0.8f;
-            float pitch = Math.Clamp(-speed * 0.006f - accel * 0.05f, -.20f, .24f);
-            float roll = BankForTurn(speed, yawRate);
-            Vector2 dir = new(-MathF.Sin(yaw), -MathF.Cos(yaw));
-            float gear = Smoothstep((t - (CruiseSec - 7f)) / 3.5f);
-            return new Pose(new Vector3(xz.X, Y(xz, dir, agl), xz.Y), yaw, pitch, roll, gear, speed, agl);
-        }
+        if (t <= CruiseSec) return CruisePose(t);
         if (t <= LandedAt)
         {
+            // The last bend of the approach runs into the settling without a jump (2027-01-01): the position leaves the cruise's own speed and heading (a Hermite curve, not a start from standstill),
+            // and the pitch, the bank, the height and the speed ease over from the cruise's last pose to the landing's.
+            var c = CruisePose(CruiseSec);
             var (xz0, agl0, _) = CruiseAt(CruiseSec);
             float yaw0 = CruiseYaw(CruiseSec);
             float u = (t - CruiseSec) / SettleSec, h = Smoothstep(u);
-            Vector2 xz = xz0.Lerp(_land, h);
+            Vector2 dir0 = new(-MathF.Sin(yaw0), -MathF.Cos(yaw0));
+            float dist = xz0.DistanceTo(_land);
+            Vector2 v0 = dir0 * Math.Min(c.Speed * SettleSec, dist * 1.2f);
+            float u2 = u * u, u3 = u2 * u;
+            Vector2 xz = xz0 * (2 * u3 - 3 * u2 + 1) + v0 * (u3 - 2 * u2 + u) + _land * (-2 * u3 + 3 * u2);
             float agl = agl0 * (1 - u) * (1 - u);
             float yaw = yaw0 + Mathf.AngleDifference(yaw0, _landYaw) * Smoothstep(u / 0.7f);
-            float pitch = 0.12f * MathF.Pow(1 - u, 1.5f);
-            Vector2 dir = -_forward;
-            float y = Math.Max(_ground(xz.X, xz.Y) + agl, _ground(xz.X, xz.Y));
-            return new Pose(new Vector3(xz.X, y, xz.Y), yaw, pitch, 0, 1, (1 - h) * 2.2f, agl);
+            float pitch = Mathf.Lerp(c.Pitch, 0.12f * MathF.Pow(1 - u, 1.5f), Smoothstep(u / 0.3f));
+            float roll = c.Roll * (1 - Smoothstep(u / 0.45f));
+            float ySettle = Math.Max(_ground(xz.X, xz.Y) + agl, _ground(xz.X, xz.Y));
+            float y = Mathf.Lerp(Y(xz, dir0, agl), ySettle, Smoothstep(u / 0.35f));
+            return new Pose(new Vector3(xz.X, y, xz.Y), yaw, pitch, roll, 1, Mathf.Lerp(c.Speed, 0f, h), agl);
         }
         float tt = t - TakeoffAt;
         if (tt <= 0)
@@ -354,7 +365,7 @@ public sealed class HeliArrivalFlight
         float speedOut = Math.Min(accelOut * dd, cruiseOut);
         Vector2 pos = _land + _forward * along;
         float aglOut = lift + (30f - HoverAgl) * Smoothstep(dd / DepartSec);
-        float pitchOut = dd > 0 ? Math.Clamp(-0.03f - speedOut * 0.005f, -.16f, 0f) : 0f;
+        float pitchOut = Math.Clamp(-0.03f - speedOut * 0.005f, -.16f, 0f) * Smoothstep(dd / 1.5f);      // (eased in: no jump as the climb-out begins)
         float gearT = 1 - Smoothstep((tt - 2.2f) / 2.5f);
         gearUp = gearT;
         return new Pose(new Vector3(pos.X, _ground(pos.X, pos.Y) + aglOut, pos.Y), yawT, pitchOut, 0, gearUp, speedOut, aglOut);
@@ -370,6 +381,7 @@ public sealed class HeliArrivalFlight
 
     // ------------------------------------------------------------ the comrade on foot
 
+    readonly Func<Vector2, Vector2> _keepInside;      // (Siberia: the walk never climbs the snowbanks)
     void BuildWalk()
     {
         // The door: the left side of the cabin, a little aft of the middle (the model's own space, the nose at -Z).
@@ -380,6 +392,7 @@ public sealed class HeliArrivalFlight
         Vector2 along = _land + _right * 4.8f - _forward * 3.0f;
         Vector2 atBoss = _supervisor - _right * StopShort;
         Vector2 atLiaison = _liaison - _right * StopShort;
+        sideStep = _keepInside(sideStep); along = _keepInside(along); atBoss = _keepInside(atBoss); atLiaison = _keepInside(atLiaison);
         _walkPts = new[] { door, sideStep, along, atBoss };
         _walk2 = new[] { atBoss, atLiaison };
         _walkCum = new float[_walkPts.Length];
@@ -579,7 +592,7 @@ public partial class HeliArrival : Node3D
     public static HeliArrivalFlight FlightFor(TrackData track)
     {
         var (boss, liaison) = KgbOfficers.StandingPlaces(track);
-        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison, HeliPlan.For(track.Id), track.Obstacles);
+        return new(track.MeshHeight, track.Center[0], track.CenterDir(0), boss, liaison, HeliPlan.For(track.Id), track.Obstacles, track.Banks == null ? null : p => track.Banks.KeepOff(p, 0.6f));
     }
 
     void Build()

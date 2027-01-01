@@ -103,6 +103,18 @@ public partial class KozlikPatrol : Node3D
     public event Action GaveUp;
     /// <summary>The car ran into us last tick (for commentary).</summary>
     public bool HitThisTick { get; private set; }
+    // --- Berserk (2027-01-01): a hard hit by the car outside a chase sends the bear wild. He chases at once, never holds his fire, never settles for an autograph and never gives up
+    // until both magazines and the launcher are empty; then he calms down and is on patrol again.
+    
+    /// <summary>Set by the scene: a hard hit may send him berserk now (the gun is allowed, and not yet this lap).</summary>
+    public bool BerserkAllowed;
+    public bool Berserk => _berserk;
+    /// <summary>He has gone wild (a hard hit by the car).</summary>
+    public event Action Berserked;
+    /// <summary>The magazines and the launcher are spent and he calms down.</summary>
+    public event Action BerserkOver;
+    bool _berserk, _touched;
+    float _berserkEndT, _touchGrace;      // (a few seconds after a chase or a fine the car may still be touching him: no offence taken)
 
     float _warnCd, _hitCd;
 
@@ -149,6 +161,7 @@ public partial class KozlikPatrol : Node3D
         foreach (var c in car.Contacts)
         {
             if (c.Serial <= _lastSerial) continue;
+            if (c.Source == _source && !Chasing && _touchGrace <= 0f) _touched = true;      // (any touch at all: a scrape, a tap on the paint: the bear is touchy about it)
             if (listening && c.Source == _source && IsRearRam(c, Forward2D, _reverse ? -_speed : _speed)) { _ram = c; listening = false; }
         }
         _lastSerial = Math.Max(_lastSerial, car.ContactSerial);
@@ -501,6 +514,7 @@ public partial class KozlikPatrol : Node3D
     public void Tick(float dt, CarSim car, float impact)
     {
         _clock += dt;
+        _touchGrace -= dt;
         _driveDt = dt;
         _previousSpeed = _speed;
         if (car != null)
@@ -572,9 +586,12 @@ public partial class KozlikPatrol : Node3D
         else MoverBlockers.SetGhost(this, null);
 
         HitThisTick = false;
-        if (car != null && dt > 0 && !Chasing && impact > 2f && pos.DistanceTo(new Vector2(car.Pos.X, car.Pos.Z)) < Length * 0.5f + 3f)
+        bool touched = _touched; _touched = false;
+        if (car != null && dt > 0 && !Chasing && (impact > 2f || touched) && pos.DistanceTo(new Vector2(car.Pos.X, car.Pos.Z)) < Length * 0.5f + 3f)
         {
-            HitThisTick = true;
+            if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik hit: impact {impact:F1}, berserk allowed {BerserkAllowed}, touched {touched}");
+            if (BerserkAllowed) BeginBerserk();
+            else if (impact > 2f) HitThisTick = true;
             _angry = 3f;
             if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik hit by the car at {_clock:F1} s, impact {impact:F1}, car {car.Speed * 3.6f:F0} km/h");
         }
@@ -718,6 +735,29 @@ public partial class KozlikPatrol : Node3D
         Tick(0, null, 0);
     }
 
+    /// <summary>The car has hit him hard: after it, at once, from wherever he stands.</summary>
+    public void BeginBerserk()
+    {
+        if (Chasing || _berserk) return;
+        int n = _t.Center.Length;
+        if (_mode == Mode.Road) { _chaseOut = false; _cur = null; _path = null; }
+        else
+        {
+            _chaseJoin = (_t.NearestCenter(Position2D, out _) + 10) % n;
+            Vector2 rd = _t.CenterDir(_chaseJoin);
+            SetPath(Hermite(Position2D, Forward2D, _t.Center[_chaseJoin] + new Vector2(-rd.Y, rd.X) * (Lane * _t.HalfWidth[_chaseJoin]), rd));
+            _chaseOut = true;
+        }
+        _carK = -1;
+        ResetArms();
+        _chaseT = _caughtT = 0; _kissing = false; _ram = null; LastRam = null; _serialUnknown = true; _wasBehind = false; LastWasPass = false;
+        _waiting = false; _berserk = true; _berserkEndT = 0;
+        Siren(true);
+        SetMode(Mode.Chase);
+        if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik goes berserk at {_clock:F1} s");
+        Berserked?.Invoke();
+    }
+
     /// <summary>A car caught speeding past the ambush: out of the spot and after it.</summary>
     public void StartChase()
     {
@@ -753,6 +793,7 @@ public partial class KozlikPatrol : Node3D
 
     void EndChase()
     {
+        _berserk = false; _touchGrace = 4f; _touched = false;
         _kissing = false;
         _keepGap = 0f; BackOffRails = false;
         _ram = null;
@@ -802,7 +843,7 @@ public partial class KozlikPatrol : Node3D
             float total = _pathLen[^1];
             var (ck0, _) = CarOnRoad(car);
             float past = ((ck0 - _chaseJoin) % n + n) % n;
-            bool go = past > 4f && past < n * 0.5f;
+            bool go = _berserk || (past > 4f && past < n * 0.5f);
             _speed = Mathf.MoveToward(_speed, go || _ps > 0f ? ChaseOut : 0f, 5f * dt);
             _ps = PathProgress(Position2D);
             _guidePosition = PathAt(Math.Min(total, _ps + SteeringLookAhead));
@@ -817,7 +858,7 @@ public partial class KozlikPatrol : Node3D
         float gap = ((ck - _s) % n + n) % n;                  // road metres to the car ahead
         if (gap > n * 0.5f) gap -= n;                        // ...or behind us
         _gapToCar = MathF.Abs(gap);
-        _kissing = true;      // his aim is to ram the car at once: no tailing it for a while first (2026-11-19), and he never settles for a gap
+        _kissing = !_berserk;      // his aim is to ram the car at once: no tailing it for a while first (2026-11-19), and he never settles for a gap
         int i = (int)_s % n;
         float turn = 0;
         Vector2 d0 = _t.CenterDir(i);
@@ -838,6 +879,13 @@ public partial class KozlikPatrol : Node3D
             else target = Math.Max(0f, carSpeed);
         }
         else if (gap < TailGap) target = Math.Max(0f, carSpeed - 2f);
+        if (_berserk)
+        {
+            // Not a ram: he stands off and shoots. Close while the magazines last, farther back for the launcher (it needs 16 m or more).
+            float want = _ammo > 0 ? 14f : 40f;
+            target = Math.Clamp(carSpeed + (gap - want) * 0.7f, 0f, chaseMax);
+            if (_ammo <= 0 && _rocketFired) { _berserkEndT += dt; if (_berserkEndT > 3f) { _berserk = false; EndChase(); BerserkOver?.Invoke(); return; } }
+        }
         if (gap < 0f) target = 0f;                           // the car is behind us (spun, thrown back): wait for it
         _speed = Mathf.MoveToward(_speed, target, (target < _speed ? ChaseBrake : chasePull) * dt);
         _s = (_s + _speed * dt) % n;
@@ -848,7 +896,8 @@ public partial class KozlikPatrol : Node3D
 
         bool passed = _wasBehind && gap < -PassGap;
         if (gap > PassGap) _wasBehind = true;
-        if (_ram is { } ram || passed)
+        if (_berserk) _ram = null;
+        if (!_berserk && (_ram is { } ram || passed))
         {
             // The fine begins here: on the tick of the collision (his front has struck the car's rear), or on the tick he has driven past the car without touching it.
             LastWasPass = _ram == null; LastRam = _ram; _ram = null;
@@ -859,7 +908,7 @@ public partial class KozlikPatrol : Node3D
             Caught?.Invoke();
             return;
         }
-        if (_chaseT > GiveUpTime || gap > GiveUpGap)
+        if (!_berserk && (_chaseT > GiveUpTime || gap > GiveUpGap))
         {
             if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik gives up after {_chaseT:F1} s, {gap:F0} m behind the car (s={_s:F0}, car at {ck})");
             _angry = 3f;

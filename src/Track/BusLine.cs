@@ -96,7 +96,7 @@ public static class BusShelter
 /// </summary>
 public partial class DrunkMen : Node3D
 {
-    const float SizeScale = 1.6f;
+    const float SizeScale = 1.6f;      // 2027-01-01: 1.6 (+15 %): about 2.4 m, the drunks and the mechanic just under the player
     const float Radius = 0.42f * SizeScale;
     static readonly string[] Cheers = { "УРА!", "НА ЗДОРОВЬЕ!", "ДАВАЙ!" };
 
@@ -616,6 +616,8 @@ public partial class SovietBus : Node3D
         }
         // ...and to the gulag truck when it is out on the road.
         foreach (var s in GulagTruck.Solids) Check(s.Centre, s.Radius, false);
+        // ...and to the train and the robot, moving or standing (Atomgrad): it waits in front of them.
+        foreach (var c in MoverBlockers.TrafficSolids) Check(c.Centre, c.Radius, false);
         if (trafficAhead < 42f)
             target = Math.Min(target, Math.Max(0f, (trafficAhead - 9f) * 0.45f));
 
@@ -678,7 +680,14 @@ public partial class SovietBus : Node3D
                 if (GulagTruck.BlocksAt(pos + fwd * (-3.2f + k * 1.6f), BodyR)) return true;
             return false;
         }
-        return (tractor != null && (Hits(tractor.BodyObstacle) || Hits(tractor.PloughObstacle)))
+        bool HitsTrain()
+        {
+            foreach (var c in MoverBlockers.TrafficSolids)
+                for (int k = 0; k < _obs.Length; k++)
+                    if ((pos + fwd * (-3.2f + k * 1.6f)).DistanceSquaredTo(c.Centre) < MathF.Pow(BodyR + c.Radius + 0.08f, 2)) return true;
+            return false;
+        }
+        return HitsTrain() || (tractor != null && (Hits(tractor.BodyObstacle) || Hits(tractor.PloughObstacle)))
             || (slurry != null && (Hits(slurry.BodyObstacle) || Hits(slurry.TankObstacle)))
             || HitsTruck();
     }

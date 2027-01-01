@@ -157,6 +157,25 @@ public class Snowbanks
     /// <summary>The bank is there on that side of sample i (left: the left of the driving direction).</summary>
     public bool Closed(int i, bool left) => !(left ? _openLeft[i] : _openRight[i]);
 
+    /// <summary>People never walk on the banks (2027-01-01): p moved back to the road side of the bank's inner face (a body of radius r plus a step's margin), or left alone where there is no closed bank. A body that is well outside the bank (the foresters behind it) stays where it is.</summary>
+    public Vector2 KeepOff(Vector2 p, float r)
+    {
+        int hint = -1;
+        for (int k = 0; k < 2; k++)
+            if (Query(p, r + 0.35f, ref hint, out var normal, out float pen, out _) && pen > 0) p += normal * pen; else break;
+        return p;
+    }
+
+    /// <summary>The same for a walker who is placed by the road's sample i and a lateral offset (positive: the right-hand side, as the babushkas' paths have it).</summary>
+    public float KeepInside(int i, float lateral, float r)
+    {
+        bool left = lateral < 0;
+        if (!Closed(i, left) || Taper(i, left) < 0.05f) return lateral;
+        float limit = Math.Max(_t.HalfWidth[i] + 0.3f, Inner(i, left) - r - 0.35f);
+        if (Math.Abs(lateral) <= limit || Math.Abs(lateral) > Inner(i, left) + Width * 0.5f) return lateral;      // (inside already, or placed on the far side of the bank)
+        return left ? -limit : limit;
+    }
+
     /// <summary>
     /// A circle of radius r at p against the banks. hint: the centre-line sample found last time for
     /// this body (-1: search the whole road), updated. True when it overlaps a bank: push it out by

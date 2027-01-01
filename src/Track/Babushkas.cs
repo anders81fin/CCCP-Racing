@@ -21,7 +21,9 @@ public partial class Babushkas : Node3D
 
     const float TriggerDistance = 12f;
     const float TriggerSpeed = 11f;          // m/s, ~40 km/h
-    const float SizeScale = 1.2f;               // 2026-12-30: 1.2 (was 1.6), nearer the real size of the doors and the car; still a little cartoon-sized for the high camera
+    const float SizeScale = 1.44f;              // 2027-01-01: 1.25 (was 1.4, 1.2, 1.6): about 2.15 m, 87 % of the player (2.46 m); the soldiers of the Poligon are bigger (FigScale)
+    /// <summary>The scale of the figure in hand: the babushkas' own, the Poligon's soldiers (Troopers) carry their own, rather bigger than the player.</summary>
+    protected virtual float FigScale => SizeScale;
     const float Radius = 0.45f * SizeScale;
     /// <summary>Her collision radius (m) against the car's body circles.</summary>
     public const float BodyRadius = Radius;
@@ -148,13 +150,13 @@ public partial class Babushkas : Node3D
         foreach (var w in _w)
         {
             if (w.SayTime > 0 && w.Say != null && w.Mode is Mode.Walk or Mode.Angry or Mode.Return or Mode.Offer)
-                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * SizeScale, w.Say);
+                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * FigScale, w.Say);
             else if (w.Mode == Mode.Fly && w.Launch > 12f)
                 yield return (w.C + Vector3.Up * 2.2f, "ОЙ!");
             else if (w.Mode == Mode.Freeze)
-                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * SizeScale, "ОЙ!");
+                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * FigScale, "ОЙ!");
             else if (w.Angry > 0 && w.Mode is Mode.Walk or Mode.Angry or Mode.Return)
-                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * SizeScale, w.Shout);
+                yield return (w.Root.GlobalPosition + Vector3.Up * 2.4f * FigScale, w.Shout);
         }
     }
 
@@ -315,7 +317,7 @@ public partial class Babushkas : Node3D
         w.Scarf = scarf;
         if(Troops) {BuildSoldier(w);return;}
 
-        w.Root = new Node3D { Scale = Vector3.One * SizeScale };
+        w.Root = new Node3D { Scale = Vector3.One * FigScale };
         AddChild(w.Root);
         w.Body = new Node3D();
         w.Root.AddChild(w.Body);
@@ -444,7 +446,8 @@ public partial class Babushkas : Node3D
         float f = w.S - MathF.Floor(w.S);
         Vector2 c = _t.Center[i].Lerp(_t.Center[(i + 1) % n], f);
         Vector2 dir = _t.CenterDir(i);
-        return c + new Vector2(-dir.Y, dir.X) * w.Lateral;
+        float lateral = _t.Banks?.KeepInside(i, w.Lateral, Radius) ?? w.Lateral;      // (never up on the snowbank: Siberia)
+        return c + new Vector2(-dir.Y, dir.X) * lateral;
     }
 
     void Stand(Walker w, float dt, CarSim car, Vector2 carPos)
@@ -494,7 +497,7 @@ public partial class Babushkas : Node3D
         if (lookAt is Vector2 target && target.DistanceTo(w.Pos) > 0.5f) face = (target - w.Pos).Normalized();
         float want = TrackData.YawFor(face);
         w.Yaw = dt > 0 ? Mathf.LerpAngle(w.Yaw, want, Math.Min(1f, dt * 6f)) : want;
-        w.Root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, w.Yaw).Scaled(Vector3.One * SizeScale), new Vector3(w.Pos.X, y, w.Pos.Y));
+        w.Root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, w.Yaw).Scaled(Vector3.One * FigScale), new Vector3(w.Pos.X, y, w.Pos.Y));
 
         if (w.Angry > 0)
         {
@@ -932,6 +935,6 @@ public partial class Babushkas : Node3D
     void PlaceBody(Walker w)
     {
         Vector3 origin = w.C - w.Ori * new Vector3(0, ComHeight, 0);
-        w.Root.GlobalTransform = new Transform3D(w.Ori.Scaled(Vector3.One * SizeScale), origin);
+        w.Root.GlobalTransform = new Transform3D(w.Ori.Scaled(Vector3.One * FigScale), origin);
     }
 }

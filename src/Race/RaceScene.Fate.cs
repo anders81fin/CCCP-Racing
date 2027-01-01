@@ -73,7 +73,8 @@ public partial class RaceScene
         };
         foreach (string a in CmdArgs())
         {
-            if (a.StartsWith("--health=")) _startHealth = float.Parse(a["--health=".Length..], System.Globalization.CultureInfo.InvariantCulture) / 100f;  // test: engine health in percent at the start of a run
+            if (a == "--tape-immortal") _testImmortal = true;      // test (the tape scenes): the engine health stays off in the rally too, so a Hind cannot end the autodriven lap on the Bonus track
+            else if (a.StartsWith("--health=")) _startHealth = float.Parse(a["--health=".Length..], System.Globalization.CultureInfo.InvariantCulture) / 100f;  // test: engine health in percent at the start of a run
             else if (a.StartsWith("--destroy-at="))  // test: a direct hit on the car at these times (T[,T...])
                 foreach (string t in a["--destroy-at=".Length..].Split(',')) _destroyAt.Enqueue(float.Parse(t, System.Globalization.CultureInfo.InvariantCulture));
             else if (a.StartsWith("--seize-at=")) _seizeAt = float.Parse(a["--seize-at=".Length..], System.Globalization.CultureInfo.InvariantCulture);  // test: the engine seizes at this time
@@ -82,8 +83,10 @@ public partial class RaceScene
     }
 
     /// <summary>A new run (or the title): fresh engine, clean car, no truck.</summary>
+    bool _testImmortal;
     void ResetFate(bool enabled)
     {
+        if (_testImmortal) enabled = false;
         _health.Reset(enabled);
         if (enabled && !_raceRestart && _startHealth < 1f) _health.Set(_startHealth);
         _engineFx?.Reset();
@@ -248,12 +251,11 @@ public partial class RaceScene
         }
         if (RallyRespawnAtStart)
         {
-            // the rally: the new car stands on the start line (the lap in progress was voided with the wreck; it ends at the next crossing, as after a tow)
+            // the rally: the new car stands on the start line and a NEW LAP begins from it (clock at zero, a valid lap: the wreck's penalty was the laps, owner 2027-01-01)
             _rescue.Reset();
             _car.Reset(_track.StartPos, _track.StartYaw);
             _cam.Snap(_car.Pos);
             _timer.ResetMovementHistory();
-            _timer.SkipToLine();
         }
         else Rescue(0);
         _car.Neutral = false;
@@ -265,9 +267,20 @@ public partial class RaceScene
         _snd.Misfire = 0;
         FuelNewTank();                  // a new Pyatyorka comes with a full tank
         ApplyTrainingPower();
+        if (RallyRespawnAtStart)
+        {
+            // the new lap's clock, gates, recording and fuel log begin again; the wrecked lap never counted and is no void lap for the new one
+            _timer.Start(keepLaps: true);
+            _rec.Clear();      // (the wrecked lap never becomes the ghost)
+            TapeBegin();
+            _rec.Record(0, _car, 0, 0, 0, _dayNight.Active ? _dayNight.Clock : -1, damage: _carVis.Damage);
+            _lapClock = 0;
+            LapFuelsReset();
+            if (_tapeSessionLapsDir != null) TapeLapDone();
+        }
         _grace = WreckGrace;
         if (OS.HasEnvironment("ENGINEDBG") || OS.HasEnvironment("PLANDBG"))
-            GD.Print($"respawn at {_clock:F2} s: health {_health.Health * 100:F0}%, dented {_carVis.Damage?.IsDamaged ?? false}, lap void {_timer.LapVoid}, norm {_norms.Step + 1}, left {_norms.Left}, power {EnginePower:F2}");
+            GD.Print($"respawn at {_clock:F2} s: lap clock {_lapClock:F2} (timer {_timer.LapTime:F2}), health {_health.Health * 100:F0}%, dented {_carVis.Damage?.IsDamaged ?? false}, lap void {_timer.LapVoid}, norm {_norms.Step + 1}, left {_norms.Left}, power {EnginePower:F2}");
     }
 
     /// <summary>The car is a wreck (standing, or left for the truck): no R, no tractor, no mechanic.</summary>

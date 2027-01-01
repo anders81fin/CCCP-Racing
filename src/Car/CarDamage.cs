@@ -549,6 +549,8 @@ public partial class CarDamage : Node3D
             }
             if (p.State != PartState.Off) RebuildPart(p);
         }
+        // The fixed parts (the twin pipes, the kit) are dented with the body too: their meshes follow, as a tape-driven car's do (the world tape rebuilds every part).
+        foreach (var p in _parts) if (p.Fixed && !p.Hidden && p.State != PartState.Off) RebuildPart(p);
 
         // Windscreen: roof hits (rollovers) and hard frontal ones crack it.
         float g = 0;

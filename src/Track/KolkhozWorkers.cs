@@ -13,7 +13,7 @@ public readonly record struct KolkhozWorkerSpec(Vector2 Position, float Yaw, Kol
 public partial class KolkhozWorkers : Node3D
 {
     // Match the cartoon scale used by Babushkas and DrunkMen.
-    public const float SizeScale = 1.6f;
+    public const float SizeScale = 1.55f;      // 2027-01-01: 1.35 (was 1.6): about 2.4 m, 98 % of the player
     public const float BodyRadius = 0.4f * SizeScale;
 
     readonly List<(KolkhozWorkerModel Model, KolkhozWorkerSpec Spec)> _crew = new();

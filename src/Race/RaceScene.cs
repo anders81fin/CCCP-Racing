@@ -204,7 +204,7 @@ public partial class RaceScene : Node3D
 
     public override void _ExitTree()
     {
-        MoverBlockers.Clear(); MoverBlockers.ClearGhosts();      // (a static list of the cars the vehicles yield to: not carried into the next scene)
+        MoverBlockers.Clear(); MoverBlockers.ClearGhosts(); MoverBlockers.ClearTrain();      // (a static list of the cars the vehicles yield to: not carried into the next scene)
         if (LanPlaybackSource!=null) { _lanExportUi?.Dispose();LanPlaybackReleaseAccess();ViewerExit();LanPlaybackSource.Dispose();Props.ReleaseCache();return; }
         if (ViewerMode) { ViewerExit(); return; }      // RaceScene.Viewer.cs: nothing of the live world's is saved, flushed or reset
         LabExit();

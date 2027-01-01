@@ -8,6 +8,7 @@ namespace CCCPRacing.Race;
 /// <summary>
 /// The ghost of a Stakhanov lap is the best lap driven on the fuel the lap STARTED with (owner, 2026-12-31: a Kolkhoz lap on the diesel raced the Sputnik's 0:36.83). One ghost file per fuel,
 /// written when a lap that ran on one fuel only beats it; a fuel with no lap yet has no ghost. The all-fuel record (set 1, the board) is untouched.
+/// A fuel ghost has NO world tape on purpose (decided 2026-12-31): nothing replays the ghost file on its own, and the replays of the Stakhanov laps (F2, F3, the leaderboard) come from the lap archive, which keeps each lap's world tape ("tape yes" in the log). Add a tape pair here only together with a screen that replays a fuel ghost.
 /// </summary>
 public partial class RaceScene
 {

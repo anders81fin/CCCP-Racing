@@ -348,7 +348,7 @@ public partial class PhysicsTest
             string sig1 = File.ReadAllText(sigFile).Trim();
             var oldBytes = before.Where(f => f.StartsWith("ghost_") || f.StartsWith("tape_")).ToDictionary(f => f, f => File.ReadAllBytes(Path.Combine(dir, f)));
             string edited = OvalText().Replace("\"hillAmp\": 3.0", "\"hillAmp\": 4.0");
-            Check(edited != OvalText() && oldBytes.Count >= 2, "custom tracks: the records test really edits the shape and has the first lap's files to compare");
+            Check(edited != OvalText() && oldBytes.Count >= 1, "custom tracks: the records test really edits the shape and has the first lap's file to compare (the per-fuel ghost: a lap leaves no separate tape file any more)");
             File.WriteAllText(Path.Combine(tracks, "track.json"), edited);      // the shape changes
             var c2 = TapeGame(dir, args, 120);
             var after = Directory.GetFiles(dir).Select(Path.GetFileName).Where(f => f.Contains("custom-oval")).OrderBy(f => f).ToArray();

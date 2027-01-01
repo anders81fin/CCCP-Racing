@@ -45,14 +45,14 @@ public partial class WorldBackdrop
         return origin + direction * along + side * bend;
     }
 
-    static bool RiverAt(TrackData t, Vector2 p, out float distance, out float width, out float depth)
+    internal static bool RiverAt(TrackData t, Vector2 p, out float distance, out float width, out float depth)
     {
         distance = float.MaxValue; width = depth = 0;
         return RiverAt(t, p, out distance, out width, out depth, out _);
     }
 
     /// <summary>The river bed beyond the map edge, including frozen rivers at their exit height.</summary>
-    static bool RiverAt(TrackData t, Vector2 p, out float distance, out float width, out float depth, out float level)
+    internal static bool RiverAt(TrackData t, Vector2 p, out float distance, out float width, out float depth, out float level)
     {
         distance = float.MaxValue; width = depth = level = 0;
         if (t.Water == null || (!t.Water.Frozen && float.IsNaN(t.WaterLevel))) return false;
@@ -140,6 +140,7 @@ public partial class WorldBackdrop
         }
         if (!any) return null;
         _water = new ShaderMaterial { Shader = new Shader { Code = WaterShader } };
+        _water.SetShaderParameter("world_size", t.WorldSize);
         if (t.Id == "atomgrad")
         {
             _water.SetShaderParameter("industrial", true);
@@ -155,13 +156,15 @@ render_mode unshaded, cull_disabled;
 uniform vec4 water_color : source_color = vec4(0.30, 0.44, 0.50, 0.62);
 uniform vec4 horizon : source_color = vec4(0.62, 0.64, 0.62, 1.0);
 uniform bool industrial = false;
+uniform float world_size = 0.0;
 uniform sampler2D surface_pattern : source_color, repeat_enable, filter_linear;
 varying vec2 world_xz;
 void vertex() {
     world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 void fragment() {
-    float fade = max(UV2.y, smoothstep(175.0, 245.0, length(VERTEX)));
+    float outside = max(max(-world_xz.x, world_xz.x - world_size), max(-world_xz.y, world_xz.y - world_size));
+    float fade = max(UV2.y, smoothstep(175.0, 245.0, length(VERTEX)) * (world_size > 0.0 ? smoothstep(0.0, 90.0, outside) : 1.0));
     vec3 water = water_color.rgb;
     if (industrial) water *= texture(surface_pattern, world_xz * 0.0275).rgb;
     ALBEDO = mix(water, horizon.rgb, fade);

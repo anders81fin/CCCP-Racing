@@ -60,6 +60,8 @@ public partial class LapTimer
 
     public void Stop() => Running = false;
     /// <summary>A new run's start: the previous run's last lap is not shown (BestLap, the record, stays).</summary>
+    /// <summary>A resumed rally shows the last lap of the saved run again (time, void, ranked).</summary>
+    public void RestoreLast(float time, bool voidLap, bool ranked) { LastLap = time; LastLapVoid = voidLap; LastLapRanked = ranked; }
     public void ClearLast() { LastLap = -1; LastLapVoid = false; LastLapRanked = false; }
     /// <summary>A server rescue moved the car; the teleport itself cannot cross the finish line.</summary>
     public void ResetMovementHistory() {_hasPrev=false;_lineCrossed=false;}

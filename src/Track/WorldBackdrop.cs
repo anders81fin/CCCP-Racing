@@ -81,6 +81,8 @@ public partial class WorldBackdrop : Node3D
             root._ground.SetShaderParameter("surface_count", (float)Surfaces.Count);
             root._ground.SetShaderParameter("tile_size", t.Tile);
             root._scenery.SetShaderParameter("textured", false);
+            root._ground.SetShaderParameter("world_size", t.WorldSize);
+            root._scenery.SetShaderParameter("world_size", t.WorldSize);
             root.SetLook(Colors.White, new Color(0.62f, 0.64f, 0.62f));
             MeshInstance3D part = null;
             foreach (var step in BuildGroundSteps(t, shade, root._ground)) { if (step != null) part = step; else yield return null; }
@@ -218,6 +220,7 @@ public partial class WorldBackdrop : Node3D
             var p = new Vector2(x + Noise.Hash01((int)x, (int)z, 134) * 6, z + Noise.Hash01((int)x, (int)z, 135) * 6);
             float distance = OutsideDistance(t, p);
             if (distance < 10 || distance > 110) continue;
+            if (t.Winter && t.Taiga.Count > 0) continue;      // (a winter map's own taiga goes on outside its edge: TrackBuilder.PlaceOuterTaiga)
             float cluster = Noise.Value(p.X / 38, p.Y / 38, 928);
             if (cluster < (t.Winter ? 0.30f : 0.48f) || Noise.Hash01((int)x, (int)z, 136) < 0.18f) continue;
             var edge = p.Clamp(Vector2.Zero, Vector2.One * (t.WorldSize - 0.001f));
@@ -276,6 +279,7 @@ uniform float tile_size = 2.0;
 uniform vec3 day_tint = vec3(1.0);
 uniform float lit_mix = 0.0;
 uniform vec4 horizon : source_color = vec4(0.62, 0.64, 0.62, 1.0);
+uniform float world_size = 0.0;
 varying vec3 world_position;
 void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -286,7 +290,11 @@ void fragment() {
         tex = texture(atlas, (UV + pixel_uv) / vec2(surface_count, 4.0)).rgb;
         color *= tex;
     }
-    float fade = max(UV2.y, smoothstep(175.0, 245.0, length(VERTEX)));
+    // The far fade by the camera's distance only counts out where the backdrop is (2027-01-01): it used to turn the ground at the map's edge into the horizon colour at once when the
+    // camera was far or high (the Hind film), a hard seam against the unfaded map. Now it grows with the distance outside the map, and the edge fade (UV2.y) does the rest.
+    float outside = max(max(-world_position.x, world_position.x - world_size), max(-world_position.z, world_position.z - world_size));
+    float cam_fade = smoothstep(175.0, 245.0, length(VERTEX)) * (world_size > 0.0 ? smoothstep(0.0, 90.0, outside) : 1.0);
+    float fade = max(UV2.y, cam_fade);
     EMISSION = mix(color * day_tint, horizon.rgb, fade);
     ALBEDO = (textured ? tex * UV2.x : COLOR.rgb) * lit_mix * (1.0 - fade);
     ROUGHNESS = 1.0;

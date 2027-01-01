@@ -55,7 +55,7 @@ public partial class Hud
     {
         if (RunMedal == NormPlan.Medal.None || Clean || TrackPreview || School) return;
         var colour = RunMedal switch { NormPlan.Medal.Bronze => Bronze, NormPlan.Medal.Silver => Silver, _ => Gold };
-        Vector2 corner = new(Screen.X - 17, MedalCornerY()), stamp = new(Screen.X - 82, Screen.Y * 0.23f);
+        Vector2 corner = new(Screen.X - 17, MedalCornerY()), stamp = new(Screen.X - 82, Screen.Y * 0.5f);      // (mid height on the right edge: clear of the NORMS card at the top and every other part of the HUD; owner 2027-01-01)
         float fly = Mathf.SmoothStep(2.6f, 3.5f, _medalAge);
         Vector2 at = stamp.Lerp(corner, fly);
         float thump = 1 + 0.6f * MathF.Exp(-_medalAge * 12) * MathF.Cos(_medalAge * 22);

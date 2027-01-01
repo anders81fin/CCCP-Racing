@@ -41,6 +41,8 @@ public static class TrafficCap
         }
         // The gulag truck, its officer and the driver, standing or moving, are in the way too.
         foreach (var s in GulagTruck.SolidsFor(owner, cars)) Consider(s.Centre, s.Radius, s.Velocity);
+        // The train and the robot (Atomgrad), moving or standing, and where they will be in a moment: the traffic waits in front of the rails.
+        foreach (var c in MoverBlockers.TrafficSolids) Consider(c.Centre, c.Radius, c.Velocity);
         return cap;
     }
 }

@@ -8,6 +8,8 @@ namespace CCCPRacing.Track;
 public partial class Troopers : Babushkas
 {
     protected override bool Troops => true;
+    /// <summary>The soldiers are bigger than the babushkas and a little bigger than the player (2027-01-01): about 2.58 m, 105 % of the player's 2.46 m.</summary>
+    protected override float FigScale => 1.72f;
     /// <summary>Index of the Hind pilot's close friend this run (the tragic one: a hit calls the Hinds).</summary>
     public int PilotCompanion => PilotMother;
     /// <summary>Index of the tank crew's comrade this run.</summary>
