@@ -141,6 +141,8 @@ public partial class RaceScene
         // The rescue tractor ticks in the race's own step (RaceScene.cs), never in the title's replay: a listing for the world tape, so a lap that was pulled out of a ditch shows the tractor.
         Add(_rescue, () => new() { Who = Actors.None, Node = _rescue, TapeDrive = _rescue.SetTapeDriven });
         Add(_rescue?.TapeRopeRoot, () => new() { Who = Actors.None, Node = _rescue.TapeRopeRoot, TapeDrive = _rescue.SetTapeRopeDriven });
+        // Ticked by the fate and the last norm (RaceScene.Fate.cs, NormPressure.cs), never in a replay: a listing for the world tape, so a last lap shows the truck that waited at the line.
+        Add(_truck, () => new() { Who = Actors.None, Node = _truck });
         Add(_wood, () => new() { Who = Actors.None, Node = _wood });
         Add(_trap, () => new() { Who = Actors.None, Node = _trap, Reset = _trap.Reset, AfterCar = true,
             TapeDrive = _trap.SetTapeDriven, Focus = () => _trap.InspectorNode.GlobalPosition,

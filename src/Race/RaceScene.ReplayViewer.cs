@@ -157,6 +157,7 @@ public partial class RaceScene
         {
             var live = _live;
             _still = CaptureStill();
+            live.PressureRest();      // (the viewer plays through the same buses)
             _priorMode = live.ProcessMode; _priorVisible = live.Visible;
             _priorHud = ((CanvasLayer)live._hud.GetParent()).Visible;
             var snapshot = ViewerGlobals.Capture(live);

@@ -207,7 +207,7 @@ public partial class RaceScene : Node3D
         MoverBlockers.Clear(); MoverBlockers.ClearGhosts(); MoverBlockers.ClearTrain();      // (a static list of the cars the vehicles yield to: not carried into the next scene)
         if (LanPlaybackSource!=null) { _lanExportUi?.Dispose();LanPlaybackReleaseAccess();ViewerExit();LanPlaybackSource.Dispose();Props.ReleaseCache();return; }
         if (ViewerMode) { ViewerExit(); return; }      // RaceScene.Viewer.cs: nothing of the live world's is saved, flushed or reset
-        LabExit();
+        LabExit(); PressureRelease();
         if(InstructionTrack==null) LanReplayShutdownAccess();_lanReplayCapture?.Dispose();
         DetachLan();
         TapeExit(); Props.ReleaseCache();
@@ -1781,6 +1781,8 @@ public partial class RaceScene : Node3D
         _carVis.Sync(_car, _track);
         _carRadio.CarPos = _car.Pos;
         LastNormRadio();
+        LastNormComment();
+        PressureFrame(dt);      // RaceScene.NormPressure.cs
         PrepareReplayCamera();
         PrepareGameplayCamera();
         if (_followTank && _tanks?.FirstTank is Vector2 tp0)

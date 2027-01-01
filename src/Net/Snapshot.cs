@@ -157,16 +157,58 @@ public class SnapshotBuffer
 
     public void Clear() => _s.Clear();
 
-    /// <summary>How long past its newest snapshot a nearby car is still drawn on the local present (then it falls back to the delay).
-    /// (Contacts between cars are resolved by the host only, protocol 18: a joined machine no longer predicts them.)</summary>
-    public const float ContactExtrapolate = .1f;
+    // The delay a distant car is drawn with follows the network: enough that the next snapshot has nearly always come, never more than MaxLag.
+    public const float MaxLag = .15f, Interval = 1f / 30f;
+    const int AgeWindow = 90;      // about three seconds of snapshots
+    readonly Queue<float> _ages = new();
+    float _lagTarget = Delay;
+    /// <summary>The delay in use now, seconds (Delay..MaxLag).</summary>
+    public float Lag { get; private set; } = Delay;
 
-    /// <summary>Keep distant cars smooth, but bring nearby contact partners to the local car's current timeline.</summary>
+    /// <summary>A live snapshot came at this moment of the local pose clock: its age is what the delay is fitted to.</summary>
+    public void Arrived(float now, Snapshot s)
+    {
+        Add(s);
+        _ages.Enqueue(Math.Clamp(now - s.Time, 0f, 1f));
+        while (_ages.Count > AgeWindow) _ages.Dequeue();
+        if (_ages.Count < 10) return;
+        var sorted = _ages.ToArray(); Array.Sort(sorted);
+        _lagTarget = Math.Clamp(sorted[(int)((sorted.Length - 1) * .95f)] + Interval + .005f, Delay, MaxLag);
+    }
+
+    /// <summary>One tick: the delay slides to its target (up quickly, down slowly), so the car never jumps along the road because of it.</summary>
+    public void AdvanceLag(float dt) => Lag = Mathf.MoveToward(Lag, _lagTarget, dt * (_lagTarget > Lag ? .1f : .01f));
+
+    /// <summary>Distant cars are drawn Lag behind; a nearby one is brought to the local car's own moment, so that the gap between the two is the true one.
+    /// (Contacts between cars are resolved by the host only, protocol 18.) What is then guessed ahead is corrected softly by PoseSmoother;
+    /// the time itself never falls back in a step when a snapshot is late.</summary>
     public float PresentationTime(float now, Vector3 observer)
     {
-        if(_s.Count==0 || now-_s[^1].Time>ContactExtrapolate || !Pose(now,out var p,out _)) return now-Delay;
+        if(_s.Count==0 || !Pose(now,out var p,out _)) return now-Lag;
         float near=Math.Clamp((32f-p.DistanceTo(observer))/20f,0,1);
-        return now-Delay*(1-near);
+        return now-Lag*(1-near);
+    }
+
+    /// <summary>The newest pose carried on for e seconds along a bend: the speed change and the turn rate of the last two snapshots go on.</summary>
+    void Ahead(float e, out Vector3 pos, out Quaternion rot)
+    {
+        var b = _s[^1];
+        pos = b.Pos + b.Frame.Vel * e;
+        rot = b.Rot;
+        if (e <= 0 || _s.Count < 2) return;
+        var a = _s[^2];
+        float span = b.Time - a.Time;
+        if (span < .005f || span > .15f) return;
+        var acc = (b.Frame.Vel - a.Frame.Vel) / span; acc.Y = 0;      // (up and down is bumps: never carried on)
+        pos += acc.LimitLength(15f) * (e * e / 2);
+        rot = Turned(b.Rot * a.Rot.Inverse(), Math.Min(e, .15f) / span, 4f * Math.Min(e, .15f)) * b.Rot;
+    }
+    static Quaternion Turned(Quaternion q, float share, float most)
+    {
+        if (q.W < 0) q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
+        q = q.Normalized();
+        float angle = q.GetAngle();
+        return angle < 1e-4f ? Quaternion.Identity : new Quaternion(q.GetAxis().Normalized(), Math.Min(angle * share, most));
     }
 
     /// <summary>
@@ -200,7 +242,8 @@ public class SnapshotBuffer
         pos = Vector3.Zero;
         rot = Quaternion.Identity;
         if (!Sample(t, out var a, out var b, out float u, out float extra)) return false;
-        pos = a.Pos.Lerp(b.Pos, u) + b.Frame.Vel * extra;
+        if (extra > 0) { Ahead(extra, out pos, out rot); return true; }
+        pos = a.Pos.Lerp(b.Pos, u);
         rot = a.Rot.Slerp(b.Rot, u);
         return true;
     }
@@ -210,7 +253,7 @@ public class SnapshotBuffer
     /// tyres, so CarVisual, TyreEffects and EngineSound treat it like the real thing. Returns the
     /// hardest hit reported since the previous call.
     /// </summary>
-    public float Apply(float t, CarSim car, float dt, ref float appliedTime)
+    public float Apply(float t, CarSim car, float dt, ref float appliedTime, PoseSmoother smooth = null)
     {
         if (!Sample(t, out var a, out var b, out float u, out float extra)) return 0;
         float impact = 0;
@@ -219,9 +262,13 @@ public class SnapshotBuffer
         appliedTime = Math.Max(appliedTime, t);
         var n = u < 0.5f ? a : b;
         Ghost.Frame fa = a.Frame, fb = b.Frame, fn = n.Frame;
-        car.Pos = a.Pos.Lerp(b.Pos, u) + fb.Vel * extra;
-        car.Rot = new Basis(a.Rot.Slerp(b.Rot, u));
+        Vector3 pos = a.Pos.Lerp(b.Pos, u);
+        Quaternion rot = a.Rot.Slerp(b.Rot, u);
+        if (extra > 0) Ahead(extra, out pos, out rot);
         car.Vel = fa.Vel.Lerp(fb.Vel, u);
+        smooth?.Step(ref pos, ref rot, extra >= MaxExtrapolate ? Vector3.Zero : car.Vel, dt);
+        car.Pos = pos;
+        car.Rot = new Basis(rot);
         car.AngVel = Vector3.Zero;
         car.SteerAngle = Mathf.Lerp(fa.Steer, fb.Steer, u);
         car.Throttle = car.ThrottleTarget = Mathf.Lerp(fa.Throttle, fb.Throttle, u);
@@ -251,5 +298,48 @@ public class SnapshotBuffer
             w.ContactPoint = new Vector3(attach.X, car.Ground.Sample(attach.X, attach.Z).Height, attach.Z);
         }
         return impact;
+    }
+}
+
+/// <summary>
+/// Hides the corrections of a car drawn from the network: when the pose it should have steps away from where it was going (a guess
+/// that turned out wrong, a late report), the difference is kept as an offset and melts away in about a quarter of a second.
+/// A real move elsewhere (a rescue to the road, a replacement) is shown at once.
+/// </summary>
+public class PoseSmoother
+{
+    public const float Rate = 8f, SnapDistance = 8f;
+    const float TurnStep = .01f;      // rad a tick: a bigger change of the turn in one tick is a correction
+    bool _has;
+    Vector3 _pos, _vel, _off;
+    Quaternion _rot = Quaternion.Identity, _turn = Quaternion.Identity, _rotOff = Quaternion.Identity;
+    int _turnJumps;
+    /// <summary>How far the drawn car is from its network pose now (m).</summary>
+    public float Offset => _off.Length();
+    public void Reset() { _has = false; _off = Vector3.Zero; _rotOff = _turn = Quaternion.Identity; _turnJumps = 0; }
+
+    public void Step(ref Vector3 pos, ref Quaternion rot, Vector3 vel, float dt)
+    {
+        rot = rot.Normalized();
+        Vector3 target = pos; Quaternion heading = rot;
+        if (_has)
+        {
+            var jump = _pos + _vel * dt - pos;
+            if (!jump.IsFinite() || jump.Length() > SnapDistance) Reset();
+            else
+            {
+                _off += jump;
+                var turn = (rot * _rot.Inverse()).Normalized();
+                var odd = (turn * _turn.Inverse()).Normalized();
+                if (2 * MathF.Acos(Math.Clamp(Math.Abs(odd.W), 0f, 1f)) > TurnStep && ++_turnJumps < 3) _rotOff = (odd.Inverse() * _rotOff).Normalized();
+                else { _turn = turn; _turnJumps = 0; }
+                float keep = MathF.Exp(-dt * Rate);
+                _off *= keep;
+                _rotOff = Quaternion.Identity.Slerp(_rotOff, keep).Normalized();
+                pos += _off;
+                rot = (_rotOff * rot).Normalized();
+            }
+        }
+        _has = true; _pos = target; _rot = heading; _vel = vel;
     }
 }

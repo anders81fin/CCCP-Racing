@@ -24,7 +24,7 @@ public partial class BtrPatrols : Node3D
         public readonly List<Node3D> Steering=new(),Wheels=new();
         public Vector2[] Route,Dense;public float[] Along;public float Length;
         public Stop[] Stops=Array.Empty<Stop>();public float[] StopAt=Array.Empty<float>();
-        public float Soot,S,Speed,Spin,Dust,TurretYaw,FireWait,Phase,Timer;
+        public float Soot,S,Speed,Spin,Dust,TurretYaw,FireWait,Phase,Timer,Held;
         public int Slot,Number,Stopping,Bursts,Rounds;
         public float Roundclock;
         public Vector2 Fire;
@@ -193,7 +193,7 @@ public partial class BtrPatrols : Node3D
         _tracers.Clear();
         foreach(var p in _patrols)
         {
-            p.S=p.Number*p.Length*.03f;p.Speed=p.Spin=p.Dust=0;p.State=0;p.Stopping=-1;p.TurretYaw=0;
+            p.S=p.Number*p.Length*.03f;p.Speed=p.Spin=p.Dust=p.Held=0;p.State=0;p.Stopping=-1;p.TurretYaw=0;
             p.FireWait=_rng.RandfRange(18f,45f)+p.Number*20;
             p.Gun.Firing=false;p.Flash.Visible=false;p.Turret.Rotation=Vector3.Zero;
             Place(p,Vector2.Zero);
@@ -211,7 +211,8 @@ public partial class BtrPatrols : Node3D
             float next=Mathf.PosMod(p.S+p.Speed*dt,p.Length);
             // The last word: a car or a held Kozlik that turned up too late for the braking in Drive is never driven into; the BTR stops where it is (a move out of one is allowed).
             float deeper=BlockerOverlap(p,next);
-            if(deeper>0f && deeper>BlockerOverlap(p,p.S)+1e-4f) p.Speed=0f; else p.S=next;
+            float kozlik=Gap(p,next,_kozlikCircles);
+            if(deeper>0f && deeper>BlockerOverlap(p,p.S)+1e-4f || kozlik<.1f && kozlik<Gap(p,p.S,_kozlikCircles)-1e-4f) p.Speed=0f; else p.S=next;
             p.Spin+=p.Speed*dt/.64f;
             Vector2 after=At(p,p.S,out _);
             Vector2 velocity=(after-before)/dt;
@@ -220,7 +221,7 @@ public partial class BtrPatrols : Node3D
             float turn=MathF.Atan2(f1.X*f2.Y-f1.Y*f2.X,f1.X*f2.X+f1.Y*f2.Y)/3f;
             foreach(var axle in p.Steering) axle.Rotation=new Vector3(0,-MathF.Atan(3.6f*turn),0);
             foreach(var wheel in p.Wheels) wheel.Rotation=new Vector3(p.Spin,0,0);
-            p.Sound.Speed=p.Speed;
+            p.Sound.Speed=MathF.Abs(p.Speed);
             if(_fx!=null)
             {
                 Vector3 fwd3=-p.Model.GlobalTransform.Basis.Z.Normalized();
@@ -262,7 +263,40 @@ public partial class BtrPatrols : Node3D
     /// <summary>Cruise, slow across the race road, stop at a barn when it is time to fire.</summary>
     /// <summary>The tanks' hull circles (the race sets it): a BTR waits for a tank that stands or rolls across its way.</summary>
     public Action<List<(Vector2 p,float r)>> Tanks;
-    readonly List<(Vector2 p,float r)> _tankCircles=new();
+    readonly List<(Vector2 p,float r)> _tankCircles=new(),_kozlikCircles=new();
+    /// <summary>The duty officer's Kozlik's circles (the race sets it). He stops for a BTR and a BTR stops for him, so one of them has to give way or the two would stand nose to nose for good: the BTR does (GiveWay).</summary>
+    public Action<List<(Vector2 p,float r)>> Kozlik;
+    /// <summary>A BTR waits this long for the Kozlik to go (s) before it gives way.</summary>
+    internal const float KozlikPatience=3f;
+    /// <summary>The air (m) between the hull at path metre s and the nearest of the circles (negative: inside one).</summary>
+    static float Gap(Patrol p,float s,List<(Vector2 p,float r)> circles)
+    {
+        if(circles.Count==0) return float.MaxValue;
+        Vector2 at=At(p,s,out Vector2 forward);float best=float.MaxValue;
+        for(int i=0;i<3;i++) {Vector2 c=at+forward*((i-1)*2.2f);foreach(var (q,r) in circles) best=Math.Min(best,c.DistanceTo(q)-r-1.45f);}
+        return best;
+    }
+    /// <summary>The speed for a Kozlik in the way: wait for him a moment, then creep on beside him where there is room, else back off along the loop until he has passed. Never through him.</summary>
+    float GiveWay(Patrol p,float target,Vector2 here,Vector2 heading,float dt)
+    {
+        bool inTheWay=false;
+        foreach(var (c,r) in _kozlikCircles)
+        {
+            Vector2 rel=c-here;float along=rel.Dot(heading),side=MathF.Abs(rel.X*heading.Y-rel.Y*heading.X);
+            if(along>-1f && along<11f+r && side<r+2.6f) {inTheWay=true;break;}
+        }
+        if(!inTheWay) {p.Held=0;return target;}
+        p.Held+=dt;
+        if(p.Held<KozlikPatience) return 0;
+        float now=Gap(p,p.S,_kozlikCircles);
+        bool beside=true;
+        for(float m=.5f;m<=12f && beside;m+=.5f) beside=Gap(p,p.S+m,_kozlikCircles)>.4f;
+        if(beside) return Math.Min(target,1.2f);
+        bool room=Gap(p,p.S-1.5f,_kozlikCircles)>=now-.05f && Gap(p,p.S-1.5f,_tankCircles)>1f && BlockerOverlap(p,p.S-1.5f)<=0f;
+        return room?-1.5f:0;
+    }
+    /// <summary>Test: puts a patrol at this path metre, rolling.</summary>
+    internal void TestPlace(int patrol,float s,float speed) {var p=_patrols[patrol];p.S=s;p.Speed=speed;p.State=0;p.FireWait=1e6f;}
     /// <summary>The BTR hulls' circles now (for the tanks: they steer clear of them and never drive into one).</summary>
     public void HullCircles(List<(Vector2 p,float r)> into)
     {
@@ -307,11 +341,13 @@ public partial class BtrPatrols : Node3D
             Vector2 rel=c-here;float along=rel.Dot(heading),side=MathF.Abs(rel.X*heading.Y-rel.Y*heading.X);
             if(along>-1f && along<11f+r && side<r+2.6f) {target=0;break;}
         }
+        _kozlikCircles.Clear();Kozlik?.Invoke(_kozlikCircles);
+        if(p.State<2 && target>0) target=GiveWay(p,target,here,heading,dt);
         // The player's car, the gulag truck and the people round it: the BTR stops short of them too, it drives through nothing.
         foreach(var s in GulagTruck.Solids)
         {
             Vector2 rel=s.Centre-here;float along=rel.Dot(heading),side=MathF.Abs(rel.X*heading.Y-rel.Y*heading.X);
-            if(along>-1f && along<9f+s.Radius && side<s.Radius+2.6f) {target=0;break;}
+            if(target>0 && along>-1f && along<9f+s.Radius && side<s.Radius+2.6f) {target=0;break;}
         }
         float rate=target<p.Speed?1.5f:.8f;
         p.Speed=Mathf.MoveToward(p.Speed,target,rate*dt);

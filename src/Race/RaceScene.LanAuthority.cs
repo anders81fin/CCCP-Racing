@@ -37,6 +37,7 @@ public partial class RaceScene
         public long Id;
         public LanEventOutbox Events=new();
         public LanMotionReport Report;          // the newest report not yet taken on
+        public float PoseAt=float.NaN, SnapAt=float.NegativeInfinity;      // the pose clock of the copy's state, and of its last snapshot
         public uint StateSeq;                   // the command sequence of the report the copy last took on
         public float ReportImpact;              // the hardest own-physics hit among the commands consumed this tick
         public readonly List<LanBreakClaim> Claims=new();
@@ -56,8 +57,29 @@ public partial class RaceScene
     readonly Dictionary<long,LanDriver> _lanParked=new();
     readonly List<byte[]> _lanMeshLog=new();      // every world mesh definition sent, for a comrade who comes back
     readonly List<DriverCommand> _lanInputs=new();
+    readonly List<Vector3> _lanCarSpots=new();      // where the cars are, for the world capture
     uint _lanSequence;
+    float _lanSimClock=float.NaN;
+    /// <summary>The pose clock in physics ticks: two ticks of one frame are a tick apart here, not at the same instant, so a car's steps along the road are even.
+    /// It follows the shared clock slowly, and jumps only after a real stall.</summary>
+    void LanSimClockTick(float dt)
+    {
+        float real=LanPoseClock;
+        _lanSimClock+=dt;
+        float error=real-_lanSimClock;
+        if(!float.IsFinite(error) || Math.Abs(error)>.1f) _lanSimClock=real;
+        else _lanSimClock+=error*.02f;
+    }
+    /// <summary>The time a car's snapshot carries: this machine's own car is now, a joined one is as old as its driver's report. Always rising.</summary>
+    float LanSnapTime(LanDriver d)
+    {
+        float t=d.Id==_net.MyId || !float.IsFinite(d.PoseAt) ? _lanSimClock : Math.Min(d.PoseAt,_lanSimClock+.05f);
+        return d.SnapAt=Math.Max(t,d.SnapAt+.001f);
+    }
     Snapshot _lanCorrection;
+    float _lanOwnSnapAt=float.NegativeInfinity;      // the host's time of the newest own-car snapshot taken in this race
+    /// <summary>Snapshots travel unordered: one that is not newer than the last one taken is dropped, also after that one was applied (an old lap count would count the lap twice).</summary>
+    internal static bool LanNewer(float time,ref float last) {if(!(time>last)) return false;last=time;return true;}
     int _lanContactCount, _lanInputCount;
     // Joined driver: the host's events for the own car, the scenery breaks claimed for the host, and what the log measures.
     readonly LanEventInbox _lanInbox=new();
@@ -82,7 +104,7 @@ public partial class RaceScene
     {
         double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-t0)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         _capSum+=ms;_capN++;if(ms>_capMax) _capMax=ms;
-        if((_capLogAt+=.05f)>=5f) {GD.Print($"lan-capture: {_capN} captures in 5 s, mean {_capSum/_capN:F1} ms, max {_capMax:F1} ms, actors {_actors.Count}; per call ms: walk {LanWorld.PhaseMs[0]/_capN:F1}, leaf loop {LanWorld.PhaseMs[1]/_capN:F1}, sounds {(LanWorld.PhaseMs[2]+LanWorld.PhaseMs[3])/_capN:F1}, lights {LanWorld.PhaseMs[4]/_capN:F1}, beacons+soot {LanWorld.PhaseMs[5]/_capN:F1}, pack+send {LanWorld.PhaseMs[6]/_capN:F1}");System.Array.Clear(LanWorld.PhaseMs);_capSum=_capMax=0;_capN=0;_capLogAt=0;}
+        if((_capLogAt+=.05f)>=5f) {GD.Print($"lan-capture: {_capN} captures in 5 s, {_net.WorldWire}, mean {_capSum/_capN:F1} ms, max {_capMax:F1} ms, actors {_actors.Count}; per call ms: walk {LanWorld.PhaseMs[0]/_capN:F1}, leaf loop {LanWorld.PhaseMs[1]/_capN:F1}, sounds {(LanWorld.PhaseMs[2]+LanWorld.PhaseMs[3])/_capN:F1}, lights {LanWorld.PhaseMs[4]/_capN:F1}, beacons+soot {LanWorld.PhaseMs[5]/_capN:F1}, pack+send {LanWorld.PhaseMs[6]/_capN:F1}");System.Array.Clear(LanWorld.PhaseMs);_capSum=_capMax=0;_capN=0;_capLogAt=0;}
     }
     readonly List<(ServiceMarker marker, Node parent)> _lanServiceMarkers=new();
     readonly List<CarSim> _lanCars=new();
@@ -157,7 +179,10 @@ public partial class RaceScene
     void LanWorldPacket(byte[] bytes,bool mesh)
     {
         if(_net.IsHost) return;
-        if(!InLanRace || _lanWorld==null) {if(_lanWorldPending.Count<20000) _lanWorldPending.Add((bytes,mesh));return;}
+        if(!InLanRace || _lanWorld==null) {
+            // Every state is whole: only the newest is worth keeping while the track loads; the meshes all are.
+            if(!mesh) _lanWorldPending.RemoveAll(p=>!p.mesh);
+            if(_lanWorldPending.Count<20000) _lanWorldPending.Add((bytes,mesh));return;}
         if(mesh) _lanWorld.MeshIn(bytes);else _lanWorld.StateIn(bytes,_track.Obstacles);
     }
     void LanEffectIn(Vector3 p,int kind)
@@ -180,7 +205,8 @@ public partial class RaceScene
 
     void LanAuthorityInit()
     {
-        _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanDrivers.Clear();_lanParked.Clear();_lanMeshLog.Clear();_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
+        _net?.ResetLinks();
+        _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanOwnSnapAt=float.NegativeInfinity;_lanDrivers.Clear();_lanParked.Clear();_lanMeshLog.Clear();_lanSimClock=float.NaN;_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
         _lanInbox.Reset();_lanClaims.Clear();_lanHeldWas=false;_lanPenaltyLeft=0;_lanPenaltyHeldWas=false;_lanContactEvents=0;_lanOwnPull=_lanHostGap=_lanTransferJump=0;_lanNonFinite=0;
         _lanWorld?.Free();_lanWorld=new LanWorld(this);
         _lanReadyCount=0;
@@ -188,6 +214,7 @@ public partial class RaceScene
         LanExtraWorld();
         if(_net.IsHost)
         {
+            _net.ResetWorldEncoder();
             foreach(long id in _lanReveal.Grid.Where(_net.Players.ContainsKey))
             {
                 // A joined car's copy breaks nothing by itself: it follows the driver's reports, and the driver claims what its own car broke (LanBreakClaims).
@@ -275,6 +302,8 @@ public partial class RaceScene
         catch(Exception e) when (e is System.IO.InvalidDataException or System.IO.EndOfStreamException or ArgumentException) {d.Car.RestoreNetwork(keep);return;}
         if(!d.Car.Pos.IsFinite() || !d.Car.Vel.IsFinite() || !d.Car.AngVel.IsFinite() || !d.Car.Rot.IsFinite()) {d.Car.RestoreNetwork(keep);return;}
         d.StateSeq=m.StateSeq;d.Adopted++;
+        // A report's own time, unless it is no credible one (a clock still settling).
+        d.PoseAt=m.PoseTime<=_lanSimClock+.05f && m.PoseTime>=_lanSimClock-.5f ? m.PoseTime : _lanSimClock;
         int reapplied=d.Events.Reapply(d.Car,m.EventAck);
         LanMotionProbeAdopted(d,m,reapplied);
     }
@@ -395,8 +424,8 @@ public partial class RaceScene
     void LanSnapshotIn(long id,Snapshot s)
     {
         if(!InLanRace) return;
-        if(id==_net.MyId) { if(_lanCorrection==null || s.Time>_lanCorrection.Time) _lanCorrection=s; }
-        else if(_remote.TryGetValue(id,out var remote)) remote.Buffer.Add(s);
+        if(id==_net.MyId) { if(LanNewer(s.Time,ref _lanOwnSnapAt)) _lanCorrection=s; }
+        else if(_remote.TryGetValue(id,out var remote)) remote.Buffer.Arrived(float.IsFinite(_lanSimClock)?_lanSimClock:LanPoseClock,s);
     }
     /// <summary>A comrade who dropped out of the race is back (LanSession.PlayerBack): the host gives him his car again, on the road and at rest; the others get his car again.</summary>
     void OnLanBack(long id,string name,int slot,long oldId)
@@ -405,11 +434,12 @@ public partial class RaceScene
         if(_remote.Remove(oldId,out var old)) old.Free();
         if(_net.IsHost && _lanParked.Remove(oldId,out var d))
         {
-            d.Id=id;d.Events=new LanEventOutbox();d.EventStamp=0;d.Pending.Clear();d.Report=null;d.StateSeq=0;d.Ack=0;d.LastInput=LanSession.Now;
+            d.Id=id;d.Events=new LanEventOutbox();d.EventStamp=0;d.Pending.Clear();d.Report=null;d.StateSeq=0;d.Ack=0;d.PoseAt=float.NaN;d.LastInput=LanSession.Now;
             d.Claims.Clear();d.ClaimedAt.Clear();d.Held=false;d.NewEvent=false;d.DPos=d.DVel=d.DAng=Vector3.Zero;d.ContactHit=0;
             d.Last=new DriverCommand {Brake=1,Handbrake=1};
             _lanDrivers[id]=d;
             foreach(var mesh in _lanMeshLog) _net.SendMeshTo(id,mesh);
+            _net.RefreshWorld();
             if(!d.Finished && !d.Health.Dead) LanPutOnRoad(d,false);
             LanLog($"{name} is back: driver {oldId} -> {id}, lap {d.Timer.LapsDone}");
         }
@@ -512,6 +542,7 @@ public partial class RaceScene
     void LanAuthorityPhysics(float dt)
     {
         _fx.CollectSources = _net.IsHost;
+        LanSimClockTick(dt);
         LanContactProbeTick();
         bool racing=_state==State.Racing && _net.State==LanSession.Phase.Race;
         var command=DriverCommand.Of(_car,++_lanSequence,_horn.Pressed);
@@ -590,6 +621,7 @@ public partial class RaceScene
             }
             _maxImpact=own.Impact;_impactMaterial=own.Material;_impactBroke=own.ImpactBroke;TickActors(dt,false,true);
             foreach(var d in drivers) {
+                d.PoseAt+=dt;      // the copy drove on for this tick
                 _wood.Smash(d.Car);
                 if(d.Id!=_net.MyId) {LanAccumulate(d);LanIssueNudge(d);}      // one numbered event for this tick's contacts, babushkas, fences, blasts
                 if(racing) {
@@ -616,7 +648,7 @@ public partial class RaceScene
             foreach(var (id,d) in _lanDrivers) if(id!=_net.MyId && (d.NewEvent || snapTick)) LanSendCarEvents(d);
             LanMotionProbeHost();
             if(snapTick) foreach(var (id,d) in _lanDrivers) {
-                var snap=Snapshot.Of(d.Car,LanPoseClock,d.Impact,d.Timer.LapsDone,d.Timer.NextGate,d.Timer.Progress,d.Finished);
+                var snap=Snapshot.Of(d.Car,LanSnapTime(d),d.Impact,d.Timer.LapsDone,d.Timer.NextGate,d.Timer.Progress,d.Finished);
                 snap.GridReadyCount=_lanReadyCount;
                 snap.BrokenHeadlights=d.BrokenHeadlights;
                 snap.WorldLightProgress=_lanSharedLightProgress;
@@ -624,9 +656,9 @@ public partial class RaceScene
                 snap.LapTime=Math.Max(0,LanRaceClock-d.Total);snap.LastLap=d.LastLap;snap.BestLap=d.Best;
                 LanMotionProbeSnapshot(d,snap);
                 _net.SendSnapshot(id,snap);
-                if(id!=_net.MyId && _remote.TryGetValue(id,out var rc)) rc.Buffer.Add(snap);
+                if(id!=_net.MyId && _remote.TryGetValue(id,out var rc)) rc.Buffer.Arrived(_lanSimClock,snap);
             }
-            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;long capT0=System.Diagnostics.Stopwatch.GetTimestamp();_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>{if(mesh) _lanMeshLog.Add(bytes);_net.SendWorld(bytes,mesh);},_fx.TakeSootSources(LanNearDriver));LanCaptureProbe(capT0);}
+            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;long capT0=System.Diagnostics.Stopwatch.GetTimestamp();_lanCarSpots.Clear();foreach(var d in _lanDrivers.Values) _lanCarSpots.Add(d.Car.Pos);_lanWorld.Cars=_lanCarSpots;_lanWorld.RawOut??=raw=>_net.SendWorldState(raw);_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>{if(mesh) _lanMeshLog.Add(bytes);_net.SendWorld(bytes,mesh);},_fx.TakeSootSources(LanNearDriver));LanCaptureProbe(capT0);}
         }
         else
         {
@@ -685,7 +717,7 @@ public partial class RaceScene
             {
                 double now=LanSession.Now;
                 _lanClaims.RemoveAll(c=>c.until<now);
-                var motion=new LanMotionReport {StateSeq=command.Sequence,EventAck=_lanInbox.Applied,State=_car.NetworkState()};
+                var motion=new LanMotionReport {StateSeq=command.Sequence,EventAck=_lanInbox.Applied,PoseTime=_lanSimClock,State=_car.NetworkState()};
                 foreach(var (claim,_) in _lanClaims) if(motion.Claims.Count<LanMotionReport.MaxClaims) motion.Claims.Add(claim);
                 _net.SendInputs(_lanInputs,motion);
             }
@@ -711,10 +743,18 @@ public partial class RaceScene
         _lapClock=_timer.LapTime;
         foreach(var rc in _remote.Values)
         {
-            float time=rc.Buffer.PresentationTime(LanPoseClock,_car.Pos);
-            rc.Buffer.Apply(time,rc.Puppet,dt,ref rc.AppliedTime);
-            if(_net.IsHost && _lanDrivers.TryGetValue(rc.Id,out var actual))
-            {rc.Puppet.Pos=actual.Car.Pos;rc.Puppet.Rot=actual.Car.Rot;rc.Puppet.Vel=actual.Car.Vel;}
+            bool copy=_net.IsHost && _lanDrivers.ContainsKey(rc.Id);
+            rc.Buffer.AdvanceLag(dt);
+            float time=rc.Buffer.PresentationTime(_lanSimClock,_car.Pos);
+            rc.Buffer.Apply(time,rc.Puppet,dt,ref rc.AppliedTime,copy?null:rc.Smooth);
+            if(copy)
+            {
+                // The host draws its physical copy; what a late report corrects in it melts away on screen only.
+                var actual=_lanDrivers[rc.Id].Car;
+                var pos=actual.Pos;var rot=actual.Rot.GetRotationQuaternion();
+                rc.Smooth.Step(ref pos,ref rot,actual.Vel,dt);
+                rc.Puppet.Pos=pos;rc.Puppet.Rot=new Basis(rot);rc.Puppet.Vel=actual.Vel;
+            }
             rc.TickEngine(dt);_fx.Emit(rc.Puppet,dt,rc.FxSlot);
             LanCarSmoke(rc.Puppet,rc.Fuel,rc.FxSlot,dt);
         }

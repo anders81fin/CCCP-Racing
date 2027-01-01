@@ -18,7 +18,7 @@ public partial class RaceScene
     void LoadStepsBegin()
     {
         _loadSteps = 0;
-        _loadCard = !ViewerMode && TrackLoadingScreen.Active is { IsLan: false } card ? card : null;
+        _loadCard = !ViewerMode && TrackLoadingScreen.Active is {} card ? card : null;
         _loadCard?.ReportBuild(0f);
     }
 

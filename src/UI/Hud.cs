@@ -179,6 +179,7 @@ public partial class Hud : Control
         if (LoadingTrack) { DrawLoadingTrack(); return; }
         // The launch replay gets an uninterrupted video-only lead-in after the cover closes.
         if (StartupVideoOnly) return;
+        if (PortraitOn) { DrawPortrait(); return; }      // HudHeroPortrait.cs: a driver, HERO OF THE STATE, over the archive
         if (GalleryOn) { DrawGallery(); return; }      // HudSputnikGallery.cs: a driver's Sputnik gallery over the archive
         if (DuckOn) { DrawDuck(); return; }      // HudDuck.cs: the duck ceremony on the dacha's pier
         if (SpOn) { DrawSputnik(); return; }      // HudSputnik.cs: the test pilots' ceremonies
@@ -191,6 +192,7 @@ public partial class Hud : Control
             return;
         }
         if (!Clean && !School && Mode is HudMode.Race or HudMode.Paused) DrawLensFx();      // HudLens.cs: summer on the glass, under the panels
+        if (!Clean && !School && Mode == HudMode.Race) DrawNormPressure();      // HudNormPressure.cs: the last norm's red edge
         switch (Mode)
         {
             case HudMode.Title: if (!Clean) DrawTitle(); break;

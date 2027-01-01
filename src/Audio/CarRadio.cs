@@ -52,6 +52,8 @@ public partial class CarRadio : Node
     public string StationName(int i) => _stations[i].name;
     public AudioStream StationStream(int i) => ResourceLoader.Load<AudioStream>(_stations[i].path);
     public bool On => _on;
+    /// <summary>The last norm's last lap turns the music down (dB, 0: not); the saved volume is not touched.</summary>
+    public float DuckDb { get => _radio?.DuckDb ?? 0f; set { if (_radio != null) _radio.DuckDb = value; } }
     public int Volume => _volume;
 
     /// <summary>The menu's theme song is playing on repeat (the last norm of a rally): the player has not changed the song.</summary>

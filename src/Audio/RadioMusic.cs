@@ -59,6 +59,8 @@ public partial class RadioMusic : Node
     public float Interference;
     /// <summary>0..1 while the radar beam sweeps across the receiver: a harsh buzz burst.</summary>
     public float Sweep;
+    /// <summary>The game turns the music down for a moment (dB, 0: not); the player's own volume stays what it is.</summary>
+    public float DuckDb;
     float _intFade = 1f, _intFadeTarget = 1f, _intFadeTimer, _dropLeft, _nextDrop = 1f;
     double _warblePhase, _hetPhase, _buzzPhase;
     float _buzz;
@@ -251,8 +253,8 @@ public partial class RadioMusic : Node
         if (_offBurst > 0f) bad = 1f;
         float radar = UpdateInterference(dt);
         float musicLevel = _fade * (1f - 0.85f * bad) * _flutter * tuneGain * radar;
-        _music.VolumeDb = Mathf.LinearToDb(Math.Max(musicLevel, 0.0001f)) + VolumeDb;
-        _static.VolumeDb = Mathf.LinearToDb(Math.Max(Math.Max(_fade, _offBurst > 0 ? 1f : 0f), 0.0001f)) + VolumeDb;
+        _music.VolumeDb = Mathf.LinearToDb(Math.Max(musicLevel, 0.0001f)) + VolumeDb + DuckDb;
+        _static.VolumeDb = Mathf.LinearToDb(Math.Max(Math.Max(_fade, _offBurst > 0 ? 1f : 0f), 0.0001f)) + VolumeDb + DuckDb;
 
         FillStatic(bad);
     }

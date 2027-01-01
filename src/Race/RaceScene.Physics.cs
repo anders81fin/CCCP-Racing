@@ -75,7 +75,7 @@ public partial class RaceScene
     /// <summary>What follows the control choice: the LAN authority (False: it took the tick over), the cleanups of the chase, the mechanic hold and the fuel.</summary>
     bool PreStepSpecials(float dt)
     {
-        if(InLanRace) {LanAuthorityPhysics(dt); return false;}
+        if(InLanRace) {if(_kozlik!=null) _kozlik.GunAllowed=_kozlik.BerserkAllowed=false; LanAuthorityPhysics(dt); return false;}
         GaiChaseTick(dt);
         bool held = _state == State.Racing && (_drunks is { HoldsCar: true } || AutographHolds);
         if (held)

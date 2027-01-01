@@ -284,6 +284,7 @@ public partial class RaceScene
         _kozlikAll.Init(_track, _fx, _jetsAll, _busAll, _track.Center.Length * 0.45f);
         if (_booting) await LoadingFrame();      // LOADSLICES
         _kozlikAll.StrikeAircraft = _hindsAll;
+        JetsWatchTraffic();
         int ploughObs = _track.Obstacles.Count;
         if (def.Ploughs.Count > 0)
         {
@@ -293,7 +294,7 @@ public partial class RaceScene
             _ploughsAll.ConcreteWarning += () => _hud.Alert("MIXER DRIVER'S REVENGE",
                 "FRESH CONCRETE AHEAD • KEEP CLEAR OF THE CHUTE", 4f, Hud.Gold, urgent: true);
             if (_booting) await LoadingFrame();      // LOADSLICES
-            _jetsAll.Ploughs = _ploughsAll;
+            JetsWatchTraffic();
         }
         int columnObs = _track.Obstacles.Count;
         if (def.Column is { } col)
@@ -322,7 +323,11 @@ public partial class RaceScene
                 if (_booting) await LoadingFrame();
         }
         if(_trackId=="bonus") { _campGate=new CampGate {Name="CampGate"};AddChild(_campGate);_campGate.Init(_track);_campGate.Opened+=()=>_hud.Show("THE GUARD RAISES THE BARRIER","DRIVE THROUGH OR BREAK IT",2.5f,Hud.Gold,Prio.Nice); }
-        if (_tanksAll != null && _btrAll != null) { _tanksAll.Movers = _btrAll.HullCircles; _btrAll.Tanks = _tanksAll.HullCircles; }      // (tanks and BTRs steer clear of each other; neither drives through the other)
+        // The duty officer's Kozlik too: the tanks and the BTRs steer round him and stop for him, as he does for them, standing or moving (a tank rolled through him on Poligon 17, 2027-01-01).
+        void KozlikCircles(System.Collections.Generic.List<(Vector2 p, float r)> into) { if (_kozlikAll != null) foreach (var c in _kozlikAll.HullCircles()) into.Add(c); }
+        if (_tanksAll != null) _tanksAll.Movers = into => { _btrAll?.HullCircles(into); KozlikCircles(into); };
+        if (_btrAll != null) { _btrAll.Tanks = into => _tanksAll?.HullCircles(into); _btrAll.Kozlik = KozlikCircles; }      // (a BTR gives way to him after a moment: BtrPatrols.GiveWay)
+        if (_kozlikAll != null) { int btrFrom = btrObs, btrTo = _track.Obstacles.Count; _kozlikAll.VehicleObstacle = i => i >= tankObs && i < actorObsEnd || i >= btrFrom && i < btrTo; }
         int dynamicObstaclesEnd = _track.Obstacles.Count;
         InitSpeedTrap(def); // Build before the world-tape index; its own replay hook parks its two knockable slots.
         if (_track.Props.Exists(p => p.Type == "checkpoint")) { _dosimetrist = ZoneDosimetrist.Build(_track); AddChild(_dosimetrist); }      // (after every listed actor's obstacle range, like the speed trap: no listed slot moves; a tape actor with the same kind of parking hook)

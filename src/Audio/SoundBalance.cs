@@ -32,6 +32,8 @@ public static class SoundBalance
         AudioMix.SetTrim(AudioMix.Diesel, world);
         AudioMix.SetTrim(AudioMix.Jet, world);
         AudioMix.SetTrim(AudioMix.Boom, world);
+        AudioMix.SetTrim(AudioMix.Truck, world);
+        AudioMix.SetTrim(AudioMix.Heart, Db(Levels[Alerts]));
         AudioMix.SetTrim(AudioMix.Warning, Db(Levels[Alerts]));      // the dosimeter, the missile warning, the co-driver
     }
 

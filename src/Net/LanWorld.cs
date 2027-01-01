@@ -48,9 +48,10 @@ public sealed class LanWorld
         foreach(Node child in _root.GetChildren()) {if(child is Node3D n) n.Hide();child.QueueFree();}
         _replicas.Clear();_targets.Clear();_sounds.Clear();_lights.Clear();_beacons.Clear();_audible.Clear();Soot.Clear();
     }
-    static byte[] Pack(byte[] b) { using var m=new MemoryStream(); using(var z=new BrotliStream(m,CompressionLevel.Fastest,true)) z.Write(b); return m.ToArray(); }
-    static byte[] Unpack(byte[] b)
+    internal static byte[] Pack(byte[] b) { using var m=new MemoryStream(); using(var z=new BrotliStream(m,CompressionLevel.Fastest,true)) z.Write(b); return m.ToArray(); }
+    internal static byte[] Unpack(byte[] b)
     {
+        if(LanWorldDelta.IsRaw(b)) return LanWorldDelta.RawBody(b);
         using var z=new BrotliStream(new MemoryStream(b),CompressionMode.Decompress);
         using var m=new MemoryStream(); var buffer=new byte[8192]; int n;
         while((n=z.Read(buffer))>0) { if(m.Length+n>32*1024*1024) throw new InvalidDataException("world limit"); m.Write(buffer,0,n); }
@@ -103,9 +104,24 @@ public sealed class LanWorld
         int n=node.GetChildCount();
         for(int i=0;i<n;i++) Walk(node.GetChild(i),leafOk,lightOk,beaconOk);
     }
+    /// <summary>The cars of the race (host): a part far from all of them is read only every second or fourth capture, in turns. Null or empty: every part every time.</summary>
+    public IReadOnlyList<Vector3> Cars;
+    /// <summary>Host of a race: takes the whole state uncompressed (LanWorldDelta makes the packet); without it the compressed state goes to send.</summary>
+    public Action<byte[]> RawOut;
+    sealed class Read { public int Id,Mesh;public bool Visible;public Transform3D At; }
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<MeshInstance3D,Read> _reads=new();
+    int _captures;
+    /// <summary>A part this far from the nearest car is read every n:th capture.</summary>
+    int ReadEvery(Vector3 p)
+    {
+        if(Cars==null || Cars.Count==0) return 1;
+        float near=float.MaxValue;
+        foreach(var c in Cars) {float dx=c.X-p.X,dz=c.Z-p.Z;near=Math.Min(near,dx*dx+dz*dz);}
+        return near<LanWorldDelta.Middle*LanWorldDelta.Middle?1:near<LanWorldDelta.Far*LanWorldDelta.Far?2:LanWorldDelta.FarEvery;
+    }
     public void Capture(IEnumerable<Node3D> roots, IReadOnlyList<Obstacle> obstacles, IEnumerable<int> slots, Action<byte[],bool> send, IReadOnlyList<TyreEffects.SootSource> soot=null)
     {
-        Ph(-1);
+        Ph(-1);_captures++;
         // One walk of the actors' trees finds every mesh, sound, light and beacon; the lists are reused for a few captures (a node added since shows up within 0.2 s).
         if(_cacheAge--<=0 || _cLeaves==null) {WalkAll(roots);_cacheAge=3;}
         var leaves=_cLeaves;
@@ -115,7 +131,14 @@ public sealed class LanWorld
         w.Write(0);int written=0;
         foreach(var leaf in leaves)
         {
-            if(!GodotObject.IsInstanceValid(leaf) || leaf.Mesh==null) continue;
+            if(!GodotObject.IsInstanceValid(leaf)) continue;
+            if(_reads.TryGetValue(leaf,out var read) && (read.Id+_captures)%ReadEvery(read.At.Origin)!=0)
+            {
+                written++;w.Write(read.Id);w.Write(read.Mesh);w.Write(read.Visible);
+                V(w,read.At.Basis.X);V(w,read.At.Basis.Y);V(w,read.At.Basis.Z);V(w,read.At.Origin);
+                continue;
+            }
+            if(leaf.Mesh==null) continue;
             written++;
             if(!_nodeIds.TryGetValue(leaf.GetInstanceId(),out int id)) _nodeIds[leaf.GetInstanceId()]=id=_nextNode++;
             Mesh mesh=leaf.Mesh;
@@ -152,8 +175,11 @@ public sealed class LanWorld
                 if(!LegacyLayout) WriteMaterialTrailer(mw,leaf,surfaceMaterials);
                 send(Pack(ms.ToArray()),true);
             }
-            w.Write(id); w.Write(mid); w.Write(leaf.IsVisibleInTree());
-            var t=leaf.GlobalTransform; V(w,t.Basis.X);V(w,t.Basis.Y);V(w,t.Basis.Z);V(w,t.Origin);
+            bool shown=leaf.IsVisibleInTree();
+            w.Write(id); w.Write(mid); w.Write(shown);
+            var t=leaf.GlobalTransform;
+            if(Cars!=null) {read??=_reads.GetOrCreateValue(leaf);read.Id=id;read.Mesh=mid;read.Visible=shown;read.At=t;}
+            V(w,t.Basis.X);V(w,t.Basis.Y);V(w,t.Basis.Z);V(w,t.Origin);
         }
         w.Flush();long after=stream.Position;stream.Position=0;w.Write(written);w.Flush();stream.Position=after;
         Ph(1);var indices=new List<int>(slots); w.Write(indices.Count);
@@ -195,7 +221,7 @@ public sealed class LanWorld
             w.Write(SootTrailer);w.Write(soot?.Count ?? 0);
             if(soot!=null) foreach(var s in soot) {V(w,s.Pipe);V(w,s.Back);V(w,s.Vel);w.Write(s.Throttle);w.Write(s.Power);w.Write(s.Kerosene);}
         }
-        Ph(5);send(Pack(stream.ToArray()),false);Ph(6);
+        Ph(5);if(RawOut!=null) RawOut(stream.ToArray());else send(Pack(stream.ToArray()),false);Ph(6);
     }
     /// <summary>The render state the original layout lacked: an alpha texture on an opaque-looking colour (the jet crash's scorch) was
     /// drawn as a solid slab, and additive, billboard, fog and depth settings were lost.</summary>
@@ -354,13 +380,15 @@ public sealed class LanWorld
     Node3D Target(int id)=>_replicas.TryGetValue(id,out var m)?m:_lights.TryGetValue(id,out var l)?l:_beacons.TryGetValue(id,out var b)?b:null;
     public bool AtTargets()=>_targets.All(k=>{Node3D n=Target(k.Key);return n==null || n.GlobalTransform.IsEqualApprox(k.Value);});
     public void Snap() {foreach(var (id,t) in _targets) {Node3D n=Target(id);if(n!=null) n.GlobalTransform=t;}}
-    public void Frame(float dt)
+    /// <summary>eye: the viewer; parts far from it come less often (ReadEvery) and are drawn softer, so they glide instead of stepping.</summary>
+    public void Frame(float dt,Vector3? eye=null)
     {
-        float blend=1-MathF.Exp(-dt*35);
+        float near=1-MathF.Exp(-dt*35),soft=1-MathF.Exp(-dt*12);
         foreach(var (id,t) in _targets) {
             Node3D n=Target(id);
             if(n==null) continue;
             // Scaling and rotor poses may not form a rotation basis; direct basis avoids invalid quaternion interpolation.
+            float blend=eye is {} e && e.DistanceSquaredTo(t.Origin)>LanWorldDelta.Middle*LanWorldDelta.Middle?soft:near;
             var old=n.GlobalTransform;
             n.GlobalTransform=new Transform3D(new Basis(old.Basis.X.Lerp(t.Basis.X,blend),old.Basis.Y.Lerp(t.Basis.Y,blend),old.Basis.Z.Lerp(t.Basis.Z,blend)),old.Origin.DistanceSquaredTo(t.Origin)>100?t.Origin:old.Origin.Lerp(t.Origin,blend));
         }

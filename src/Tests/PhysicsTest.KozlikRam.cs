@@ -101,8 +101,81 @@ public partial class PhysicsTest
     /// The duty officer's fine is a real rear-end collision. His three obstacle circles carry his id and part, the car's collision response notes every contact with them (the response itself, no extra shove),
     /// and the fine begins on the tick that his FRONT strikes the car's REAR while he drives into it: not on the distance, not at a side-swipe, not at a head-on, not at another obstacle's blow, and not twice.
     /// </summary>
+    /// <summary>The bear loses his temper at any touch of the car outside a chase: into his side, his rear, his front, a light scrape, on patrol and parked in the ambush (the owner could not make it happen, 2027-01-01).</summary>
+    void KozlikTouchTest()
+    {
+        foreach (bool parked in new[] { false, true })
+        foreach (var (name, fromAngle, speed) in new[] { ("rear", 180f, 12f), ("side", 90f, 8f), ("front", 0f, 8f), ("a tap on the side", 90f, 1.5f), ("a tap on the rear", 180f, 1.5f) })
+        {
+            var track = TrackBuilder.Build(TrackDef.Load("res://tracks/ilyich.json"));
+            var fx = new TyreEffects(); fx.Init(track); AddChild(fx);
+            var patrol = new KozlikPatrol { BerserkAllowed = true }; AddChild(patrol);
+            patrol.Init(track, fx, null, null, 0);
+            patrol.AddTrapSpot(150, 1);
+            int at = RamStraight(track);
+            if (parked) patrol.GuardAtTrap(); else { patrol.StartS = at; patrol.Reset(); patrol.Tick(RamDt, null, 0); }
+            // The car comes at him from that side of his own body, fast enough to catch him when he drives.
+            Vector2 f = patrol.Forward2D, from = f.Rotated(Mathf.DegToRad(fromAngle));
+            Vector2 start = patrol.Position2D + from * (fromAngle is 90f ? 3.4f : 5.2f), vel = -from * speed + (parked ? Vector2.Zero : f * patrol.Speed);
+            var car = new CarSim(new CarParams(), track) { Obstacles = track.Obstacles };
+            SchoolScript.SetRolling(car, track, start, -from, speed);
+            bool went = false, touched = false;
+            for (int tick = 0; tick < 240 && !went; tick++)
+            {
+                car.SetControls(false, false, 0f, false);
+                if (!touched) car.Vel = new Vector3(vel.X, car.Vel.Y, vel.Y);      // (rolled into him, whatever the tyres say)
+                float impact = 0f;
+                for (int sub = 0; sub < 2; sub++) { car.Step(RamDt / 2f); impact = Math.Max(impact, car.LastImpact); }
+                touched |= car.Contacts.Any(c => c.Source == patrol.Source);
+                patrol.Tick(RamDt, car, impact);
+                went = patrol.Berserk;
+            }
+            Check(touched && went, $"Kozlik touch, {(parked ? "in the ambush" : "on patrol")}, {name}: the bear loses his temper (touched {touched}, berserk {went})");
+            patrol.Reset(); Check(!patrol.Berserk, "Kozlik touch: a new run finds him calm");
+            RemoveChild(patrol); patrol.Free(); RemoveChild(fx); fx.Free();
+        }
+    }
+
+    /// <summary>The bear shoots whenever the car is in range and in sight: also far off the Kozlik's nose (bends) and while it brakes for a bend; not through a house, and not at a car that has stopped.</summary>
+    void KozlikFireTest()
+    {
+        (int rounds, bool hold) Run(float angle, float dist, Func<int, float> speed, bool wall)
+        {
+            var track = TrackBuilder.Build(TrackDef.Load("res://tracks/ilyich.json"));
+            track.Obstacles.Clear();
+            var fx = new TyreEffects(); fx.Init(track); AddChild(fx);
+            var patrol = new KozlikPatrol(); AddChild(patrol);
+            patrol.Init(track, fx, null, null, 0);
+            int at = RamStraight(track);
+            patrol.TestStartChaseOnRoad(at, 0f, 0f, 1f); patrol.GunAllowed = true;
+            var car = new CarSim(new CarParams(), track) { Obstacles = track.Obstacles };
+            int wallAt = track.Obstacles.Count; if (wall) track.Obstacles.Add(default);
+            for (int tick = 0; tick < 60 * 4; tick++)
+            {
+                Vector2 f = patrol.Forward2D, to = f.Rotated(Mathf.DegToRad(angle)), p = patrol.Position2D + to * dist;
+                SchoolScript.SetRolling(car, track, p, f, speed(tick));
+                if (wall) track.Obstacles[wallAt] = new Obstacle(patrol.Position2D + to * dist * 0.5f, 3f);
+                patrol.Tick(RamDt, car, 0f);
+            }
+            var r = (patrol.RoundsFired, patrol.HoldingFire);
+            patrol.Reset(); RemoveChild(patrol); patrol.Free(); RemoveChild(fx); fx.Free();
+            return r;
+        }
+        foreach (float angle in new[] { 0f, 60f, -100f })
+            Check(Run(angle, 15f, _ => 20f, false).rounds > 5, $"Kozlik fire: the car in sight {angle:F0} degrees off his nose is shot at");
+        var bend = Run(50f, 15f, t => Math.Max(9f, 28f - t * 0.2f), false);
+        Check(bend.rounds > 5 && !bend.hold, $"Kozlik fire: braking for a bend does not silence him ({bend.rounds} rounds)");
+        Check(Run(0f, 15f, _ => 20f, true).rounds == 0, "Kozlik fire: not through a house");
+        Check(Run(0f, 15f, _ => 1f, false).hold, "Kozlik fire: a car that has stopped is not shot at");
+        Check(Run(0f, 95f, _ => 20f, false).rounds == 0, "Kozlik fire: not out of range");
+        Check(!RaceScene.FireAdvice(true).Contains("STOP") && !RaceScene.LauncherAdvice(true).Contains("STOP") && RaceScene.FireAdvice(false).Contains("STOP") && RaceScene.LauncherAdvice(false).Contains("STOP"),
+            "Kozlik fire: the warnings advise stopping in an ordinary chase only, never with a bear gone wild");
+    }
+
     void KozlikRamTest()
     {
+        KozlikTouchTest();
+        KozlikFireTest();
         KozlikDoseHoldTest();
         float mass = new CarParams().Mass;
 

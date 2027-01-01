@@ -19,7 +19,7 @@ namespace CCCPRacing.Track;
 /// </summary>
 public partial class GulagTruck : Node3D
 {
-    public enum Phase { Idle, Approach, Board, Leave, Gone }
+    public enum Phase { Idle, Waiting, Approach, Board, Leave, Gone }
 
     const float TruckScale = 1.25f;            // exaggerated to read from the chase camera
     const float ApproachFrom = 46f;       // metres of road behind the car
@@ -56,7 +56,7 @@ public partial class GulagTruck : Node3D
     /// <summary>The solids a vehicle must not drive through, but its own (owner: the Kozlik's ghost circles) and, if it says so, not the cars (the Kozlik on a car's tail).</summary>
     public static IEnumerable<Solid> SolidsFor(object owner, bool cars = true)
     {
-        if (_onRoad is { Active: true } g) foreach (var s in g.SolidList()) yield return s;
+        if (_onRoad is { OnRoad: true } g) foreach (var s in g.SolidList()) yield return s;
         if (cars) foreach (var c in MoverBlockers.Cars) yield return new Solid(c.Centre, c.Radius, c.Velocity);      // (the player's car: nothing drives through it either)
         foreach (var gh in MoverBlockers.Ghosts) if (!ReferenceEquals(gh.Key, owner)) foreach (var c in gh.Value) yield return new Solid(c.Centre, c.Radius, c.Velocity);
     }
@@ -78,7 +78,7 @@ public partial class GulagTruck : Node3D
     }
 
     /// <summary>The truck's body circles where it stands now (empty when it is not on the road).</summary>
-    public static IEnumerable<Vector2> Body => _onRoad is { Active: true } g ? g.BodyCentres() : Array.Empty<Vector2>();
+    public static IEnumerable<Vector2> Body => _onRoad is { OnRoad: true } g ? g.BodyCentres() : Array.Empty<Vector2>();
     public const float BodyRadius = BodyR;
 
     static readonly Obstacle Away = new(new Vector2(-1e4f, -1e4f), 0.1f);
@@ -151,6 +151,10 @@ public partial class GulagTruck : Node3D
     public Phase State => _phase;
     public bool Active => _phase is Phase.Approach or Phase.Board or Phase.Leave;
     public bool Gone => _phase == Phase.Gone;
+    /// <summary>It stands at the line on the last norm's last lap, nobody sent for yet (GulagTruck.Waiting.cs).</summary>
+    public bool Waiting => _phase == Phase.Waiting;
+    /// <summary>Its body is in the world: nothing drives through it.</summary>
+    bool OnRoad => Active || Waiting;
     public bool Leaving => _phase == Phase.Leave;
     public bool Boarding => _phase == Phase.Board;
     public float LeaveTime => _phase == Phase.Leave ? _timer : 0f;
@@ -191,11 +195,15 @@ public partial class GulagTruck : Node3D
         _bulletTrace.Visible = false;
         _sound = new DieselSound { BaseRate = 11f, RatePerSpeed = 3f, Body = 0.05f };
         _model.AddChild(_sound);
+        _sound.Bus = AudioMix.BusFor(AudioMix.Truck);      // (its own group: heard when the last norm's last metres go quiet)
+        InitWaiting();
     }
 
     public void Reset()
     {
         _phase = Phase.Idle;
+        _tailgate.Rotation = Vector3.Zero;
+        Loud(false);
         ParkCircles();
         _muzzleFlash.Visible = _bulletTrace.Visible = false;
         WarningShots = 0;
@@ -214,6 +222,8 @@ public partial class GulagTruck : Node3D
     public void Call(CarSim car)
     {
         _arrestCar = car;
+        Loud(false);
+        bool waited = Waiting;
         WarningShots = 0;
         _shotAge = 10;
         Vector2 c = new(car.Pos.X, car.Pos.Z);
@@ -226,7 +236,8 @@ public partial class GulagTruck : Node3D
         Vector2 lane = right * (right.Y > 0 ? -Beside : Beside);
 
         _path.Clear();
-        for (int k = (int)ApproachFrom; k >= 16; k -= 3)
+        int from = waited ? FromWaiting(_carIndex) : -1;
+        for (int k = from > 0 ? from : (int)ApproachFrom; k >= 16; k -= 3)
             _path.Add(InLane((_carIndex - k + n) % n));
         // Off the road past the car, if the ground there is free of anything solid (the labour camp's huts, towers and wire, a building,
         // a wreck): a ZIL-131 goes anywhere, but not over a barracks. Otherwise it keeps to its lane and stops on the road short of the car.
@@ -248,7 +259,8 @@ public partial class GulagTruck : Node3D
         _s = 0;
         _pos = _path[0];
         _yaw = TrackData.YawFor((_path[1] - _path[0]).Normalized());
-        _speed = TopSpeed * 0.8f;
+        _speed = from > 0 ? 0f : TopSpeed * 0.8f;
+        if (from > 0) _yaw = _waitYaw;
         _phase = Phase.Approach;
         _timer = _t0 = 0;
         _model.Visible = true;
@@ -279,7 +291,7 @@ public partial class GulagTruck : Node3D
 
     public void Tick(float dt, CarSim car)
     {
-        if (_phase is Phase.Idle or Phase.Gone) return;
+        if (_phase is Phase.Idle or Phase.Waiting or Phase.Gone) return;
         _shotAge += dt;
         _muzzleFlash.Visible = _shotAge < 0.10f;
         _bulletTrace.Visible = _shotAge < 0.055f;
@@ -706,7 +718,7 @@ public partial class GulagTruck : Node3D
 
     void Exhaust(float dt)
     {
-        Vector3 pipe = _model.GlobalTransform * (new Vector3(1.05f, 3.05f, -0.4f) * TruckScale);
+        Vector3 pipe = _model.GlobalTransform * SootPipe;
         Vector3 fwd = -_model.GlobalTransform.Basis.Z.Normalized();
         // the player's diesel smoke, a lorry's big engine
         _fx.EngineSoot(pipe, -fwd, fwd * _speed, Mathf.Clamp(_speed / 8f, 0.25f, 1f), 2.2f, ref _soot, dt);

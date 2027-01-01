@@ -60,6 +60,7 @@ public partial class RaceScene
     {
         _showFiles = _filesErase = _filesAtLaunch = false;
         _galleryOpen = false; _hud.GalleryOn = false;
+        PortraitDrop();
         _overlayExitFrame = Engine.GetProcessFrames();
         _hud.Mode = HudMode.Title;
     }
@@ -90,6 +91,7 @@ public partial class RaceScene
         if (!_showFiles) return false;
         if (_hud.StartupArchivePending) return true;
         if (GalleryInput(e)) return true;      // RaceScene.SputnikGallery.cs: a driver's Sputnik gallery over the files
+        if (PortraitInput(e)) return true;      // RaceScene.HeroPortrait.cs: the driver's portrait over the files
         if (Engine.GetProcessFrames() <= _overlayFrame || _askName) return true;
         bool Is(Key k1, Key k2, JoyButton b) => e is InputEventKey { Pressed: true, Echo: false } k && (k.Keycode == k1 || k.Keycode == k2)
             || e is InputEventJoypadButton { Pressed: true } j && j.ButtonIndex == b;
@@ -115,6 +117,7 @@ public partial class RaceScene
         else if (Is(Key.Down, Key.S, JoyButton.DpadDown)) _filesSel = (_filesSel + 1) % PlayerFiles.Count;
         else if (Is(Key.R, Key.R, JoyButton.RightShoulder) && sel.Used) { OpenFileRecordings(_filesSel + 1); return true; }      // that driver's recordings (RaceScene.Recordings.cs)
         else if (Is(Key.G, Key.G, JoyButton.X) && sel.Used) { GalleryOpen(_filesSel + 1); return true; }      // the gallery of the selected driver's Sputnik recognitions
+        else if (Is(Key.H, Key.H, JoyButton.LeftShoulder) && sel.Used) { PortraitOpen(_filesSel + 1); return true; }      // the selected driver, HERO OF THE STATE
         else if (Is(Key.Delete, Key.Delete, JoyButton.Y) && sel.Used) _filesErase = true;
         else if (back && _filesAtLaunch) AskResignation();      // at launch the archive is the top: Esc resigns (RaceScene.Resign.cs)
         else if (back) CloseFiles();
@@ -165,14 +168,15 @@ public partial class RaceScene
         if (_showFiles) FilesHud();
     }
 
-    /// <summary>The files card's rows: number, name, each plan track's medal, recordings, last played.</summary>
+    /// <summary>The files card's rows: number, name, the medals counted by worth (every track on every fuel), recordings, last played.</summary>
     void FilesHud()
     {
         var rows = new Hud.FileRow[PlayerFiles.Count];
         for (int i = 0; i < rows.Length; i++)
         {
             var f = PlayerFiles.Read(_records.Dir, i + 1);
-            var medals = Array.ConvertAll(Tracks, t => f.Medals.TryGetValue(t.id, out var m) ? (int)m : 0);
+            var won = new Campaign(PlayerFiles.Dir(_records.Dir, i + 1)).Count(Array.ConvertAll(Tracks, t => t.id));
+            int[] medals = { won.Gold, won.Silver, won.Bronze };
             string played = f.Played > 0 ? Time.GetDatetimeStringFromUnixTime(f.Played, true)[..10] : "";
             rows[i] = new Hud.FileRow(f.Used, f.Name, medals, played, i + 1 == _file, _fileRecordings[i], f.CaseClosed);
         }

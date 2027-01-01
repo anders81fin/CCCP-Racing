@@ -48,16 +48,20 @@ public partial class RaceScene
     /// <summary>Per physics tick: the gun may be used only in the rally's live chase; </summary>
     void GaiFireTick(float dt)
     {
-        _kozlik.GunAllowed = _run == RunMode.Rally && !StakhanovRules && !ViewerMode && _state == State.Racing && _tapePlayer == null;
+        _kozlik.GunAllowed = _run == RunMode.Rally && !StakhanovRules && !ViewerMode && _state == State.Racing;      // (not by _tapePlayer: the title's background replay leaves that set, so after the menu the bear never had his gun nor his temper, 2027-01-01)
         _kozlik.BerserkAllowed = _kozlik.GunAllowed && _timer.LapsDone != _berserkLap;
         if (_kozlik.LauncherUp && !_bearLauncherWarned && _state == State.Racing)
         {
             _bearLauncherWarned = true;
-            _hud.Show("THE BEAR SHOULDERS A LAUNCHER!", "SWERVE WHEN HE FIRES - OR STOP!", 2.8f, Hud.Red, Prio.Critical, urgent: true);
+            _hud.Show("THE BEAR SHOULDERS A LAUNCHER!", LauncherAdvice(_kozlik.Berserk), 2.8f, Hud.Red, Prio.Critical, urgent: true);
         }
         if (_berserkTest && _state == State.Racing && (_berserkTestT += dt) > 4f && !_kozlik.Chasing && !_kozlik.Berserk && _berserkLap < 0) _kozlik.BeginBerserk();
         UpdateBearRockets(dt);
     }
+
+    // Stopping saves the driver in an ordinary chase only: a bear gone wild shoots at a standing car too, so he is never advised to stop for that one (owner, 2027-01-01).
+    internal static string FireAdvice(bool berserk) => berserk ? "KEEP MOVING - TOVARISH!" : "STOP THE CAR - TOVARISH!";
+    internal static string LauncherAdvice(bool berserk) => berserk ? "SWERVE WHEN HE FIRES!" : "SWERVE WHEN HE FIRES - OR STOP!";
 
     void ClearBearRockets()
     {
@@ -161,7 +165,7 @@ public partial class RaceScene
     {
         if (_state != State.Racing || _carVis.Damage == null) return;
         _bearShots++;
-        if (!_bearWarned) { _bearWarned = true; _hud.Show("THE BEAR OPENS FIRE!", "STOP THE CAR - TOVARISH!", 2.8f, Hud.Red, Prio.Critical, urgent: true); }
+        if (!_bearWarned) { _bearWarned = true; _hud.Show("THE BEAR OPENS FIRE!", FireAdvice(_kozlik.Berserk), 2.8f, Hud.Red, Prio.Critical, urgent: true); }
         Vector3 end = from + dir * 80f;
         // Broad phase: a ray that passes the car by more than its size cannot hit it.
         Vector3 toCar = _car.Pos - from;

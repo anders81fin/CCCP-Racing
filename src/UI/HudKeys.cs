@@ -16,6 +16,8 @@ public partial class Hud
     public float LoadingProgress;
     /// <summary>The bar belongs to the normal single-player card only: a LAN card keeps its old layout (set by TrackLoadingScreen, never by the LAN override).</summary>
     public bool LoadingBarShown;
+    /// <summary>A LAN card's status line under the bar (track and how many are ready).</summary>
+    public string LoadingNote;
     string LoadingTrackHeading => LoadingBoot ? "LOADING..." : LoadingTrackReady ? "TRACK READY" : "LOADING TRACK...";
     // While loading, the heading types itself out again and again (a short pause with the full line each round); "TRACK READY" types once.
     float LoadingHeadingElapsed => LoadingTrackReady ? _loadingHeadingClock
@@ -54,6 +56,7 @@ public partial class Hud
             DrawRect(bar, new Color(Red, 0.9f), false);
             textY = bar.End.Y + 5;
         }
+        if (LoadingNote != null && !LoadingTrackReady) PixelFont.DrawCentered(this, LoadingNote, cx, textY, Grey);
         if (LoadingTrackReady && (int)(_clock * 2) % 2 == 0)
             PixelFont.DrawCentered(this, "PRESS ANY KEY, TOVARISH", cx, textY, Gold);
     }

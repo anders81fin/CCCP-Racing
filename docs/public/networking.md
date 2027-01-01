@@ -2,7 +2,7 @@
 
 Up to six players race on Ilyich, Siberia, Atomgrad or Poligon 17. All
 participants need the same game version and LAN protocol: the join handshake
-compares the full version string plus the protocol (currently 21), so a host and
+compares the full version string plus the protocol (currently 22), so a host and
 a client of different releases are refused with VERSION MISMATCH. Every player sends what the campaign has opened (tracks and
 fuels) with the hello, and the host's choice offers the tracks and fuels of the
 player with the most opened of both (a tie goes to the lowest slot, the host
@@ -27,6 +27,19 @@ again within 90 seconds (the same running game, the same identity). The host giv
 him his own car back on the road, at rest and with his lap progress and damage
 kept, and cancels his did-not-finish mark. The race does not end while he may still
 come back. A silent connection is given up after 6 to 20 seconds.
+When the connection breaks by itself, the game tries to come back to the same
+host on its own for that time; ESC stops it.
+
+Other cars are drawn 50 to 150 ms behind, fitted to how evenly the network
+delivers. Cars close to the player's own are carried on to the present moment, and
+a wrong guess is corrected gradually on the screen. Of the moving world only the
+parts that changed are sent, distant parts less often, and everything again in
+turns within two seconds.
+
+The LAN panel shows the connection: NET is the ping in milliseconds, LOSS the
+share of packets that did not arrive in the last four seconds, BREAKS the pauses
+over half a second in this race. The host sees the worst comrade's figures. On
+Android the game asks for a low latency Wi-Fi lock while a LAN game is on.
 
 ## Authority and world state
 

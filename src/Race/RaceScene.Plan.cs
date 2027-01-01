@@ -150,7 +150,18 @@ public partial class RaceScene
         return true;
     }
 
-    bool _lastNormSong;
+    bool _lastNormSong, _lastNormSaid;
+    /// <summary>The last norm begins (also when a saved rally goes on at it): said once per run, clear of the NEW NORM's own feedback and a medal's.</summary>
+    void LastNormComment()
+    {
+        if (_lastNormSaid || _state != State.Racing || _run != RunMode.Rally || _labRun || !_norms.Enabled || _norms.Finished || ViewerMode) return;
+        if (_norms.Step != NormPlan.Steps - 1) return;
+        _lastNormSaid = true;
+        bool medal = NormPlan.MedalFor(NormPlan.Steps - 1) > NormPlan.MedalFor(NormPlan.Steps - 2);
+        Defer("PLAN ALMOST FULFILLED!", "LAST NORM TO BEAT, TOVARISH!", Hud.Gold, medal ? 6.5f : 3.5f);
+        if (OS.HasEnvironment("PLANDBG")) GD.Print($"plan: the last norm's comment is on its way at {_clock:F1} s");
+    }
+
     /// <summary>
     /// The rally's last norm (the Stakhanovite one) is all that is left: the radio, if it is on, goes to the menu's theme song "He katsoivat länteen" and plays it on repeat
     /// until the player changes the song or switches the radio off, or the game ends (gold, the gulag, leaving the game). Once per run; a radio that is off stays off.
@@ -166,9 +177,10 @@ public partial class RaceScene
     /// <summary>A new run (or the title): the first norm in a real race, none otherwise.</summary>
     void ResetPlan(bool enabled)
     {
+        PressureRelease(); if (_hud != null) _hud.NormMissSilent = false;
         if (_planRestart) return;     // a restart request: the plan goes on
         _norms.Reset(enabled, _normStepTest >= 0 ? _normStepTest : 0, _lapsLeftTest);
-        _lastNormSong = false; _carRadio?.StopRepeat();      // (a new run: the radio plays as usual again)
+        _lastNormSong = _lastNormSaid = false; _carRadio?.StopRepeat();      // (a new run: the radio plays as usual again)
         _fileAlert = enabled;
         _hud?.ResetMedalCelebration();
         _runMedal = NormPlan.Medal.None;
@@ -191,7 +203,9 @@ public partial class RaceScene
         if (labLap && !_labMode) LabRunStarts();      // (LAB was switched off during this lap: the lap stays a lab lap, the run is a normal one from the next, and the red stamp goes)
         if (!_norms.Enabled || labLap) return;      // (a lab lap is judged by no norm: it is unranked and must not fail the rally)
         float was = _norms.Norm;
+        bool lastNorm = LastNormOn;
         var outcome = _norms.OnLap(time, ranked);
+        PressureVerdict(outcome, lastNorm);      // RaceScene.NormPressure.cs: before the cheer and the stamp
         if (OS.HasEnvironment("PLANDBG")) GD.Print($"plan: lap {LapTimer.Format(time)} ranked={ranked} vs norm {NormText(was)} -> {outcome}, norm {_norms.Step + 1}/{NormPlan.Steps} {NormText(_norms.Norm)}, laps left {_norms.Left}, used {_norms.Used}");
         PlanOutcome(outcome, time, was, ranked);
     }

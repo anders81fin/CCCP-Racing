@@ -255,7 +255,7 @@ public partial class RaceScene
             var p = new WorldTapePlayer(prev.Tape, _tapeIndex, _tapeSink, prev.Body ?? WorldTapePlayer.Validate(prev.Tape));
             TapeLog($"the saved tape covers [{string.Join(", ", _tapeKeys.Values.Where(p.Covers))}] against the actors of scene #{_tapeScenes} before lap {_tapeLaps + 1} ends");
         }
-        if (_tapeDebug) TapeLog($"lap {_tapeLaps + 1}: outside the tape: the gulag truck is {(_truck.Active ? "ACTIVE" : "idle")}, the rescue tractor is {(_rescue.Active ? "active" : "idle")}, the mission {(_failed ? "FAILED" : "stands")}");
+        if (_tapeDebug) TapeLog($"lap {_tapeLaps + 1}: outside the tape: the gulag truck is {(_truck.Active ? "ACTIVE" : _truck.Waiting ? "waiting (recorded)" : "idle")}, the rescue tractor is {(_rescue.Active ? "active" : "idle")}, the mission {(_failed ? "FAILED" : "stands")}");
         if (_tapeDebug) TapeLog($"lap {_tapeLaps + 1} {time:F2} s record {record} fake {fake} recording {_tapeOn}" + (_tapeOn ? $" samples {_tapeRec.Samples} entries {_tapeRec.Entries} unregistered {_tapeRec.UnregisteredSpinners}" : ""));
         if (_tapeDebug && _tapeOn && _tapeCostMs.Count > 0)
         {
@@ -456,6 +456,7 @@ public partial class RaceScene
             }
             else if (a.Node == _dosimetrist) _tapeEmit.Add(_dosimetrist.WashFlag, TapeEmitters.Kind.Wash);
             else if (a.Node == _rescue) _tapeEmit.AddSoot(_rescue.Model, TapeEmitters.Kind.Soot, DrunkTractor.SootPipe, 1.4f, 4f);
+            else if (a.Node == _truck) _tapeEmit.AddSoot(_truck.Model, TapeEmitters.Kind.Soot, GulagTruck.SootPipe, 2.2f, 8f, fixedThrottle: 0.25f);
         }
         TapeLog($"replay of set {TitleSet} from tape: covers [{string.Join(", ", covered)}], live [{string.Join(", ", live)}]");
         // Why an actor the tape does hold is not played from it (an older tape, a rebuilt actor): said visibly, once, with the first difference found; what the tape does not know at all is just live.

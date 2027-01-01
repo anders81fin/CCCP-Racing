@@ -317,6 +317,7 @@ public partial class RaceScene
         _snd.Misfire = _health.Smoking ? 0.3f + 0.7f * (EngineHealth.SmokeAt - _health.Health) / EngineHealth.SmokeAt : 0f;
         _engineFx.Tick(dt, _car, _health);
 
+        PressureTruck(dt);      // RaceScene.NormPressure.cs: it waits at the line on the last norm's last lap
         if (_state != State.Failed) return;
         // Out of the player's hands: clutch out of the dead engine, brakes on.
         _car.Neutral = true;

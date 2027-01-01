@@ -314,7 +314,7 @@ public partial class PhysicsTest
                 // (the beacons of the ploughs and mixers and the camp's sweeping searchlights are numbered in tree order: how many there are is the track's, that they are there is the rule)
                 var numbered = marked.Where(m => System.Text.RegularExpressions.Regex.IsMatch(m, @"^None:(Beacon|Searchlight)\d+$")).ToList(); marked = marked.Except(numbered).ToArray();
                 TapeCheck(track switch { "siberia" => numbered.Any(n => n.StartsWith("None:Beacon")) && numbered.Any(n => n.StartsWith("None:Searchlight")), "atomgrad" => numbered.Any(n => n.StartsWith("None:Beacon")), _ => numbered.Count == 0 }, $"scene 13 (inventory {track}): the beacons and searchlights the tape indexes ([{string.Join(", ", numbered)}]) are the ones of this track");
-                var want = expectMarked[track].Concat(new[] { "None:SpeedTrap", "Depot:FuelDepot", "None:RescueTowRope", "None:PlayerPower" }).ToArray();
+                var want = expectMarked[track].Concat(new[] { "None:SpeedTrap", "Depot:FuelDepot", "None:RescueTowRope", "None:PlayerPower", "None:GulagTruck" }).ToArray();
                 TapeCheck(c.Exit == 0 && idx != null && marked.OrderBy(x => x).SequenceEqual(want.OrderBy(x => x)), $"scene 13 (inventory {track}): the tape indexes exactly [{string.Join(", ", want)}] (got [{string.Join(", ", marked)}])");
                 var missing = unmarked.Where(u => !unmarkedWhy.ContainsKey(u)).ToList();
                 TapeCheck(missing.Count == 0, $"scene 13 (inventory {track}): every actor the tape does not index has a stated reason (without: [{string.Join(", ", missing)}])");
@@ -326,7 +326,7 @@ public partial class PhysicsTest
         int workers = KolkhozWorkersCount();
         var outside = new (string Actor, string Track, bool Covered, string Reason, string[] Absent)[]
         {
-            ("GulagTruck", "all", false, "idle through every lap that can become a record: it is called only when the mission has failed (RaceScene.Fate), when the lap is lost; the lap report logs it idle", new[] { "GulagTruck" }),
+            ("GulagTruck", "all", true, "indexed (None:GulagTruck): the truck, its door, its tailgate and its engine while it waits at the line on the last norm's last lap; the arrest itself comes after the lap and its tape have ended", Array.Empty<string>()),
             ("RescueTractor", "all", true, "indexed (None:RescueTractor): root, model, driver, head and engine sound; None:RescueTowRope separately records unscaled endpoints and visibility, reconstructing the stretched rope without changing legacy tractor compatibility", Array.Empty<string>()),
             ($"KolkhozWorkers ({workers} workers)", "ilyich", true, "indexed (None:KolkhozWorkers, coverage batch 1): each worker's place, body, head, arms, legs, held work, rod and line (the limbs' stretch as the LimbReach channel); the live update and the collision circle are off while the tape drives", Array.Empty<string>()),
             ("VillageLife", "ilyich", true, "indexed (None:VillageLife, coverage batch 2): the washing's swing, each hen's place, tilt, head and wings, the donkey's body, neck, ears, tail and kick; the live update is off while the tape drives", Array.Empty<string>()),

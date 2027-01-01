@@ -269,7 +269,7 @@ static class LiaisonSpeech
         new(new[] { "THE SOUTH IS MUD. KEEP YOUR SPEED UP", "AND DO NOT STOP IN IT." }, Pt(205, 260, 20, 34, 9f, 1f, 52, spin: 3)),
         new(new[] { "THE EAST ROAD RUNS ALONG A RIDGE CREST.", "THE FAR SIDE DROPS AWAY. STAY ON THE ROAD." }, Pt(268, 135, 250, 40, 16f, 5f, 54, spin: 3)),
         new(new[] { "THE BUK BATTERY STANDS BY THE EAST ROAD.", "DO NOT PARK NEXT TO IT." }, Pt(281, 155, 300, 34, 9f, 4f, 50, spin: -4)),
-        new(new[] { "THE GAI POST: 100 KM/H, EVEN HERE.", "KOZLIK THE BEAR GIVES CHASE. EVEN HERE." }, Booth(120, 14, 3f, 1.8f, 48, spin: 2)),
+        new(new[] { "THE GAI POST: 70 KM/H, EVEN HERE.", "KOZLIK THE BEAR GIVES CHASE. EVEN HERE." }, Booth(120, 14, 3f, 1.8f, 48, spin: 2)),
         new(new[] { "NOW, COMRADE, THE LAP IS YOURS.", "THE ROUNDS ARE LIVE. GO." }, Officer),
     };
 

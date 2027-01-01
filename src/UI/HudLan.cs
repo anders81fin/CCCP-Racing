@@ -612,9 +612,12 @@ public partial class Hud
     }
 
     /// <summary>The LAN lap panel: LAP n/m, POS p/n, race time, last and best lap, the power.</summary>
+    /// <summary>The network meter under the LAN panel: ping in ms, the share of packets lost, the pauses in the connection (on the host the worst comrade's).</summary>
+    public bool LanNetOn; public int LanNetPing = -1, LanNetBreaks; public float LanNetLoss, LanNetSilent;
+
     void DrawLanPanel()
     {
-        Panel(new Rect2(4, 4, 104, LanDnfIn >= 0 && !LanDone ? 62 : 53));
+        Panel(new Rect2(4, 4, 104, 53 + (LanNetOn ? 9 : 0) + (LanDnfIn >= 0 && !LanDone ? 9 : 0)));
         PixelFont.Draw(this, LanDnf ? "DNF" : LanDone ? "FINISHED" : $"LAP {Math.Min(LanLap, LanLaps)}/{LanLaps}", new Vector2(9, 8), LanDnf ? Red : Gold);
         string pos = $"POS {LanPos}/{LanCount}";
         PixelFont.Draw(this, pos, new Vector2(104 - PixelFont.Measure(pos), 8), LanPos == 1 ? Gold : Paper);
@@ -623,8 +626,22 @@ public partial class Hud
         PixelFont.Draw(this, "LAST " + Race.LapTimer.Format(LanLast), new Vector2(9, 36), Grey);
         int pct = (int)MathF.Round(PowerScale * 100);
         PixelFont.Draw(this, $"POWER {pct}%", new Vector2(9, 45), pct < 100 ? Red : pct == 100 ? Gold : Green);
+        float y = 54;
+        if (LanNetOn)
+        {
+            bool quiet = LanNetSilent > 0.5f, bad = quiet || LanNetPing > 150 || LanNetLoss > 0.10f, poor = bad || LanNetPing > 80 || LanNetLoss > 0.03f;
+            Color c = bad ? Red : poor ? Gold : Grey;
+            if (quiet) PixelFont.Draw(this, $"NO DATA {Math.Min(LanNetSilent, 99f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} S", new Vector2(9, y), c);
+            else
+            {
+                PixelFont.Draw(this, LanNetPing < 0 ? "NET -" : $"NET {Math.Min(LanNetPing, 999)}", new Vector2(9, y), c);
+                string loss = LanNetBreaks > 0 && (int)(_clock / 3) % 2 == 1 ? $"BREAKS {Math.Min(LanNetBreaks, 99)}" : $"LOSS {(int)MathF.Round(LanNetLoss * 100)}%";
+                PixelFont.Draw(this, loss, new Vector2(104 - PixelFont.Measure(loss), y), c);
+            }
+            y += 9;
+        }
         if (LanDnfIn >= 0 && !LanDone)
-            PixelFont.Draw(this, $"DNF IN {(int)MathF.Ceiling(LanDnfIn)} S", new Vector2(9, 54), (int)(_clock * 3) % 2 == 0 ? Red : Paper);
+            PixelFont.Draw(this, $"DNF IN {(int)MathF.Ceiling(LanDnfIn)} S", new Vector2(9, y), (int)(_clock * 3) % 2 == 0 ? Red : Paper);
     }
 
     /// <summary>A name over each comrade's car in its colour; off screen, an arrow at the edge towards it.</summary>

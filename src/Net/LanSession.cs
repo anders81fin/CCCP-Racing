@@ -29,6 +29,8 @@ public class LanPlayer
     /// <summary>Host only: what this comrade has opened (his hello).</summary>
     internal LanUnlocks Unlocks = LanUnlocks.Minimum;
     internal double Offset;
+    /// <summary>Host only: how this comrade's packets arrive.</summary>
+    public readonly LanLink Link = new();
     internal readonly List<(double rtt, double offset)> Sync = new();
 }
 
@@ -99,11 +101,11 @@ public partial class LanSession : Node
     public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
-    public const int Protocol = 21; // 21: a comrade who dropped out of a running race can join it again within RejoinWindow (Msg.Back); 20: the players' medal stars (hello and lobby list: LanPlayer.Stars, shown on the bonnets); 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    public const int Protocol = 22; // 22: only the changed parts of the world travel (LanWorldDelta), a driver's report carries its own time; 21: a comrade who dropped out of a running race can join it again within RejoinWindow (Msg.Back); 20: the players' medal stars (hello and lobby list: LanPlayer.Stars, shown on the bonnets); 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
     /// <summary>ENet's patience with a silent peer (2027-01-01: it was 32, 2 s, 4 s, and a comrade dropped out of a race at the first Wi-Fi hiccup or a long frame of the host): a peer is given up after 20 s at the most, and not before 6 s.</summary>
     const int PeerTimeoutLimit = 64, PeerTimeoutMin = 6000, PeerTimeoutMax = 20000;
     /// <summary>How long a comrade who dropped out of a running race may come back to his own car (2027-01-01).</summary>
-    const double RejoinWindow = 90;
+    public const double RejoinWindow = 90;
     const float PingEvery = 0.25f, PingEveryRacing = 1f, LobbyEvery = 0.5f, HelloTimeout = 5f;
 
     public enum Phase : byte { Lobby, Ballot, Race, Results, Loading, SessionFinished }
@@ -120,6 +122,7 @@ public partial class LanSession : Node
     ENetMultiplayerPeer _peer;
     SceneMultiplayer _mp;
     long _myId;
+    double _offsetGoal;      // client: the host's newest measure of _offset
     double _offset;          // client: this clock minus the host's
     float _pingAcc, _lobbyAcc;
     double _dnfAt = -1;
@@ -214,6 +217,7 @@ public partial class LanSession : Node
         Error err = p.CreateServer(Port, MaxPlayers + 2, Channels);
         if (err != Error.Ok) return err;
         _peer = p;
+        AndroidWifi.Hold(true);
         _mp.MultiplayerPeer = p;
         IsHost = InLobby = true;
         MyName = name;
@@ -234,8 +238,9 @@ public partial class LanSession : Node
         Error err = p.CreateClient(ip, Port, Channels);
         if (err != Error.Ok) return err;
         _peer = p;
+        AndroidWifi.Hold(true);
         _mp.MultiplayerPeer = p;
-        IsHost = InLobby = false;
+        IsHost = InLobby = false; LostRace = false; HostAddress = ip;
         MyName = name;
         _heard.Clear();
         Log($"joining {ip}:{Port} as {name}, version {Version}/lan{Protocol}");
@@ -243,8 +248,9 @@ public partial class LanSession : Node
     }
 
     /// <summary>Leave (a host leaving ends the game for everyone). No event.</summary>
-    public void Leave()
+    public void Leave(bool comingBack = false)
     {
+        if (!comingBack) ComeBackUntil = -1;
         Log($"leaving: this machine closes the session ({Where})");
         Close();
     }
@@ -267,13 +273,15 @@ public partial class LanSession : Node
             _mp.MultiplayerPeer = new OfflineMultiplayerPeer();
         }
         _peer = null;
+        AndroidWifi.Hold(false);
+        ResetLinks();
         ResetTrackSession();
         ResetScores();
         ResetBoards();
         WorldReset();
         IsHost = InLobby = false;
         Players.Clear();
-        _testPackets.Clear();_worldParts.Clear();_worldFrame=_worldApplied=0;
+        _testPackets.Clear();_worldParts.Clear();_worldFrame=_worldApplied=0;_worldDecoder.Reset();_worldEncoder.Reset();
         _pending.Clear();
         _kick.Clear();
         Results.Clear();
@@ -281,14 +289,23 @@ public partial class LanSession : Node
         WinnerId = 0;
         DnfAtHost = _dnfAt = -1;
         State = Phase.Lobby;
-        _offset = 0;
+        _offset = _offsetGoal = 0;
     }
 
+    /// <summary>The last session ended because the connection broke in a running race (not by anyone's decision).</summary>
+    public bool LostRace { get; private set; }
+    public string HostAddress { get; private set; } = "";
+    /// <summary>This machine is on its way back to a race it lost, until this time (-1: no). It lives here and not in the scene, because coming back can rebuild the scene for the track; it ends when the driver is racing again.</summary>
+    public double ComeBackUntil = -1;
+    /// <summary>A connection that went silent in the race, or (on the way back to it) while the track was still loading, is worth coming back for; a host that closed the door is not.</summary>
+    internal static bool LostInRace(double silent, bool inLobby, Phase state, bool comingBack) => silent > 1.5 && inLobby && (state == Phase.Race || comingBack);
     void OnConnectionFailed() => End("NO ANSWER FROM THE HOST");
     void OnServerDisconnected()
     {
         double silent = SilentFor(1);
         Log($"the connection to the host ended: silent for {(silent < 0 ? "?" : silent.ToString("F1"))} s{(silent > 1.5 ? " (timeout: no packets from the host)" : " (the host closed it)")}; {Where}");
+        // Silence, not a goodbye, in the middle of a race: the host keeps the car for RejoinWindow, so the scene may bring the driver back by itself.
+        LostRace = LostInRace(silent, InLobby, State, ComeBackUntil > Now);
         End(InLobby ? "THE HOST HAS LEFT THE KOLKHOZ" : "THE HOST CLOSED THE DOOR");
     }
     public override void _ExitTree()
@@ -416,7 +433,7 @@ public partial class LanSession : Node
             var p=_testPackets[k];if(p.at>Now) {k++;continue;}
             _mp.SendBytes(p.data,p.to,p.mode,p.channel);_testPackets.RemoveAt(k);
         }
-        if(!IsHost) return;
+        if(!IsHost) { _offset += Math.Clamp(_offsetGoal - _offset, -delta * .005, delta * .005); return; }
         float dt = (float)delta;
         double now = Now;
         foreach (var (id, since) in _pending.ToList())
@@ -541,6 +558,7 @@ public partial class LanSession : Node
                 break;
             case Msg.Input:
                 if (Reveal == null || r.ReadInt32()!=Reveal.Seed || State!=Phase.Race) break;
+                p.Link.Arrived(r.ReadUInt16(),Now);
                 int count=r.ReadByte(); if(count>16) throw new InvalidDataException("input count");
                 for(int i=0;i<count;i++) InputIn?.Invoke(from, DriverCommand.Read(r));
                 if(r.BaseStream.Position<r.BaseStream.Length) MotionIn?.Invoke(from, LanMotionReport.Read(r));
@@ -584,7 +602,7 @@ public partial class LanSession : Node
                 var rv=ReadReveal(r);
                 if(rv.Round<=RoundNumber) break;
                 BoardLeftLobby();
-                RoundNumber=rv.Round;Reveal=rv;State=Phase.Loading;_loaded.Clear();_loadedWire=0;LastLoadError=null;_testPackets.Clear();
+                RoundNumber=rv.Round;Reveal=rv;State=Phase.Loading;_worldDecoder.Reset();_loaded.Clear();_loadedWire=0;LastLoadError=null;_testPackets.Clear();
                 LoadRequested?.Invoke();break;
             }
             case Msg.LoadFailed:
@@ -636,7 +654,7 @@ public partial class LanSession : Node
                 break;
             case Msg.Snap:
                 SnapsIn++;
-                if(Reveal!=null && r.ReadInt32()==Reveal.Seed) { long id=r.ReadInt64(); SnapIn?.Invoke(id, Snapshot.Read(r)); }
+                if(Reveal!=null && r.ReadInt32()==Reveal.Seed) { Link.Arrived(r.ReadUInt16(),Now); long id=r.ReadInt64(); SnapIn?.Invoke(id, Snapshot.Read(r)); }
                 break;
             case Msg.Effect:
                 if(Reveal!=null && r.ReadInt32()==Reveal.Seed) EffectIn?.Invoke(ReadV(r),r.ReadByte());
@@ -692,7 +710,9 @@ public partial class LanSession : Node
         var state = (Phase)r.ReadByte();
         Laps = r.ReadByte();
         _myId = r.ReadInt64();
-        _offset = r.ReadDouble();
+        double offset = r.ReadDouble();
+        if (!InLobby || Math.Abs(offset - _offset) > .05) _offset = offset;      // the first one, or a real change; otherwise it slides there (_Process), so the cars do not jump
+        _offsetGoal = offset;
         BallotEndsHost = r.ReadDouble();
         DnfAtHost = r.ReadDouble();
         int n = r.ReadByte();
@@ -946,11 +966,30 @@ public partial class LanSession : Node
     }
 
     /// <summary>Host: one authoritative car, including its last consumed input sequence.</summary>
+    /// <summary>How the host's packets arrive on this machine (a client).</summary>
+    public readonly LanLink Link = new();
+    readonly Dictionary<long, ushort> _snapSeq = new();
+    ushort _inputSeq;
+    /// <summary>The race's network meter: on a client its own line to the host, on the host the worst comrade's. Ping -1: not known yet.</summary>
+    public (int Ping, float Loss, int Breaks, float Silent) LinkNow()
+    {
+        double now = Now;
+        if (!IsHost) return (Players.TryGetValue(MyId, out var me) ? me.PingMs : -1, Link.Loss(now), Link.Breaks, Link.Silent(now));
+        int ping = -1, breaks = 0; float loss = 0f, silent = 0f;
+        foreach (var p in Players.Values)
+        {
+            if (p.Id == 1 || p.Finished || p.Dnf) continue;
+            ping = Math.Max(ping, p.PingMs); loss = Math.Max(loss, p.Link.Loss(now)); breaks = Math.Max(breaks, p.Link.Breaks); silent = Math.Max(silent, p.Link.Silent(now));
+        }
+        return (ping, loss, breaks, silent);
+    }
+    public void ResetLinks() { Link.Reset(); _snapSeq.Clear(); _inputSeq = 0; foreach (var p in Players.Values) p.Link.Reset(); }
+
     public void SendSnapshot(long id, Snapshot s)
     {
         if(!IsHost || Reveal==null) return;
         foreach(long to in Players.Keys) if(to!=1)
-            Send(to,Msg.Snap,w=>{ w.Write(Reveal.Seed); w.Write(id); s.Write(w); },MultiplayerPeer.TransferModeEnum.UnreliableOrdered,1);
+            Send(to,Msg.Snap,w=>{ w.Write(Reveal.Seed); w.Write(_snapSeq[to]=(ushort)(_snapSeq.GetValueOrDefault(to)+1)); w.Write(id); s.Write(w); },MultiplayerPeer.TransferModeEnum.Unreliable,1);      // (not ordered: the cars' snapshots go back to back, and one overtaken on the way is still good: the buffers put them in time order)
         ReplaySnapOut?.Invoke(id,s);
         SnapsSent++; SnapBytes=s.State.Length+200;
     }
@@ -958,7 +997,7 @@ public partial class LanSession : Node
     public void SendInputs(System.Collections.Generic.IReadOnlyList<DriverCommand> commands, LanMotionReport motion=null)
     {
         if(IsHost || Reveal==null || State!=Phase.Race) return;
-        Send(1,Msg.Input,w=> { w.Write(Reveal.Seed); int n=Math.Min(commands.Count,12); w.Write((byte)n);
+        Send(1,Msg.Input,w=> { w.Write(Reveal.Seed); w.Write(++_inputSeq); int n=Math.Min(commands.Count,12); w.Write((byte)n);
             for(int k=commands.Count-n;k<commands.Count;k++) commands[k].Write(w);
             motion?.Write(w);
         },MultiplayerPeer.TransferModeEnum.UnreliableOrdered,2);
@@ -974,6 +1013,21 @@ public partial class LanSession : Node
             MultiplayerPeer.TransferModeEnum.Unreliable,3);
     }
 
+    readonly LanWorldDelta.Encoder _worldEncoder=new();
+    readonly LanWorldDelta.Decoder _worldDecoder=new();
+    public void ResetWorldEncoder()=>_worldEncoder.Reset();
+    public void RefreshWorld()=>_worldEncoder.Refresh();
+    /// <summary>For the log: the parts sent of all parts, the tail's raw bytes and the packet's size in the newest world frame.</summary>
+    public string WorldWire=>$"{_worldEncoder.Changed}/{_worldEncoder.Parts} parts, tail {_worldEncoder.TailBytes} B, packet {_worldWireBytes} B";
+    int _worldWireBytes;
+    /// <summary>Host: a whole world state; the recording keeps it whole, the comrades get what changed.</summary>
+    public void SendWorldState(byte[] raw)
+    {
+        if(!IsHost || Reveal==null) return;
+        if(ReplayWorldOut!=null) ReplayWorldOut(LanWorld.Pack(raw),false);
+        byte[] wire=_worldEncoder.Encode(raw);_worldWireBytes=wire.Length;
+        SendWorldParts(wire);
+    }
     public void SendWorld(byte[] bytes, bool mesh=false)
     {
         if(!IsHost || Reveal==null) return;
@@ -982,6 +1036,10 @@ public partial class LanSession : Node
             foreach(long to in Players.Keys) if(to!=1) Send(to,Msg.WorldMesh,w=>{w.Write(Reveal.Seed);w.Write(bytes.Length);w.Write(bytes);},MultiplayerPeer.TransferModeEnum.Reliable,4);
             return;
         }
+        SendWorldParts(bytes);
+    }
+    void SendWorldParts(byte[] bytes)
+    {
         // ENet unreliable packets must fit the path MTU. Reassemble only complete frames;
         // a lost part discards one frame and the next complete frame replaces it.
         const int chunk=1000;
@@ -1013,7 +1071,7 @@ public partial class LanSession : Node
         }
         if(missing.Length==0) {
             using var stream=new MemoryStream();for(int i=0;i<count;i++) stream.Write(parts[i]);
-            _worldApplied=frame;WorldFramesIn++;WorldIn?.Invoke(stream.ToArray());
+            _worldApplied=frame;WorldFramesIn++;WorldIn?.Invoke(_worldDecoder.Decode(stream.ToArray()));
         }
         foreach(uint old in _worldParts.Keys.Where(f=>f<=_worldApplied||f+4<frame).ToArray()) _worldParts.Remove(old);
     }

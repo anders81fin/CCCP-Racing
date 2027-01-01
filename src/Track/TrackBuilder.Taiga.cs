@@ -14,6 +14,7 @@ namespace CCCPRacing.Track;
 public static partial class TrackBuilder
 {
     const float TaigaSpacing = 4.6f;
+    const float GapReach = 45f;     // how far from an open roadside (metres from the centre line) the trees behind the banks beside it are solid too
     const float EdgeRows = 3f;      // how many tree rows deep the solid edge is
 
     /// <summary>
@@ -44,7 +45,7 @@ public static partial class TrackBuilder
     {
         if (!t.Winter) return;
         var rng = new RandomNumberGenerator { Seed = (ulong)(def.Seed + 404) };
-        int n = t.Center.Length;
+        int n = t.Center.Length, solid = 0;
         float world = t.WorldSize;
         for (float z = 6f; z < world - 6f; z += TaigaSpacing)
         for (float x = 6f; x < world - 6f; x += TaigaSpacing)
@@ -81,10 +82,27 @@ public static partial class TrackBuilder
             if (kind == 2) scale = Math.Min(scale, 1.1f);
             t.Taiga.Add((new Vector3(p.X, t.MeshHeight(p.X, p.Y), p.Y), scale, rng.RandfRange(0, MathF.Tau), kind));
             // The forest's edge where a car can leave the road (no bank): the first rows are solid trunks (2027-01-01). The rest of the taiga stays scenery only: every obstacle is a check for every car step.
-            if (!banked && d < clear + EdgeRows * TaigaSpacing)
-                t.Obstacles.Add(new Obstacle(p, Props.TreeObstacleRadius(kind == 2 ? "pine" : "spruce", scale)));
+            // So are the trees a car reaches through a gap although the nearest piece of road has its bank: round the timber lorry's wreck, inside the bend off the ice (owner 2027-01-01).
+            if (!banked && d < clear + EdgeRows * TaigaSpacing || NearGap(t, p))
+                { solid++; t.Obstacles.Add(new Obstacle(p, Props.TreeObstacleRadius(kind == 2 ? "pine" : "spruce", scale))); }
         }
+        if (OS.HasEnvironment("TAIGADBG")) GD.Print($"taiga: {t.Taiga.Count} trees, {solid} solid, {t.Obstacles.Count} obstacles in all");
         PlaceOuterTaiga(def, t);
+    }
+
+    /// <summary>The road within GapReach of p has no full bank on p's side somewhere: a car can get to p.</summary>
+    static bool NearGap(TrackData t, Vector2 p)
+    {
+        if (t.Banks == null) return false;
+        for (int i = 0; i < t.Center.Length; i++)
+        {
+            Vector2 to = p - t.Center[i];
+            if (to.LengthSquared() > GapReach * GapReach || t.CenterSurf[i] == SurfaceType.Runway) continue;
+            Vector2 dir = t.CenterDir(i);
+            bool left = to.Dot(new Vector2(dir.Y, -dir.X)) > 0;
+            if (!(t.Banks.Closed(i, left) && t.Banks.Taper(i, left) > 0.9f)) return true;
+        }
+        return false;
     }
 
     const float OuterTaigaReach = 170f;

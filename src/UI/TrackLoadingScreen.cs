@@ -32,7 +32,7 @@ public partial class TrackLoadingScreen : CanvasLayer
     /// <summary>Build-stage progress from the scene that builds for this card (RaceScene.LoadProgress.cs). Ignored for a LAN card, after ready and when lower than before.</summary>
     public void ReportBuild(float fraction)
     {
-        if (IsLan || _hud == null || _continue != null || _hud.LoadingTrackReady || !float.IsFinite(fraction)) return;
+        if (_hud == null || _continue != null || _hud.LoadingTrackReady || !float.IsFinite(fraction)) return;
         _hud.LoadingBarShown = true;      // (the bar is the normal card's only: a LAN card never gets here)
         _progress = Math.Max(_progress, Math.Clamp(fraction, 0f, Race.LoadProgress.Cap));
         _hud.LoadingProgress = _progress;

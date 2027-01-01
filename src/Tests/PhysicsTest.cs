@@ -49,6 +49,7 @@ public partial class PhysicsTest : Node
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--overdrive-track-tests")){OverdriveOnTrack();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--obstacle-height-tests")){ObstacleHeightTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--tank-crush-tests")){TankCrushTest();GetTree().Quit(_failures==0?0:1);return;}
+        if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--norm-pressure-tests")){NormPressureTest();MedalCountTest();PlayerFilesTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--radio-last-norm-tests")){RadioLastNormTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--plough-surface-tests")){PloughSurfaceTest();GetTree().Quit(_failures==0?0:1);return;}
         if (OS.GetEnvironment("HELISURVEY") is { Length: > 0 } hs && Array.Exists(OS.GetCmdlineUserArgs(), x => x == "--heli-survey")) { HeliSurvey(hs); GetTree().Quit(0); return; }
@@ -67,6 +68,7 @@ public partial class PhysicsTest : Node
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--side-dig-test")){SideDigTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--stall-watch-test")){StallWatchTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--plan-tests")){LapBudgetTest();FuelLaddersTest();RallyResumeTest();GetTree().Quit(_failures==0?0:1);return;}
+        if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--kozlik-btr-test")){KozlikBtrTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--tank-btr-test")){TankBtrTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--btr-clear-test")){BtrClearTest();GetTree().Quit(_failures==0?0:1);return;}
         if(Array.Exists(OS.GetCmdlineUserArgs(),a=>a=="--busstop-leave-test")){BusStopLeaveTest();GetTree().Quit(_failures==0?0:1);return;}
@@ -514,6 +516,7 @@ public partial class PhysicsTest : Node
             GulagSolidsTest();
             BtrClearTest();
             TankBtrTest();
+            KozlikBtrTest();
             LockScrubTest();
             YawLowTest();
             ScrubRestTest();
@@ -636,6 +639,8 @@ public partial class PhysicsTest : Node
         KozlikRamTest();
         PloughSurfaceTest();
         RadioLastNormTest();
+        NormPressureTest();
+        MedalCountTest();
         TankCrushTest();
         ObstacleHeightTest();
         Launch(SurfaceType.Gravel);
@@ -674,6 +679,7 @@ public partial class PhysicsTest : Node
         GulagSolidsTest();
         BtrClearTest();
         TankBtrTest();
+        KozlikBtrTest();
         LockScrubTest();
         YawLowTest();
         ScrubRestTest();

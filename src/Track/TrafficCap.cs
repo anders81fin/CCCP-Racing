@@ -16,8 +16,9 @@ public static class TrafficCap
 
     /// <param name="halfWidth">Half the width of the one asking (m).</param>
     /// <param name="brake">How hard the asker really brakes (m/s squared): the stopping distance is worked out with it.</param>
+    /// <param name="standing">Obstacles that are in the way also when they stand still (a MiK lining up on the strip, a wreck).</param>
     /// <param name="own">The asker's own obstacles (and any others that are none of its business, such as its convoy).</param>
-    public static float Cap(TrackData t, Vector2 pos, Vector2 fwd, float speed, float halfWidth, Func<int, bool> own, float brake = 3f, object owner = null, bool cars = true)
+    public static float Cap(TrackData t, Vector2 pos, Vector2 fwd, float speed, float halfWidth, Func<int, bool> own, float brake = 3f, object owner = null, bool cars = true, Func<int, bool> standing = null)
     {
         Vector2 right = new(-fwd.Y, fwd.X);
         float reach = 14f + speed * 2.2f, cap = float.MaxValue;
@@ -36,7 +37,8 @@ public static class TrafficCap
         for (int i = 0; i < t.Obstacles.Count; i++)
         {
             var o = t.Obstacles[i];
-            if (o.Velocity.LengthSquared() < MinSpeed * MinSpeed || o.Radius < 0.6f || o.Center.X < -9000f || own(i)) continue;
+            if (o.Radius < 0.6f || o.Center.X < -9000f || own(i)) continue;
+            if (o.Velocity.LengthSquared() < MinSpeed * MinSpeed && standing?.Invoke(i) != true) continue;
             Consider(o.Center, o.Radius, o.Velocity);
         }
         // The gulag truck, its officer and the driver, standing or moving, are in the way too.

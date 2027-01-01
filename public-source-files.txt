@@ -128,6 +128,8 @@ src/Audio/GurgleSound.cs
 src/Audio/GurgleSound.cs.uid
 src/Audio/HammerSound.cs
 src/Audio/HammerSound.cs.uid
+src/Audio/HeartSound.cs
+src/Audio/HeartSound.cs.uid
 src/Audio/HindGunSound.cs
 src/Audio/HindGunSound.cs.uid
 src/Audio/HornSound.cs
@@ -241,6 +243,8 @@ src/Lab/CarParamDocs.cs
 src/Lab/CarParamDocs.cs.uid
 src/Lab/LabParam.cs
 src/Lab/LabParam.cs.uid
+src/Net/AndroidWifi.cs
+src/Net/AndroidWifi.cs.uid
 src/Net/DriverCommand.cs
 src/Net/DriverCommand.cs.uid
 src/Net/LanBallot.cs
@@ -336,6 +340,8 @@ src/Race/LoadProgress.cs
 src/Race/LoadProgress.cs.uid
 src/Race/NormPlan.cs
 src/Race/NormPlan.cs.uid
+src/Race/NormPressure.cs
+src/Race/NormPressure.cs.uid
 src/Race/PlayerFiles.cs
 src/Race/PlayerFiles.cs.uid
 src/Race/PlayerPowerTape.cs
@@ -379,6 +385,8 @@ src/Race/RaceScene.FuelCeremony.cs
 src/Race/RaceScene.FuelCeremony.cs.uid
 src/Race/RaceScene.GameplayCamera.cs
 src/Race/RaceScene.GameplayCamera.cs.uid
+src/Race/RaceScene.HeroPortrait.cs
+src/Race/RaceScene.HeroPortrait.cs.uid
 src/Race/RaceScene.KolkhozSchool.cs
 src/Race/RaceScene.KolkhozSchool.cs.uid
 src/Race/RaceScene.Lab.cs
@@ -445,6 +453,8 @@ src/Race/RaceScene.Name.cs
 src/Race/RaceScene.Name.cs.uid
 src/Race/RaceScene.NormCard.cs
 src/Race/RaceScene.NormCard.cs.uid
+src/Race/RaceScene.NormPressure.cs
+src/Race/RaceScene.NormPressure.cs.uid
 src/Race/RaceScene.Pad.cs
 src/Race/RaceScene.Pad.cs.uid
 src/Race/RaceScene.Pause.cs
@@ -848,6 +858,8 @@ src/Tests/PhysicsTest.IlyichTerrain.cs
 src/Tests/PhysicsTest.IlyichTerrain.cs.uid
 src/Tests/PhysicsTest.Kozlik.cs
 src/Tests/PhysicsTest.Kozlik.cs.uid
+src/Tests/PhysicsTest.KozlikBtr.cs
+src/Tests/PhysicsTest.KozlikBtr.cs.uid
 src/Tests/PhysicsTest.KozlikRam.cs
 src/Tests/PhysicsTest.KozlikRam.cs.uid
 src/Tests/PhysicsTest.KozlikScale.cs
@@ -920,6 +932,8 @@ src/Tests/PhysicsTest.MoverContacts.cs
 src/Tests/PhysicsTest.MoverContacts.cs.uid
 src/Tests/PhysicsTest.NormCard.cs
 src/Tests/PhysicsTest.NormCard.cs.uid
+src/Tests/PhysicsTest.NormPressure.cs
+src/Tests/PhysicsTest.NormPressure.cs.uid
 src/Tests/PhysicsTest.ObstacleHeight.cs
 src/Tests/PhysicsTest.ObstacleHeight.cs.uid
 src/Tests/PhysicsTest.Comp.cs
@@ -1175,6 +1189,8 @@ src/Track/GulagCamp.cs.uid
 src/Track/ComradeFigure.cs
 src/Track/GulagTruck.Details.cs
 src/Track/GulagTruck.Details.cs.uid
+src/Track/GulagTruck.Waiting.cs
+src/Track/GulagTruck.Waiting.cs.uid
 src/Track/GulagTruck.Walking.cs
 src/Track/GulagTruck.Walking.cs.uid
 src/Track/GulagTruck.cs
@@ -1425,6 +1441,8 @@ src/UI/HudGraphics.cs
 src/UI/HudGraphics.cs.uid
 src/UI/HudGulag.cs
 src/UI/HudGulag.cs.uid
+src/UI/HudHeroPortrait.cs
+src/UI/HudHeroPortrait.cs.uid
 src/UI/HudIntro.cs
 src/UI/HudIntro.cs.uid
 src/UI/HudKeys.cs
@@ -1459,6 +1477,8 @@ src/UI/HudNormCard.cs
 src/UI/HudNormCard.cs.uid
 src/UI/HudNormMiss.cs
 src/UI/HudNormMiss.cs.uid
+src/UI/HudNormPressure.cs
+src/UI/HudNormPressure.cs.uid
 src/UI/HudOnOffSwitch.cs
 src/UI/HudOnOffSwitch.cs.uid
 src/UI/HudPad.cs
@@ -1747,6 +1767,10 @@ src/Tests/PhysicsTest.HeliArrival.cs.uid
 src/Tests/PhysicsTest.LanWorld.cs.uid
 src/Net/LanEventLog.cs
 src/Net/LanEventLog.cs.uid
+src/Net/LanLink.cs
+src/Net/LanLink.cs.uid
+src/Net/LanWorldDelta.cs
+src/Net/LanWorldDelta.cs.uid
 
 src/Race/LiaisonSpeech.cs
 src/Race/LiaisonSpeech.cs.uid
@@ -1779,6 +1803,8 @@ src/Race/RaceScene.FuelGhosts.cs.uid
 src/Race/RaceScene.GaiFire.cs.uid
 src/Tests/PhysicsTest.BulletHoles.cs.uid
 src/Tests/PhysicsTest.HeliArrivalTracks.cs.uid
+src/Tests/PhysicsTest.LanSmooth.cs
+src/Tests/PhysicsTest.LanSmooth.cs.uid
 src/Track/DuckCeremonyScene.cs.uid
 src/Track/KozlikPatrol.Fire.cs.uid
 src/UI/HudDuck.cs.uid

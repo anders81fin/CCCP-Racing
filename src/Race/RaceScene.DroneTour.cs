@@ -310,10 +310,14 @@ public partial class RaceScene
     bool[] _droneCued = Array.Empty<bool>(), _droneLapCued = Array.Empty<bool>();
 
     /// <summary>The tour is over or closed: the actors' own clocks back, the car at its start.</summary>
+    /// <summary>The MiKs wait for the Kozlik and the ploughs on the strip's road. The film's cued sortie takes that off for its own shot (DroneCue); the end of the tour puts it back.</summary>
+    void JetsWatchTraffic() { if (_jetsAll != null) { _jetsAll.Patrol = _kozlikAll; _jetsAll.Ploughs = _ploughsAll; if (SchoolDbg) GD.Print($"MiKs: watch the Kozlik {_jetsAll.Patrol != null}, the ploughs {_jetsAll.Ploughs != null}"); } }
+
     void StopDroneTour()
     {
         if (!_droneTour) return;
         _droneTour = false; _droneGhostLap = false;
+        JetsWatchTraffic();
         _hud.CarRedline = 0;
         if (_heli != null) { _cam.Fov = 45f; _cam.Near = 0.5f; _cam.Far = 260f; }      // (the film's lens, a speech shot's, is not left on the camera)
         if (_heli != null) LiaisonSpeech.Use(FuelGrade.Diesel);      // (the track film's speech: back to the default)
@@ -349,7 +353,7 @@ public partial class RaceScene
             case "fishA": if (_droneCuts != null) _zoneAll?.CueSchoolFish(100f); break;    // the cut list's channel shots: the catfish jumps right where the camera waits
             case "fishB": if (_droneCuts != null) _zoneAll?.CueSchoolFish(45f); break;
             case "sortie":                                         // a MiK taxis out and takes off
-                if (_jets != null) { _jets.Ploughs = null; _jets.CueSchoolSortie(); }
+                if (_jets != null) { _jets.Ploughs = null; _jets.Patrol = null; _jets.CueSchoolSortie(); if (SchoolDbg) GD.Print("MiKs: the film's sortie, watching nobody"); }
                 break;
         }
     }

@@ -8,7 +8,7 @@ namespace CCCPRacing.Track;
 
 /// <summary>
 /// The duty officer's submachine gun (2026-12-31): during the Socialist Rally's GAI chase the bear leans forward over the front seats and fires short bursts at the car ahead while it is in
-/// range and lined up. The threat lasts for the whole chase. He holds his fire only while the driver shows signs of stopping (braking hard, or crawling), and takes it up again when the car
+/// range and in sight, in bends too: he turns on his bench to face it (2027-01-01). The threat lasts for the whole chase. He holds his fire only while the driver shows signs of stopping (slowed down to a crawl; braking for a bend is not that), and takes it up again when the car
 /// accelerates away. This class only decides WHEN and WHERE a round leaves the muzzle (the <see cref="Shot"/> event); what the round hits is the scene's business (RaceScene.GaiFire.cs).
 /// On the world tape (actor version 3): the gun, the muzzle, the flash and its light, the tracer streak and the firing sound are recorded parts, so a replay shows every burst; the holes it made are in the car's own damage state.
 /// </summary>
@@ -46,7 +46,9 @@ public partial class KozlikPatrol
     /// <summary>A new chase: two full magazines and the launcher again.</summary>
     void ResetArms() { _ammo = int.TryParse(OS.GetEnvironment("KOZLIKAMMO"), out int testAmmo) ? testAmmo : MagRounds * Magazines;      // (KOZLIKAMMO: a test hook, fewer rounds)
         _rocketFired = false; _aimT = 0; _burstLeft = 0; _burstCd = 0.3f; }
-    float _gunPose, _burstCd = 0.3f, _shotCd, _flashT, _peakSpeed, _stoppingT, _resumeT;
+    float _gunPose, _burstCd = 0.3f, _shotCd, _flashT, _stoppingT, _resumeT, _aimYaw, _sightCd;
+    bool _inSight;
+    const float AimTurn = 4f;      // rad/s, on the bench
     int _burstLeft;
     bool _holdFire;
     readonly Random _gunRng = new(1953);      // (its own: the scene's world traces stay what they were)
@@ -127,7 +129,7 @@ public partial class KozlikPatrol
     void GunTick(float dt, CarSim car)
     {
         if (_gun == null) return;
-        bool active = GunAllowed && _mode == Mode.Chase && !_chaseOut && car != null;
+        bool active = GunAllowed && _mode == Mode.Chase && car != null;
         float gap = 0f, dist = 0f;
         bool inRange = false, lined = false;
         if (active)
@@ -136,13 +138,18 @@ public partial class KozlikPatrol
             Vector3 from = _muzzle.GlobalPosition;
             Vector3 to = aim - from;
             dist = to.Length();
-            Vector3 fwd = -_model.GlobalTransform.Basis.Z;
-            lined = dist > 0.01f && fwd.Dot(to / dist) > 0.8f;      // (within about 37 degrees of where he faces)
+            // He turns on his bench after the car, whichever way the Kozlik points, and shoots when he faces it and nothing solid is between them.
+            Vector3 lc = _model.GlobalTransform.Basis.Inverse() * (aim - _bear.GlobalPosition);
+            float bearing = MathF.Atan2(-lc.X, -lc.Z);
+            _aimYaw = Mathf.RotateToward(_aimYaw, dist <= RocketMax * 1.5f ? bearing : 0f, AimTurn * dt);
+            lined = dist > 0.01f && MathF.Abs(Mathf.AngleDifference(_aimYaw, bearing)) < 0.3f;
+            if ((_sightCd -= dt) <= 0) { _sightCd = 0.1f; _inSight = SightClear(_t, from, car.Pos + Vector3.Up * 0.9f, i => Array.IndexOf(_obs, i) >= 0); }
+            lined &= _inSight;
             inRange = dist is >= FireMinRange and <= FireRange && lined;
             ArrestSigns(dt, car);
             if (_berserk) _holdFire = false;      // (no stopping saves him from a bear gone wild)
         }
-        else { _peakSpeed = 0; _stoppingT = _resumeT = 0; _holdFire = false; _burstLeft = 0; }
+        else { _aimYaw = Mathf.RotateToward(_aimYaw, 0f, AimTurn * 0.5f * dt); _stoppingT = _resumeT = 0; _holdFire = false; _burstLeft = 0; }
         // The gun comes up when he has a target in the neighbourhood, and goes down when he has none.
         bool want = active && dist <= FireRange * 1.4f && _ammo > 0;
         _gunPose = Mathf.MoveToward(_gunPose, want ? 1f : 0f, dt * 3.5f);
@@ -152,7 +159,7 @@ public partial class KozlikPatrol
         _launchPose = Mathf.MoveToward(_launchPose, wantLauncher ? 1f : 0f, dt * 2f);
         _launcher.Visible = _launchPose > 0.05f;
         _bottle.Visible = _gunPose < 0.5f && _launchPose < 0.5f;      // (the bottle makes way for the gun)
-        if (active && DbgOn && (_dbgT -= dt) <= 0) { _dbgT = 1f; GD.Print($"bear arms: ammo {_ammo}, gun {_gunPose:F2}, launcher {_launchPose:F2}, dist {dist:F0}, lined {lined}, hold {_holdFire}, aim {_aimT:F1}, fired {_rocketFired}"); }
+        if (active && DbgOn && (_dbgT -= dt) <= 0) { _dbgT = 1f; GD.Print($"bear arms: ammo {_ammo}, gun {_gunPose:F2}, launcher {_launchPose:F2}, dist {dist:F0}, lined {lined}, sight {_inSight}, turned {Mathf.RadToDeg(_aimYaw):F0}, hold {_holdFire}, aim {_aimT:F1}, fired {_rocketFired}"); }
         if (active && _ammo <= 0 && !_rocketFired && _launchPose >= 0.95f && !_holdFire && lined && dist >= RocketMin && dist <= RocketMax)
         {
             _aimT += dt;
@@ -184,13 +191,43 @@ public partial class KozlikPatrol
         _flash.Visible = _flashT > 0; _flashLight.Visible = _flashT > 0;
     }
 
-    /// <summary>The signs that the driver is stopping for the arrest: braking hard (a big drop from the recent top speed) or crawling. He lowers the gun, and raises it again once the car is clearly pulling away.</summary>
+    /// <summary>
+    /// A clear line from the muzzle to the car: no ground, house, wall or vehicle in it. He shoots past a tree or two (the trunks are thin), not through a wood.
+    /// </summary>
+    internal static bool SightClear(TrackData t, Vector3 from, Vector3 to, Func<int, bool> own = null)
+    {
+        Vector2 a = new(from.X, from.Z), ab = new Vector2(to.X, to.Z) - a;
+        float len = ab.Length();
+        if (len < 2f) return true;
+        for (float d = 2f; d < len - 1.5f; d += 2.5f)
+        {
+            Vector3 p = from.Lerp(to, d / len);
+            if (t.MeshHeight(p.X, p.Z) > p.Y) return false;
+        }
+        int trunks = 0;
+        for (int i = 0; i < t.Obstacles.Count; i++)
+        {
+            var o = t.Obstacles[i];
+            if (o.Center.X < -9000f || o.Radius < 0.25f) continue;
+            float u = (o.Center - a).Dot(ab) / (len * len);
+            if (u <= 0f || u >= 1f || (a + ab * u).DistanceSquaredTo(o.Center) > o.Radius * o.Radius || own?.Invoke(i) == true) continue;
+            if (o.Height > 0f)      // (no height: a house or a tree, taller than any shot)
+            {
+                float foot = float.IsNaN(o.Base) ? t.MeshHeight(o.Center.X, o.Center.Y) : o.Base;
+                if (Mathf.Lerp(from.Y, to.Y, u) > foot + o.Height) continue;
+            }
+            if (o.Radius >= ThinTrunk || ++trunks >= 3) return false;
+        }
+        return true;
+    }
+    const float ThinTrunk = 0.9f;
+
+    /// <summary>The signs that the driver is stopping for the arrest: down to a crawl for a moment. Braking for a bend is not one (it used to silence him until the car was nearly back at its top speed). He lowers
+    /// the gun, and raises it again once the car is clearly driving on.</summary>
     void ArrestSigns(float dt, CarSim car)
     {
         float v = car.Speed;
-        _peakSpeed = Math.Max(v, _peakSpeed - 2.5f * dt);      // (the peak is forgotten slowly: 2.5 m/s a second)
-        bool stopping = v < 4f || _peakSpeed - v > 7f;
-        bool pulling = v > 9f && _peakSpeed - v < 3.5f;
+        bool stopping = v < 5f, pulling = v > 8f;
         if (!_holdFire)
         {
             _stoppingT = stopping ? _stoppingT + dt : 0f;

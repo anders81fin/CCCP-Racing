@@ -63,6 +63,9 @@ public partial class PhysicsTest
         LanCapacityTest();
         LanReplayAccessTest();
         LanHandbrakeStateTest();
+        float own=float.NegativeInfinity;
+        Check(CCCPRacing.Race.RaceScene.LanNewer(5f,ref own) && CCCPRacing.Race.RaceScene.LanNewer(5.1f,ref own) && !CCCPRacing.Race.RaceScene.LanNewer(5.05f,ref own) && !CCCPRacing.Race.RaceScene.LanNewer(5.1f,ref own) && CCCPRacing.Race.RaceScene.LanNewer(5.2f,ref own),"LAN: a late or repeated snapshot of the own car is dropped, also after the newer one was applied");
+        Check(CCCPRacing.Net.LanSession.LostInRace(3,true,CCCPRacing.Net.LanSession.Phase.Race,false) && CCCPRacing.Net.LanSession.LostInRace(3,true,CCCPRacing.Net.LanSession.Phase.Loading,true) && !CCCPRacing.Net.LanSession.LostInRace(3,true,CCCPRacing.Net.LanSession.Phase.Loading,false) && !CCCPRacing.Net.LanSession.LostInRace(.2,true,CCCPRacing.Net.LanSession.Phase.Loading,true),"LAN: a silent loss while the track loads on the way back is tried again, a closed door is not");
         var p=new CarParams();var ground=new FlatGround();
         CarSim Make(Vector3 pos,Vector3 vel) {var c=new CarSim(p,ground);c.Reset(pos,0);c.Vel=vel;return c;}
         var a=Make(new Vector3(100,.6f,100),new Vector3(10,0,0));
@@ -112,8 +115,10 @@ public partial class PhysicsTest
             "LAN presentation: close contact partner uses the local present, not a fixed 50 ms delay");
         Check(Math.Abs(timing.PresentationTime(2.04f,new(200,.8f,100))-1.99f)<1e-5,
             "LAN presentation: distant cars retain snapshot interpolation");
-        Check(Math.Abs(timing.PresentationTime(2.2f,new(100,.8f,100))-2.15f)<1e-5,
-            "LAN presentation: stale updates do not extrapolate contact partners indefinitely");
+        Check(Math.Abs(timing.PresentationTime(2.2f,new(100,.8f,100))-2.2f)<1e-5
+            && timing.Pose(2.2f,out var late,out _) && timing.Pose(9f,out var held,out _) && late.X<held.X && held.X<=100+20*SnapshotBuffer.MaxExtrapolate+1e-3f,
+            "LAN presentation: a late snapshot never throws a close car's time back, and the guess ahead has an end");
+        LanSmoothMotionTest();LanWorldDeltaTest(); LanLinkTest();
         Check(CarContacts.Steps(1f/120,100)>2 && CarContacts.Steps(1f/120,10000)==16,
             "LAN contacts: both prediction and host bound high-speed relative travel with extra substeps");
         a=Make(new(100,.8f,100),new(0,0,80));b=Make(new(100,.8f,108),new(0,0,-80));
@@ -151,7 +156,7 @@ public partial class PhysicsTest
             try {LanReplayFile.Validate(new LanReplayFile.Header("ilyich","0123456789abcdef","0.929",protocol,5,1,new[]{new LanReplayFile.Player(1,"HOST",0)},100));return true;}
             catch(InvalidDataException) {return false;}
         }
-        Check(LanSession.Protocol==21 && HeaderOk(21) && HeaderOk(20) && HeaderOk(19) && HeaderOk(18) && HeaderOk(17) && HeaderOk(11) && !HeaderOk(22),"LAN motion: live protocol 21; stored LAN replays of 11-21 still open");
+        Check(LanSession.Protocol==22 && HeaderOk(22) && HeaderOk(21) && HeaderOk(20) && HeaderOk(19) && HeaderOk(18) && HeaderOk(17) && HeaderOk(11) && !HeaderOk(23),"LAN motion: live protocol 22; stored LAN replays of 11-22 still open");
 
         var nudge=new LanCarEvent {Serial=7,Kind=LanCarEvent.Type.Nudge,DPos=new(.1f,0,-.2f),DVel=new(-3,0,1),DAngVel=new(0,.4f,0),Impact=12,HitLocal=new(.5f,.2f,-1.8f),HitDir=new(0,0,1)};
         var n2=Wire(nudge.Write,LanCarEvent.Read);
@@ -560,7 +565,10 @@ public partial class PhysicsTest
     {
         var net=new LanSession();byte[] received=null;int delivered=0;
         net.WorldIn+=bytes=>{received=bytes;delivered++;};
-        var source=Enumerable.Range(0,2173).Select(i=>(byte)(i*37)).ToArray();
+        // A real world packet of three fragments: no parts, and a tail that does not compress.
+        var whole=new byte[4+2200];new Random(37).NextBytes(whole.AsSpan(4));
+        byte[] source=new LanWorldDelta.Encoder().Encode(whole);
+        Check(source.Length>2000 && source.Length<=3000,$"LAN: the recovery packet has three fragments ({source.Length} bytes)");
         var parity=new byte[1000];for(int i=0;i<source.Length;i++)parity[i%1000]^=source[i];
         void Part(uint frame,int part) {
             using var m=new MemoryStream();using(var w=new BinaryWriter(m,System.Text.Encoding.UTF8,true)) {
@@ -571,12 +579,12 @@ public partial class PhysicsTest
             m.Position=0;net.ReadWorldPart(new BinaryReader(m));
         }
         Part(10,3);Part(10,2);Part(10,0); // parity arrives first, middle fragment is lost
-        Check(delivered==1 && received.SequenceEqual(source),"LAN: parity recovers a missing fragment despite packet reordering");
+        Check(delivered==1 && LanWorldDelta.RawBody(received).SequenceEqual(whole),"LAN: parity recovers a missing fragment despite packet reordering");
         Part(10,1);Part(9,0);Part(9,1);Part(9,2);
         Check(delivered==1,"LAN: duplicate and older world frames cannot rewind the world");
         Part(11,0);Part(11,3); // two data fragments lost: wait for the next frame
         Part(12,0);Part(12,1);Part(12,2);
-        Check(delivered==2 && received.SequenceEqual(source),"LAN: unrecoverable loss is replaced by the next complete world frame");
+        Check(delivered==2 && LanWorldDelta.RawBody(received).SequenceEqual(whole),"LAN: unrecoverable loss is replaced by the next complete world frame");
         // A relayed client's reject message must have no effect on this client session.
         bool closed=false;net.Closed+=_=>closed=true;
         using var rejected=new MemoryStream();using(var w=new BinaryWriter(rejected,System.Text.Encoding.UTF8,true)){w.Write((byte)2);w.Write("spoof");}

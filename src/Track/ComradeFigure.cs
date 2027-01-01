@@ -56,6 +56,24 @@ public static class ComradeFigure
         return new Figure(root, b, legL, legR, armL, armR, pins);
     }
 
+    /// <summary>A face for a close portrait (eyes, brows, a moustache and a firm mouth): on the road and in the films he is too small to need one.</summary>
+    public static void AddFace(Node3D body)
+    {
+        Color white = new(.93f, .91f, .86f), dark = new(.1f, .08f, .07f), hair = new(.24f, .16f, .1f), lip = new(.6f, .33f, .28f);
+        body.AddChild(Props.Part(Props.Cyl(.1f, .16f, 10), new Color(.8f, .58f, .48f), new Vector3(0, 1.59f, 0)));      // the neck, in an open collar over a white shirt
+        body.AddChild(Props.Part(Props.Box(.13f, .1f, .02f), white, new Vector3(0, 1.5f, -.158f)));
+        foreach (float sx in new[] { -1f, 1f })
+            body.AddChild(Props.Part(Props.Box(.05f, .15f, .03f), new Color(.15f, .18f, .26f), new Vector3(sx * .07f, 1.5f, -.165f), new Vector3(0, 0, sx * -24)));
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            var eye = Props.Part(Props.Ball(.03f, 8), white, new Vector3(sx * .078f, 1.865f, -.19f)); eye.Scale = new Vector3(1.1f, .8f, .6f); body.AddChild(eye);
+            body.AddChild(Props.Part(Props.Ball(.014f, 8), dark, new Vector3(sx * .076f, 1.867f, -.207f)));
+            body.AddChild(Props.Part(Props.Box(.075f, .018f, .02f), hair, new Vector3(sx * .08f, 1.908f, -.2f), new Vector3(0, 0, sx * 8)));
+            body.AddChild(Props.Part(Props.Box(.07f, .028f, .03f), hair, new Vector3(sx * .034f, 1.752f, -.212f), new Vector3(0, 0, sx * -10)));
+        }
+        body.AddChild(Props.Part(Props.Box(.07f, .012f, .02f), lip, new Vector3(0, 1.722f, -.197f)));
+    }
+
     /// <summary>The medals as star pins on the left breast of the jacket: five to a row, rows downwards, bronze, silver or gold; none when there are none.</summary>
     public static void SetMedals(Node3D pins, IReadOnlyList<NormPlan.Medal> medals)
     {

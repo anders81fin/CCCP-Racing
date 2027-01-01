@@ -49,14 +49,14 @@ public partial class Hud
             : CommitteeComments[_normMissCount++ % CommitteeComments.Length];
         _normMissLeft = left <= 0 ? "NO LAPS LEFT" : left == 1 ? "LAST LAP!" : $"{left} LAPS LEFT";
         _normMissLeft += " / TARGET " + Race.LapTimer.Format(norm);
-        if (!inCard) _normMissSound?.React(close, _normMissFinal);
+        if (!inCard && !NormMissSilent) _normMissSound?.React(close, _normMissFinal);
     }
 
     public void BeginNormMissCard()
     {
         NormMissCard = true;
         _normMissCardStarted = _clock;
-        _normMissSound?.React(_normMissClose, _normMissFinal);
+        if (!NormMissSilent) _normMissSound?.React(_normMissClose, _normMissFinal);
     }
 
     public void EndNormMissCard()

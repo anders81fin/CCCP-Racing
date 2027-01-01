@@ -31,6 +31,21 @@ public class Campaign
         return fuel == FuelGrade.Petrol && !anyFuelMedal ? Best(track) : NormPlan.Medal.None;
     }
 
+    /// <summary>How many medals of each worth the driver has, one for each track and fuel (the best there): gold, silver, bronze.</summary>
+    public (int Gold, int Silver, int Bronze) Count(System.Collections.Generic.IEnumerable<string> tracks)
+    {
+        int gold = 0, silver = 0, bronze = 0;
+        foreach (string track in tracks)
+            for (int g = 0; g < FuelGrades.Count; g++)
+                switch (BestOn(track, (FuelGrade)g))
+                {
+                    case NormPlan.Medal.Gold: gold++; break;
+                    case NormPlan.Medal.Silver: silver++; break;
+                    case NormPlan.Medal.Bronze: bronze++; break;
+                }
+        return (gold, silver, bronze);
+    }
+
     /// <summary>Saves the medal for the fuel and, if it beats the best on any fuel, for the track: true when the track's best improves.</summary>
     public bool Award(string track, NormPlan.Medal medal, FuelGrade fuel)
     {

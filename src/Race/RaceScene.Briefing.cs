@@ -309,13 +309,15 @@ public partial class RaceScene
     }
 
     /// <summary>The player's medals for the comrade's breast: the best of every track and fuel, by fuel and then track (RaceScene.Tracks order), bronze or better.</summary>
-    System.Collections.Generic.List<NormPlan.Medal> MedalPins()
+    System.Collections.Generic.List<NormPlan.Medal> MedalPins() => MedalPins(_campaign);
+
+    static System.Collections.Generic.List<NormPlan.Medal> MedalPins(Campaign campaign)
     {
         var pins = new System.Collections.Generic.List<NormPlan.Medal>();
-        if (_campaign == null) return pins;
+        if (campaign == null) return pins;
         foreach (FuelGrade fuel in Enum.GetValues<FuelGrade>())
             foreach (var t in Tracks)
-                if (_campaign.BestOn(t.id, fuel) is var m && m >= NormPlan.Medal.Bronze) pins.Add(m);
+                if (campaign.BestOn(t.id, fuel) is var m && m >= NormPlan.Medal.Bronze) pins.Add(m);
         return pins;
     }
 

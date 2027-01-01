@@ -391,6 +391,28 @@ public partial class BalalaikaSorties : Node3D
     /// <summary>The winter road's snowploughs (null: none): a jet keeps off the strip while one is near it.</summary>
     public SnowPloughs Ploughs;
 
+    /// <summary>The duty officer's Kozlik (null: none): a jet does not line up while he is on the strip or close to it (2027-01-01: a MiK rolled through him).</summary>
+    public KozlikPatrol Patrol;
+    const float PatrolComing = 60f, PatrolChaseComing = 150f;      // road metres before the strip: on patrol he stops at its threshold himself, in a chase he does not
+    const float PatrolPatience = 15f;                              // standing this long, he is waited for no more (he may be waiting for the jet)
+
+    bool PatrolNear()
+    {
+        if (_holdShort < 0 || Patrol is not { Visible: true } || Patrol.StoodFor > PatrolPatience || Patrol.OnRoad is not { } at) return false;
+        int n = _t.Center.Length;
+        float into = ((at.S - _rwFrom) % n + n) % n;
+        return into <= _rwLen || into >= n - (at.Chasing ? PatrolChaseComing : PatrolComing);
+    }
+
+    /// <summary>He is right in front of the taxiing jet.</summary>
+    bool PatrolInTheWay(Jet j, Vector2 p)
+    {
+        if (Patrol is not { Visible: true } || Patrol.StoodFor > PatrolPatience || Patrol.OnRoad == null) return false;
+        Vector2 to = Patrol.Position2D - p, h = Heading(j);
+        float along = to.Dot(h);
+        return along > 0f && along < 11f && MathF.Abs(to.Cross(h)) < 3.5f;
+    }
+
     const float PloughComing = 150f;    // road metres: a plough coming at the strip from its far end
     const float PloughWait = 3f;        // a jet that has waited at the strip still waits this long after the plough
 
@@ -433,11 +455,12 @@ public partial class BalalaikaSorties : Node3D
         // At the holding point beside the strip: wait there while a snowplough is on or near it
         // (and a moment after it has gone), or while the jet in front is still on the strip.
         bool atHold = _holdShort >= 0 && j.TaxiIdx == _holdShort + 1 && p.DistanceTo(_taxi[_holdShort]) < 0.5f;
+        bool patrol = atHold && PatrolNear();
         if (atHold && PloughNear()) j.Waited = PloughWait;
         if (atHold) j.Waited -= dt;
-        if (atHold && j.Waited > 0 || JetAhead(j, p, 16f))
+        if (atHold && j.Waited > 0 || patrol || JetAhead(j, p, 16f) || PatrolInTheWay(j, p))
         {
-            if (OS.HasEnvironment("JETDBG") && j.Speed > 0) GD.Print($"Balalaika {j.Id} holds at ({p.X:F0},{p.Y:F0}) at {_clock:F1} s: {(atHold && j.Waited > 0 ? "a plough is near the strip" : "a jet ahead")}");
+            if (OS.HasEnvironment("JETDBG") && j.Speed > 0) GD.Print($"Balalaika {j.Id} holds at ({p.X:F0},{p.Y:F0}) at {_clock:F1} s: {(atHold && j.Waited > 0 ? "a plough is near the strip" : patrol ? "the Kozlik is near the strip" : JetAhead(j, p, 16f) ? "a jet ahead" : "the Kozlik in the way")}");
             j.Speed = 0;
             j.Sound.Level = 0.2f;
             return;

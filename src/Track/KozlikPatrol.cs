@@ -117,6 +117,20 @@ public partial class KozlikPatrol : Node3D
     float _berserkEndT, _touchGrace;      // (a few seconds after a chase or a fine the car may still be touching him: no offence taken)
 
     float _warnCd, _hitCd;
+    float _turnFrom = float.NaN;      // how far along the road the turn-offs have been checked
+    GuardSpot _turnSeen;              // the last turn-off passed (a metre exactly on it is not counted twice)
+    /// <summary>Set by the race: which of the track's obstacles are the heavy vehicles' (MiKs, tanks, BTRs): he stops for them also when they stand in his way.</summary>
+    public Func<int, bool> VehicleObstacle;
+    /// <summary>His three circles, for those who steer round him (the tanks, the BTRs).</summary>
+    public IEnumerable<(Vector2, float)> HullCircles()
+    {
+        if (!Visible) yield break;
+        for (int k = -1; k <= 1; k++) yield return (Position2D + Forward2D * (k * Wheelbase * .5f), ObsRadius);
+    }
+    /// <summary>How long he has stood still (s).</summary>
+    public float StoodFor { get; private set; }
+    /// <summary>The road metre he is at or about to come back onto (null: standing guard beside the road), and whether he is after the car: what a MiK at the strip waits for.</summary>
+    public (float S, bool Chasing)? OnRoad => _mode switch { Mode.Guard => null, Mode.Back when _cur != null => (_cur.Rejoin, false), _ => (_s, Chasing) };
 
     // The fine is a rear-end collision: the car's own collision response reports each contact with one of our three circles (CarSim.Contacts, told apart by Source and Part), and only a contact of OUR FRONT with the
     // car's REAR, while we are driving into it, counts. Nothing else does: not the distance, not a side, not a head-on, not a tree the car hit with us beside it.
@@ -257,7 +271,9 @@ public partial class KozlikPatrol : Node3D
         _carTopSeen = _carPullSeen = 0f;
         int n = _t.Center.Length;
         _s = ((StartS % n) + n) % n;
-        _mode = Mode.Road;
+        _mode = Mode.Road; _turnFrom = float.NaN; _turnSeen = null; StoodFor = 0;
+        _aimYaw = _sightCd = 0f; _inSight = false;
+        _berserk = _touched = false; _touchGrace = 0f; _berserkEndT = 0f;      // (a run restarted in the middle of his rage left him unable to lose his temper again)
         _steer = 0;
         _reverse = false;
         _driveDt = 0;
@@ -546,6 +562,7 @@ public partial class KozlikPatrol : Node3D
         float trafficCap = TrafficCap();
         if (_speed > trafficCap) _speed = Mathf.MoveToward(_speed, trafficCap, ChaseBrake * dt);
         AdvanceVehicle(dt);
+        StoodFor = _speed < 0.3f ? StoodFor + dt : 0f;
         if (KozlikDbg) CheckOverlap();
         if (_beacon != null && _beacon.Visible)
         {
@@ -615,6 +632,7 @@ public partial class KozlikPatrol : Node3D
 
     void SetMode(Mode m)
     {
+        if (m == Mode.Road) { _turnFrom = float.NaN; _turnSeen = null; }
         _mode = m;
         if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik -> {m}{(_cur != null ? " (" + _cur.Name + ")" : "")} at {_clock:F1} s");
     }
@@ -679,9 +697,15 @@ public partial class KozlikPatrol : Node3D
         _lat = Mathf.MoveToward(_lat, laneTarget, (float.IsNaN(pass) ? 1.2f : 2.4f) * dt);
 
         _speed = Mathf.MoveToward(_speed, target, (target < _speed ? 4f : 2.2f) * dt);
-        float prev = _s;
+        // The stretch checked for turn-offs goes on from where the last check ended: the road metre follows the vehicle itself (AdvanceVehicle), and on the inside of a bend it gets
+        // ahead of speed * time, so a turn-off between two ticks was driven past without being seen (the ambush on Poligon 17 never came, 2027-01-01).
+        float prev = float.IsNaN(_turnFrom) ? _s : _turnFrom;
         float moved = _speed * dt;
         _s = (_s + moved) % n;
+        float span = ((_s - prev) % n + n) % n;
+        if (span > n - 5f) span = 0f;                        // (a little back: that stretch has been checked)
+        else if (span > 10f) { prev = ((_s - moved) % n + n) % n; span = moved; }      // (put somewhere else)
+        if (dt > 0 && span > 0f) _turnFrom = _s;
 
         PlaceOnRoad(n);
 
@@ -690,20 +714,33 @@ public partial class KozlikPatrol : Node3D
         foreach (var g in _spots)
         {
             float d = ((g.Leave - prev) % n + n) % n;
-            if (d > moved) continue;
+            if (span <= 0f || d > span || d <= 0f && span > 0f && _turnSeen == g) continue;
+            _turnSeen = g;
             bool go = Due(g);
             g.Passes++;
             if (!go) continue;
             _cur = g;
             var leg = Leg(g, true);
-            if (PathBlocked(leg)) { _cur = null; continue; }   // traffic in the way: next time
+            if (PathBlocked(leg))      // traffic in the way: next time
+            {
+                if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"Kozlik: the way to {g.Name} is blocked by {_blockedBy} at {_clock:F1} s");
+                _cur = null; continue;
+            }
             SetPath(leg);
             SetMode(Mode.ToGuard);
             break;
         }
     }
 
-    bool Due(GuardSpot g) => !CentreLine && (AlwaysGuard || g == _trapSpot || (g.Passes + g.Parity) % 2 == 0);
+    bool Due(GuardSpot g) => !CentreLine && (AlwaysGuard || g == _trapSpot || (SkipsTrap(g) ? g.Passes % 4 == 2 : (g.Passes + g.Parity) % 2 == 0));
+
+    /// <summary>Standing guard there takes him past the GAI ambush's turn-off (Siberia's hangar bays): done more seldom, or he would hardly ever wait for speeders.</summary>
+    bool SkipsTrap(GuardSpot g)
+    {
+        if (_trapSpot == null || g == _trapSpot) return false;
+        int n = _t.Center.Length;
+        return ((_trapSpot.Leave - g.Leave) % n + n) % n < ((g.Rejoin - g.Leave) % n + n) % n;
+    }
 
     /// <summary>Position and heading from the road metre and the lateral offset.</summary>
     void PlaceOnRoad(int n, bool back = false)
@@ -1053,11 +1090,13 @@ public partial class KozlikPatrol : Node3D
     /// <summary>Debug (KOZLIKDBG): the Kozlik drove into another moving vehicle, reported once a second.</summary>
     void CheckOverlap()
     {
-        if (_clock - _overlapAt < 1f || _speed < 1f) return;      // (standing still it is not driving through anything)
+        if (_clock - _overlapAt < 1f) return;
         for (int i = 0; i < _t.Obstacles.Count; i++)
         {
             var o = _t.Obstacles[i];
-            if (o.Velocity.LengthSquared() < Track.TrafficCap.MinSpeed * Track.TrafficCap.MinSpeed || o.Radius < 0.6f || o.Center.X < -9000f || Array.IndexOf(_obs, i) >= 0) continue;
+            if (o.Radius < 0.6f || o.Center.X < -9000f || Array.IndexOf(_obs, i) >= 0) continue;
+            bool rolls = o.Velocity.LengthSquared() >= Track.TrafficCap.MinSpeed * Track.TrafficCap.MinSpeed, vehicle = VehicleObstacle?.Invoke(i) == true;
+            if (_speed < 1f ? !(vehicle && rolls) : !(vehicle || rolls)) continue;      // (standing still he drives through nothing, but a jet or a tank may roll into him)
             float d = o.Center.DistanceTo(Position2D);
             if (d < ObsRadius + o.Radius - 0.3f)
             {
@@ -1104,17 +1143,18 @@ public partial class KozlikPatrol : Node3D
     float TrafficCap()
     {
         if (_mode == Mode.Guard || NoCap) return float.MaxValue;
-        return Track.TrafficCap.Cap(_t, Position2D, Forward2D, _speed, ObsRadius, i => i >= _obs[0] && i < _obs[0] + _obs.Length, 3f, this, !Chasing);      // (on the car's tail it ignores the car, as ever; the others are none of its own)
+        return Track.TrafficCap.Cap(_t, Position2D, Forward2D, _speed, ObsRadius, i => i >= _obs[0] && i < _obs[0] + _obs.Length, 3f, this, !Chasing, VehicleObstacle);      // (on the car's tail it ignores the car, as ever; the others are none of its own)
     }
 
     /// <summary>A Balalaika on the ground near the leg or rolling on the runway it joins, or the bus on it.</summary>
+    string _blockedBy;
     bool PathBlocked(Vector2[] pts)
     {
         for (int j = 0; j < pts.Length; j += 4)
         {
-            if (_jets != null && (_jets.JetOnGroundNear(pts[j], 16f) || _jets.RunwayBusyAt(pts[j]))) return true;
-            if (StrikeAircraft != null && (StrikeAircraft.JetOnGroundNear(pts[j], 16f) || StrikeAircraft.RunwayBusyAt(pts[j]))) return true;
-            if (_bus != null && _bus.Position2D.DistanceTo(pts[j]) < 14f) return true;
+            if (_jets != null && (_jets.JetOnGroundNear(pts[j], 16f) || _jets.RunwayBusyAt(pts[j]))) { _blockedBy = "a MiK"; return true; }
+            if (StrikeAircraft != null && (StrikeAircraft.JetOnGroundNear(pts[j], 16f) || StrikeAircraft.RunwayBusyAt(pts[j]))) { _blockedBy = "a Hind"; return true; }
+            if (_bus != null && _bus.Position2D.DistanceTo(pts[j]) < 14f) { _blockedBy = "the bus"; return true; }
         }
         return false;
     }
@@ -1144,9 +1184,10 @@ public partial class KozlikPatrol : Node3D
             Vector3 rel = lc - new Vector3(_bear.Position.X, 0, _bear.Position.Z) * ModelScale;
             if (rel.Length() < 25f) look = Math.Clamp(MathF.Atan2(-rel.X, -rel.Z), -2.2f, 2.2f);
         }
+        look = Math.Clamp(Mathf.AngleDifference(_aimYaw, look), -2.2f, 2.2f);      // (the head on a body that has turned to shoot)
         float yaw = Mathf.LerpAngle(_bearHead.Rotation.Y, look, Math.Min(1f, dt * 3f));
         // He is drunk: the whole bear sways on the bench and the head lolls.
-        _bear.Rotation = new Vector3(MathF.Sin(_clock * 0.9f) * 0.05f, 0, MathF.Sin(_clock * 1.3f) * 0.1f + MathF.Sin(_clock * 0.47f) * 0.06f);
+        _bear.Rotation = new Vector3(MathF.Sin(_clock * 0.9f) * 0.05f, _aimYaw, MathF.Sin(_clock * 1.3f) * 0.1f + MathF.Sin(_clock * 0.47f) * 0.06f);
         _bearHead.Rotation = new Vector3(_angry > 0 ? 0.25f : nod + 0.1f, yaw, MathF.Sin(_clock * 1.1f) * 0.22f);
 
         // Arms: a pull from the bottle now and then, a sloppy drunken wave, both paws up when rammed.

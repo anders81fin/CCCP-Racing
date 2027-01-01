@@ -159,7 +159,7 @@ public partial class RaceScene
 
     void ResetGaiChase()
     {
-        _chaseLap = -1;
+        _chaseLap = _berserkLap = -1;
         _autographT = 0;
         _autographOnRails = false;
     }

@@ -20,6 +20,8 @@ public class RemoteCar
     public readonly string Name;
     public readonly int Slot, FxSlot;
     public readonly SnapshotBuffer Buffer = new();
+    /// <summary>Melts the network's corrections away in the drawn car (LAN race only).</summary>
+    public readonly PoseSmoother Smooth = new();
     public readonly CarSim Puppet;
     public readonly CarVisual Vis;
     public readonly EngineSound Sound;
@@ -113,7 +115,7 @@ public class RemoteCar
         Sound.ProcessMode=Node.ProcessModeEnum.Disabled;Sound.Volume=0;
         Sound.ResetPlaybackBuffer();
         Sound.ClearCollision();Sound.ClearDrivetrain();Sound.ClearBackfire();
-        Buffer.Clear();AppliedTime=float.NegativeInfinity;
+        Buffer.Clear();Smooth.Reset();AppliedTime=float.NegativeInfinity;
         Effects.Reset();Health.Reset(true);_wasDead=_wasDestroyed=false;_repairSerial=0;
         Vis.Damage?.ReleaseTape(fx);Vis.Damage?.Reset();
     }

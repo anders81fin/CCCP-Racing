@@ -90,13 +90,15 @@ public struct LanBreakClaim
 public sealed class LanMotionReport
 {
     public uint StateSeq, EventAck;
+    /// <summary>The moment of State on the race's shared pose clock as the driver's machine keeps it (protocol 22): the car's snapshots carry this, not the time the report happened to arrive.</summary>
+    public float PoseTime;
     public byte[] State = Array.Empty<byte>();
     public readonly List<LanBreakClaim> Claims = new();
     public const int MaxClaims = 4;
 
     public void Write(BinaryWriter w)
     {
-        w.Write(StateSeq); w.Write(EventAck);
+        w.Write(StateSeq); w.Write(EventAck); w.Write(PoseTime);
         w.Write((ushort)State.Length); w.Write(State);
         int n = Math.Min(Claims.Count, MaxClaims); w.Write((byte)n);
         for (int i = 0; i < n; i++) Claims[i].Write(w);
@@ -104,7 +106,8 @@ public sealed class LanMotionReport
 
     public static LanMotionReport Read(BinaryReader r)
     {
-        var m = new LanMotionReport { StateSeq = r.ReadUInt32(), EventAck = r.ReadUInt32() };
+        var m = new LanMotionReport { StateSeq = r.ReadUInt32(), EventAck = r.ReadUInt32(), PoseTime = r.ReadSingle() };
+        if (!float.IsFinite(m.PoseTime)) throw new InvalidDataException("report time");
         int n = r.ReadUInt16(); if (n > LanCarEvent.MaxState) throw new InvalidDataException("report state length");
         m.State = r.ReadBytes(n); if (m.State.Length != n) throw new EndOfStreamException();
         int claims = r.ReadByte(); if (claims > MaxClaims) throw new InvalidDataException("break claims");

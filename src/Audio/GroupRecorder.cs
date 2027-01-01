@@ -13,7 +13,7 @@ internal sealed partial class GroupRecorder : Node
 
     public override void _Ready()
     {
-        foreach (string g in new[] { AudioMix.Engine, AudioMix.Diesel, AudioMix.Boom, AudioMix.Jet, AudioMix.Warning })
+        foreach (string g in new[] { AudioMix.Engine, AudioMix.Diesel, AudioMix.Boom, AudioMix.Jet, AudioMix.Warning, AudioMix.Heart, AudioMix.Truck })
         {
             var r = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
             AudioServer.AddBusEffect(AudioServer.GetBusIndex(AudioMix.BusFor(g)), r);

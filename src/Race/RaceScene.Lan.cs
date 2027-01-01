@@ -271,6 +271,7 @@ public partial class RaceScene
         if (_lanPage == LanPage.Connecting && _net.InLobby)
         {
             _lanConnectAt = -1;
+            _lanBackAt = -1;      // (back in the game; the coming back itself is over when he is racing again: LanFrame)
             SetLanPage(LanPage.Lobby);
         }
     }
@@ -296,11 +297,59 @@ public partial class RaceScene
         if(_booting) return;
         if (wasIn || InLanRace)
         {
+            bool lost = _net.LostRace;
             ExitLanToTitle(why);
+            if (lost) LanComeBackBegin(); else LanComeBackEnd();
             return;
         }
+        if (LanComeBackAgain(why)) return;
         LanMessage("THE DOOR IS CLOSED", why, LanPage.Join);
     }
+
+    // ------------------------------------------------------------ coming back by itself after a broken connection
+
+    double _lanBackAt = -1;
+    /// <summary>The connection broke in a running race: this machine tries to join the same game again until the host gives the car up (LanSession.RejoinWindow). ESC ends it.</summary>
+    void LanComeBackBegin()
+    {
+        _lanIp = _net.HostAddress;
+        if (_lanIp.Length == 0) return;
+        _lanName = _net.MyName;
+        _net.ComeBackUntil = LanSession.Now + LanSession.RejoinWindow;      // (the host counts its window from this loss too)
+        OpenMenu(MenuItem.Multi, MenuItem.Lan);
+        LanLog($"the connection broke in a race: coming back to {_lanIp} by itself for {LanSession.RejoinWindow:F0} s");
+        LanComeBackTry();
+    }
+
+    void LanComeBackTry()
+    {
+        _lanBackAt = -1;
+        LanConnect(_lanIp);
+        if (_lanPage != LanPage.Connecting) { LanComeBackAgain("no address"); return; }
+        LanComeBackNote();
+    }
+
+    void LanComeBackNote()
+    {
+        _lanMsgTitle = "CONNECTION LOST";
+        _lanMsg = "COMING BACK TO THE RACE...";
+    }
+
+    /// <summary>An attempt failed: another one in two seconds while there is time. False when this is no coming back, or the answer is final.</summary>
+    bool LanComeBackAgain(string why)
+    {
+        if (_net.ComeBackUntil < 0) return false;
+        bool final = why.StartsWith("VERSION MISMATCH") || why is "GAME FULL" or "RACE ALREADY RUNNING";
+        if (final || LanSession.Now + 2 > _net.ComeBackUntil) { LanComeBackEnd(); return false; }
+        LanLog($"coming back: {why}, another try");
+        _lanConnectAt = -1;
+        _lanBackAt = LanSession.Now + 2;
+        LanComeBackNote();
+        SetLanPage(LanPage.Connecting);
+        return true;
+    }
+
+    void LanComeBackEnd() => _net.ComeBackUntil = _lanBackAt = -1;
 
     void OnLanBallot()
     {
@@ -476,7 +525,7 @@ public partial class RaceScene
                 else Type(k, 15, c => c is >= '0' and <= '9' or '.' or '-' or ':' or >= 'A' and <= 'Z');
                 break;
             case LanPage.Connecting:
-                if (esc) { _net.Leave(); _lanConnectAt = -1; SetLanPage(LanPage.Join); }
+                if (esc) { LanComeBackEnd(); _net.Leave(); _lanConnectAt = -1; SetLanPage(LanPage.Join); }
                 break;
             case LanPage.Message:
                 if (first) SetLanPage(_lanBack);
@@ -741,13 +790,15 @@ public partial class RaceScene
         LanMenuProbeTick();
         LanBoardsFrame();          // SHARE BOARDS (RaceScene.LanBoards.cs)
         if(_lanReadyAt>0 && LanSession.Now>=_lanReadyAt) {_lanReadyAt=-1;ReportLanWorldReady();}
-        if(InLanRace && !_net.IsHost) {_lanWorld?.Frame(dt);LanSootTick(dt);}
+        if(InLanRace && !_net.IsHost) {_lanWorld?.Frame(dt,_car.Pos);LanSootTick(dt);}
         double now = LanSession.Now;
+        if (_net.ComeBackUntil > 0 && InLanRace && _net.State == LanSession.Phase.Race) { LanLog("coming back: in the race again"); LanComeBackEnd(); }
+        if (_lanBackAt > 0 && now >= _lanBackAt) { if (_lanPage == LanPage.Connecting) LanComeBackTry(); else LanComeBackEnd(); }
         if (_lanConnectAt > 0 && now - _lanConnectAt > 6)
         {
             _lanConnectAt = -1;
-            _net.Leave();
-            LanMessage("NO ANSWER", $"NOBODY AT {_lanIp.ToUpperInvariant()}", LanPage.Join);
+            _net.Leave(comingBack: true);
+            if (!LanComeBackAgain("no answer")) LanMessage("NO ANSWER", $"NOBODY AT {_lanIp.ToUpperInvariant()}", LanPage.Join);
         }
         if (_net.Active && _net.IsHost && _lanAutostart > 0 && !_lanAutoDone && _lanPage == LanPage.Lobby && _net.State == LanSession.Phase.Lobby)
         {
@@ -792,7 +843,7 @@ public partial class RaceScene
                 string motion=_net.IsHost
                     ? $"events issued {_lanDrivers.Values.Sum(d=>(long)d.Events.Issued)}, unacknowledged {_lanDrivers.Values.Sum(d=>d.Events.Pending.Count)}, reports taken {_lanDrivers.Values.Sum(d=>d.Adopted)}, stale reports {_lanDrivers.Values.Sum(d=>d.StaleReports)}, transfers {_lanDrivers.Values.Sum(d=>d.Transfers)}, split changes {_lanDrivers.Values.Sum(d=>d.Events.Split)}, dropped non-finite {_lanDrivers.Values.Sum(d=>d.Events.Dropped)}, waiting {_lanDrivers.Values.Count(d=>d.Events.Deferred)}"
                     : $"contact events {_lanContactEvents}, events applied {_lanInbox.Applied}/{_lanInbox.HostIssued}, transfers {_lanInbox.Transfers}, re-sent copies {_lanInbox.Duplicates}, own pull {_lanOwnPull:F3} m, transfer jump {_lanTransferJump:F3} m, host view gap {_lanHostGap:F3} m, undone steps {_lanNonFinite}";
-                LanLog($"authority: inputs {_lanInputCount}, contacts {_lanContactCount}, {motion}, input history {_lanInputs.Count}, world {_lanWorld?.ReplicaCount ?? 0} meshes, {_lanWorld?.ReplicaBeaconCount ?? 0} beacons, {_net.WorldFramesIn/5f:F1} updates/s; " + $"stats: {Engine.GetFramesPerSecond():0} fps, snapshots sent {_net.SnapsSent / 5f:0.0}/s ({_net.SnapBytes} B), in {_net.SnapsIn / 5f:0.0}/s, {_remote.Count} puppets, pos {_hud.LanPos}/{_hud.LanCount}{engine}; rules damage {_lanReveal.Damage}, fuel {_lanReveal.Fuel}, tank {_tank.Litres:F3} l, health {_health.Health:F3}, light {_dayNight.Clock:F3}, shared lead {_lanSharedLightProgress:F3}");
+                LanLog($"meter: ping {_net.LinkNow().Ping} ms, loss {_net.LinkNow().Loss*100:F1} %, breaks {_net.LinkNow().Breaks}; authority: inputs {_lanInputCount}, contacts {_lanContactCount}, {motion}, input history {_lanInputs.Count}, world {_lanWorld?.ReplicaCount ?? 0} meshes, {_lanWorld?.ReplicaBeaconCount ?? 0} beacons, {_net.WorldFramesIn/5f:F1} updates/s; " + $"stats: {Engine.GetFramesPerSecond():0} fps, snapshots sent {_net.SnapsSent / 5f:0.0}/s ({_net.SnapBytes} B), in {_net.SnapsIn / 5f:0.0}/s, {_remote.Count} puppets, pos {_hud.LanPos}/{_hud.LanCount}{engine}; rules damage {_lanReveal.Damage}, fuel {_lanReveal.Fuel}, tank {_tank.Litres:F3} l, health {_health.Health:F3}, light {_dayNight.Clock:F3}, shared lead {_lanSharedLightProgress:F3}");
             }
             _net.SnapsSent = _net.SnapsIn = _net.WorldFramesIn = 0;_lanHostGap=_lanTransferJump=0;      // (own pull is kept for the whole race: it must stay 0)
             _lanStatAt = now + 5;
@@ -961,6 +1012,8 @@ public partial class RaceScene
         if (!InLanRace) return;
         bool tags = _lanPage == LanPage.None;     // not under the results
         _hud.LanLap = _timer.LapsDone + 1;
+        (_hud.LanNetPing, _hud.LanNetLoss, _hud.LanNetBreaks, _hud.LanNetSilent) = _net.LinkNow();
+        _hud.LanNetOn = _net.Players.Count > 1;
         _hud.LanDone = _lanDone;
         _hud.LanDnf = _lanDnf;
         _hud.LanTime = _lanGo ? (_lanDone ? _lanRaceTime : Math.Max(0, LanRaceClock)) : 0;

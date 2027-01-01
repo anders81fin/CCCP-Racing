@@ -3,6 +3,17 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.954
+
+- THE LAST NORM: in the Socialist Rally your heart beats and a thin red edge pulses on the last norm, the harder the closer you are to the norm and the fewer laps you have left. On the last lap the music goes down and the gulag truck waits at the finish with its engine running and its door open. The last 200 m are silent, only the engine and the heart are heard. Then comes joy, or more silence
+- KGB ARCHIVE: every driver file shows how many gold, silver and bronze medals it holds, over all tracks and fuels. H (LB on a pad) opens the HERO OF THE STATE portrait of the driver with every medal star on his chest. A driver with no medal is a STUDENT OF THE STATE and wears the red duck
+- LAN: SMOOTHER CARS. The other cars move more evenly and closer to the present moment, and less data travels, as only the changed parts of the world are sent. The LAN panel shows NET (ping), LOSS and BREAKS. On Android the game asks for a low latency Wi-Fi lock during a LAN game
+- LAN: COMING BACK BY ITSELF. When the connection breaks in a race, the game tries to join the same race again on its own for 90 seconds, also if it breaks again while the track is loading. ESC stops it. Loading a track in a LAN game shows the familiar loading card with its progress bar. The LAN protocol is now 22, so every machine needs this version
+- KOZLIK: the bear fires whenever he sees you and is close enough, also in bends. When he has gone berserk the warnings no longer tell you to stop, as he shoots at a standing car too
+- TRAFFIC: the MiKs and the tanks no longer drive through Kozlik. A BTR on Poligon 17 waits for him, passes beside him or backs off, so the two never block the road
+- POLIGON 17: the GAI speed limit is 70 km/h, and the liaison officer says so
+- SIBERIA: the trees by the overturned log truck and on the inside of the bend off the ice road are solid
+
 ## 0.953
 
 - LAN: A COMRADE CAN COME BACK TO A RUNNING RACE. If the connection of a comrade breaks in the middle of a race, he can join the same game again within 90 seconds with the same name. He gets his own car back on the road at the place of his lap, at rest, with his lap progress and damage kept, and the DNF is cancelled. The others see "IS BACK". The race does not end while he may still come back. The LAN protocol is now 21, so every machine needs this version

@@ -8,8 +8,35 @@ namespace CCCPRacing.Tests;
 
 public partial class PhysicsTest
 {
+    /// <summary>The ambush is taken at every pass from wherever he starts: the turn-off must not fall between two ticks on the inside of a bend (Poligon 17, 2027-01-01).</summary>
+    void KozlikAmbushTest()
+    {
+        foreach (string id in new[] { "ilyich", "siberia", "atomgrad", "bonus" })
+        {
+            var def = TrackDef.Load($"res://tracks/{id}.json");
+            if (def.SpeedTrap is not { } trap) continue;
+            var track = TrackBuilder.Build(def);
+            var fx = new TyreEffects(); fx.Init(track); AddChild(fx);
+            var patrol = new KozlikPatrol(); AddChild(patrol);
+            patrol.Init(track, fx, null, null, 0);
+            patrol.AddTrapSpot((int)trap.At, trap.Side == "left" ? -1 : 1);
+            int missed = 0, came = 0;
+            string where = "";
+            for (int start = 0; start < 8; start++)
+            {
+                patrol.StartS = trap.At - 60 - start * 7.3f; patrol.Reset();
+                bool there = false;
+                for (int f = 0; f < 120 * 45 && !there; f++) { patrol.Tick(1f / 120, null, 0); there = patrol.AtTrap; }
+                if (there) came++; else { missed++; where += $" {patrol.StartS:F0}"; }
+            }
+            Check(missed == 0, $"Kozlik {id}: he takes the GAI ambush at every pass ({came} of 8 starts; missed from{where})");
+            patrol.Free(); fx.Free();
+        }
+    }
+
     void KozlikSteeringTest()
     {
+        KozlikAmbushTest();
         foreach (string id in new[] { "bonus", "siberia" })
         {
             var definition=TrackDef.Load($"res://tracks/{id}.json");

@@ -105,6 +105,7 @@ public partial class RaceScene
         {
             TrackLoadingScreen.Active?.Cancel();
             if(_net.Active) OnLanLoadFailed(_net.LastLoadError??"ROUND CANCELLED");
+            else if(_net.LostRace && _net.ComeBackUntil>0) {_net.ComeBackUntil=LanSession.Now+LanSession.RejoinWindow;_lanIp=_net.HostAddress;LanComeBackAgain("the connection broke while the track loaded");}
             else LanMessage("SESSION CLOSED",_net.LastCloseReason??"THE SESSION HAS ENDED",LanPage.Join);
         }
         return true;

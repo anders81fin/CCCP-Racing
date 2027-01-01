@@ -35,6 +35,8 @@ public static class AudioMix
 
     /// <summary>Mix groups (bus names in debug mode).</summary>
     public const string Engine = "Engine", Diesel = "Diesel", Boom = "Boom", Jet = "Jet", Warning = "Warning";
+    /// <summary>The last norm's heart, and the truck that waits at the line: groups of their own, heard when the world goes quiet (RaceScene.NormPressure.cs).</summary>
+    public const string Heart = "Heart", Truck = "Truck";
     /// <summary>Limiter ceiling on Master (dBFS).</summary>
     public const float CeilingDb = -1f;
 
@@ -79,8 +81,21 @@ public static class AudioMix
         int i = AudioServer.GetBusIndex(group);
         if (i < 0) return;
         float duck = Ducked.TryGetValue(group, out var d) ? d.db : 0f;
-        AudioServer.SetBusVolumeDb(i, Math.Max(-80f, (Trims.TryGetValue(group, out var t) ? t : 0f) + duck));
+        AudioServer.SetBusVolumeDb(i, Math.Max(-80f, (Trims.TryGetValue(group, out var t) ? t : 0f) + duck + HeldDb(group)));
     }
+
+    // A hold: a group kept this many dB down until it is let go (the last norm's silence). Apart from the trim and the duck, which go on under it.
+    static readonly System.Collections.Generic.Dictionary<string, float> Held = new();
+
+    /// <summary>Keeps a group this many dB down (0: lets it go). The caller moves it; nothing eases it back.</summary>
+    public static void Hold(string group, float db)
+    {
+        db = Math.Min(0f, db);
+        if (HeldDb(group) == db) return;
+        if (db == 0f) Held.Remove(group); else Held[group] = db;
+        Apply(group);
+    }
+    public static float HeldDb(string group) => Held.TryGetValue(group, out var h) ? h : 0f;
 
     // Ducking: a group is pushed down by some dB and eases back over its time (Tick).
     static readonly System.Collections.Generic.Dictionary<string, (float db, float perSecond)> Ducked = new();
