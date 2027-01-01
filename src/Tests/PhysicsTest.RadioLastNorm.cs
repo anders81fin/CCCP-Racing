@@ -21,6 +21,30 @@ public partial class PhysicsTest
         Check(!radio.PlayThemeOnRepeat() && !radio.RepeatTheme && !radio.On, "radio off: the theme is not forced on");
         // On at another station: the theme comes on repeat.
         radio.Select(0);
+        var dash = new DashChime();
+        int volume = radio.Volume;
+        dash.Lights(1, 0);
+        radio.EventMix(.1f, true, false, dash);
+        Check(dash.Sounding && radio.DuckDb == -3, "yellow chime brings the radio down gently");
+        dash.Lights(1, 2);
+        radio.EventMix(.1f, true, false, dash);
+        Check(dash.AlarmSounding && radio.DuckDb == -6, "red alarm replaces a yellow chime");
+        dash.SetLive(true, missile: true);
+        radio.EventMix(.1f, true, true, dash);
+        Check(!dash.Sounding && !dash.Live && radio.DuckDb == -9, "missile takes priority over the dashboard");
+        radio.DuckDb = -50;
+        radio.ImpactDuck(1);
+        Check(radio.DuckDb == -50, "impact during the final metres respects the deeper cut");
+        radio.DuckDb = 0;
+        dash.SetLive(true);
+        dash.Lights(0, 0);
+        radio.EventMix(1, true, false, dash);
+        Check(!dash.Sounding && radio.DuckDb == 0 && radio.Volume == volume, "cleared faults stay quiet and radio recovers at its saved level");
+        radio.ImpactDuck(1);
+        Check(radio.DuckDb == -8, "hard collision cuts the radio at once");
+        radio.EventMix(.01f, false, false, dash);
+        Check(radio.DuckDb == 0, "pause releases the event cut");
+        dash.Free();
         Check(radio.PlayThemeOnRepeat() && radio.RepeatTheme && radio.CurrentStation == theme && Loops(theme), "radio on at station 1: tuned to the theme song, on repeat (the stream loops, no gap)");
         // The player changes the song: the repeat ends and the song no longer loops.
         radio.StepStation(1);

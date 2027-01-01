@@ -6,6 +6,9 @@ namespace CCCPRacing.UI;
 
 public partial class Hud
 {
+    /// <summary>A medal was earned in this run: running out of laps ends it with the medal memo, and no truck comes.</summary>
+    public bool NormMissMedal;
+
     float _normMissAge = 10;
     string _normMissTitle, _normMissComment, _normMissStamp, _normMissLeft;
     public bool NormMissActive => _normMissForCard || _normMissAge < (_normMissFinal ? 2.8f : 2.2f);
@@ -43,7 +46,7 @@ public partial class Hud
         _normMissTitle = valid ? "NORM MISSED +" + excess.ToString("0.00", CultureInfo.InvariantCulture) + " S"
             : "LAP NOT COUNTED";
         _normMissStamp = _normMissFinal ? "PLAN REJECTED" : close ? "ALMOST, COMRADE" : "BELOW EXPECTATIONS";
-        _normMissComment = _normMissFinal ? "THE TRUCK IS WAITING."
+        _normMissComment = _normMissFinal ? NormMissMedal ? "YOUR MEDAL KEEPS THE TRUCK AWAY." : "THE TRUCK IS WAITING."
             : !valid ? "THE COMMITTEE REQUIRES A VALID LAP."
             : close ? "THE COMMITTEE NOTICED THE EFFORT."
             : CommitteeComments[_normMissCount++ % CommitteeComments.Length];

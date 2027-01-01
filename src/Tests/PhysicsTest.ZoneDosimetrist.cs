@@ -58,6 +58,7 @@ public partial class PhysicsTest
 
     void MixerConcreteRevengeTest()
     {
+        MoverBlockers.Clear(); MoverBlockers.ClearGhosts(); MoverBlockers.ClearTrain();      // (a car, a Kozlik or a robot left on the road by an earlier test would hold the mixer)
         var def = TrackDef.Load("res://tracks/atomgrad.json");
         var track = TrackBuilder.Build(def);
         var fx = new TyreEffects();

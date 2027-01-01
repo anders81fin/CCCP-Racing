@@ -58,6 +58,9 @@ public partial class KozlikPatrol
     public bool HoldingFire => _holdFire;
     public int RoundsFired { get; private set; }
 
+    /// <summary>The race stands still (pause, a stop card): a burst stops with it and goes on after it.</summary>
+    public void SetAudioPaused(bool paused) { if (_gunSound != null && _gunSound.StreamPaused != paused && (!paused || _gunSound.Playing)) _gunSound.StreamPaused = paused; }
+
     void BuildGun()
     {
         var steel = new Color(0.09f, 0.09f, 0.1f);
@@ -244,7 +247,11 @@ public partial class KozlikPatrol
     {
         Vector3 from = _muzzle.GlobalPosition;
         Vector3 aim = car.Pos + car.Rot * new Vector3(0, 0.45f, 1.9f) + (car.Vel - new Vector3(_velocity.X, 0, _velocity.Y)) * (dist / 380f);
-        float spread = 0.2f + dist * 0.014f;      // (a few metres wide at long range: most rounds miss the car, the nearer the worse for it)
+        // He is drunk (owner, 2027-01-01): the barrel wanders slowly from side to side past the car, and the rounds scatter round it. Sober (0.2 m + 1.4 % of the distance, no sway) nine rounds in ten hit.
+        float spread = 0.4f + dist * 0.022f;
+        float sway = (0.7f + dist * 0.035f) * MathF.Sin(_clock * 2.3f) + 0.4f * MathF.Sin(_clock * 5.1f + 1f);
+        Vector3 across = (aim - from).Cross(Vector3.Up).Normalized();
+        aim += across * sway + Vector3.Up * (0.3f * MathF.Sin(_clock * 3.7f));
         aim += new Vector3((float)_gunRng.NextDouble() - 0.5f, (float)_gunRng.NextDouble() - 0.5f, (float)_gunRng.NextDouble() - 0.5f) * 2f * spread;
         Vector3 dir = (aim - from).Normalized();
         _flashT = 0.045f;

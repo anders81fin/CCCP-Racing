@@ -23,24 +23,14 @@ public partial class CarVisual : Node3D
 
     public const string ModelPath = "res://assets/cars/pyatyorka2105.glb";
 
-    // The body paint materials (Paint_Olive*) with their factory colour, for the golden car.
+    // This car's own copies of the model's paint materials (Paint_Olive*) with the factory colour: the model itself is never painted, so no other car's colour can show on this one.
     readonly System.Collections.Generic.List<(StandardMaterial3D mat, Color color, float metallic)> _paint = new();
 
-    /// <summary>
-    /// The factory paint of a shared paint material, remembered the first time the material is met. Every car of the game shares these materials, and another car may have painted them (the olive
-    /// diesel, the red jet fuel, the white Sputnik, the gold) before this car is made: its factory colour is what the material was before anyone touched it, never the colour it has now.
-    /// </summary>
-    static readonly System.Collections.Generic.Dictionary<StandardMaterial3D, (Color color, float metallic)> FactoryPaints = new();
-    static (Color color, float metallic) FactoryPaint(StandardMaterial3D m)
-    {
-        if (!FactoryPaints.TryGetValue(m, out var factory)) FactoryPaints[m] = factory = (m.AlbedoColor, m.Metallic);
-        return factory;
-    }
     bool _golden;
 
     /// <summary>
     /// Training at 200 %: the Hero of Socialist Labour drives a golden Pyatyorka. Recolours the
-    /// shared paint materials, so dents and loose bumpers turn gold too.
+    /// paint materials, so dents and loose bumpers turn gold too.
     /// </summary>
     public bool Golden
     {
@@ -131,10 +121,10 @@ public partial class CarVisual : Node3D
         }
     }
 
-    /// <summary>Paints the shared materials in this car's own colour now. Every car of the game shares the model's paint materials, so a car that is shown after another (a replay viewer opened over the title, the title again after it) must claim them.</summary>
+    /// <summary>Puts this car's colour of the moment on its paint again.</summary>
     public void Repaint() => RePaint();
 
-    /// <summary>The paint materials in the colour of the moment: gold, else the fuel's, else the factory's. The darker panels in proportion.</summary>
+    /// <summary>The paint materials in the colour of the moment: the LAN or competition slot's, else gold, else the fuel's, else the factory's. The darker panels in proportion.</summary>
     void RePaint()
     {
         float top = 0;
@@ -142,7 +132,13 @@ public partial class CarVisual : Node3D
         foreach (var (mat, color, metallic) in _paint)
         {
             bool dark = mat.ResourceName.EndsWith("Dark");
-            if (_golden)
+            if (_slotPaint is Color slot)
+            {
+                float shade = top > 0 ? color.Luminance / top : 1f;
+                mat.AlbedoColor = new Color(slot.R * shade, slot.G * shade, slot.B * shade);
+                mat.Metallic = metallic;
+            }
+            else if (_golden)
             {
                 mat.AlbedoColor = dark ? new Color(0.78f, 0.56f, 0.12f) : new Color(1f, 0.76f, 0.2f);
                 mat.Metallic = 0.7f;
@@ -167,7 +163,7 @@ public partial class CarVisual : Node3D
 
     /// <summary>
     /// The zone's dose on the car (ATOMGRAD-4): its paint glows green, 0 none .. 1 full; night 0..1
-    /// lets it shine out (a green light round the car) after dark. Shared paint, as Golden.
+    /// lets it shine out (a green light round the car) after dark.
     /// </summary>
     public void SetRadGlow(float glow, float night)
     {
@@ -189,31 +185,13 @@ public partial class CarVisual : Node3D
         _radLight.LightEnergy = 2.2f * glow * night;
     }
 
-    readonly System.Collections.Generic.Dictionary<int, StandardMaterial3D> _repaint = new();
+    Color? _slotPaint;
 
-    /// <summary>
-    /// A LAN race paints this car alone (the paint materials are shared by every car): the body's
-    /// paint surfaces get own copies in this colour, the darker panels in proportion; null restores
-    /// the factory paint.
-    /// </summary>
+    /// <summary>A LAN race or a competition paints the car in its slot's colour, the darker panels (the arch flares, the sills) in proportion; null gives the fuel's or the factory's paint back.</summary>
     public void Repaint(Color? paint)
     {
-        float top = 0;
-        foreach (var (_, color, _) in _paint) top = Math.Max(top, color.Luminance);
-        foreach (Node n in FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
-            for (int si = 0; si < mi.Mesh.GetSurfaceCount(); si++)
-            {
-                int k = _paint.FindIndex(p => p.mat == mi.Mesh.SurfaceGetMaterial(si));
-                if (k < 0) continue;
-                if (paint is not Color c) { mi.SetSurfaceOverrideMaterial(si, null); continue; }
-                if (!_repaint.TryGetValue(k, out var m)) _repaint[k] = m = (StandardMaterial3D)_paint[k].mat.Duplicate();
-                float shade = top > 0 ? _paint[k].color.Luminance / top : 1f;
-                m.AlbedoColor = new Color(c.R * shade, c.G * shade, c.B * shade);
-                mi.SetSurfaceOverrideMaterial(si, m);
-            }
-        }
+        _slotPaint = paint;
+        RePaint();
     }
 
     public static CarVisual Create(CarParams p, Color paint, bool ghost = false)
@@ -261,7 +239,11 @@ public partial class CarVisual : Node3D
                 body.Transform = Transform3D.Identity;   // authored around the centre of gravity
                 for (int si = 0; !_ghost && si < body.Mesh.GetSurfaceCount(); si++)
                     if (body.Mesh.SurfaceGetMaterial(si) is StandardMaterial3D m && m.ResourceName.StartsWith("Paint_Olive"))
-                        _paint.Add((m, FactoryPaint(m).color, FactoryPaint(m).metallic));
+                    {
+                        var own = (StandardMaterial3D)m.Duplicate();
+                        body.SetSurfaceOverrideMaterial(si, own);      // (CarDamage builds the body, and every dented body after it, with this one)
+                        _paint.Add((own, m.AlbedoColor, m.Metallic));
+                    }
                 _bodySource = body.Mesh;
                 AddChild(Ghostify(body));
                 if (!_ghost)

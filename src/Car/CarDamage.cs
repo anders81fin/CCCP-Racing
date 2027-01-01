@@ -27,6 +27,8 @@ public partial class CarDamage : Node3D
         public readonly List<Vector3> Orig = new();
         public readonly List<Vector3> Normal = new();     // original face normal, one per vertex
         public Vector3[] Off;
+        public int[] Weld;                 // the sheet's corner each vertex belongs to: the same place on the same flat panel
+        public int Welds;
     }
 
     enum PartState { On, Loose, Off }
@@ -215,9 +217,10 @@ public partial class CarDamage : Node3D
             part.Surfs.Add(ToSurf(Subdivide(chrome), mc));
             part.Surfs.Add(ToSurf(Subdivide(dark), md));
         }
-        foreach (var s in AllSurfs()) s.Off = new Vector3[s.Orig.Count];
+        foreach (var s in AllSurfs()) { s.Off = new Vector3[s.Orig.Count]; WeldCorners(s); }
 
         _mesh = new ArrayMesh();
+        for (int si = 0; si < src.GetSurfaceCount(); si++) _body.SetSurfaceOverrideMaterial(si, null);      // (the surfaces carry their materials themselves: a rebuilt mesh would lose or shift an override)
         _body.Mesh = _mesh;
         RebuildBody();
 
@@ -402,6 +405,22 @@ public partial class CarDamage : Node3D
         return tris;
     }
 
+    const float CreaseShare = 0.35f;
+
+    /// <summary>Finds which vertices are one corner of one flat panel (they share a place and an original normal).</summary>
+    static void WeldCorners(Surf s)
+    {
+        var ids = new Dictionary<(Vector3I, Vector3I), int>();
+        s.Weld = new int[s.Orig.Count];
+        for (int i = 0; i < s.Weld.Length; i++)
+        {
+            var key = ((Vector3I)(s.Orig[i] * 2000f).Round(), (Vector3I)(s.Normal[i] * 20f).Round());
+            if (!ids.TryGetValue(key, out int id)) ids[key] = id = ids.Count;
+            s.Weld[i] = id;
+        }
+        s.Welds = ids.Count;
+    }
+
     static void AddSurf(ArrayMesh mesh, Surf s, Vector3 shift)
     {
         int n = s.Orig.Count;
@@ -409,13 +428,19 @@ public partial class CarDamage : Node3D
         var pos = new Vector3[n];
         var nrm = new Vector3[n];
         for (int i = 0; i < n; i++) pos[i] = s.Orig[i] + s.Off[i] - shift;
+        // A bent sheet shades as one surface: a corner takes the mean of its panel's triangles (weighted by their size), with a little of its own triangle left for the
+        // creases. Panels that meet at an edge of the body keep that edge sharp, and a flat panel looks as it always did.
+        var sum = new Vector3[s.Welds];
         for (int i = 0; i + 2 < n; i += 3)
         {
-            // Flat facets: a crumpled panel catches the light differently from its neighbours.
             Vector3 f = (pos[i + 1] - pos[i]).Cross(pos[i + 2] - pos[i]);
-            f = f.LengthSquared() > 1e-12f ? f.Normalized() : s.Normal[i];
             if (f.Dot(s.Normal[i]) < 0) f = -f;
-            nrm[i] = nrm[i + 1] = nrm[i + 2] = f;
+            for (int k = 0; k < 3; k++) { nrm[i + k] = f.LengthSquared() > 1e-12f ? f.Normalized() : s.Normal[i]; sum[s.Weld[i + k]] += f; }
+        }
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 mean = sum[s.Weld[i]];
+            if (mean.LengthSquared() > 1e-12f) nrm[i] = (mean.Normalized() * (1f - CreaseShare) + nrm[i] * CreaseShare).Normalized();
         }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -468,9 +493,12 @@ public partial class CarDamage : Node3D
     {
         if (p.State == PartState.Off) return;
         if (p.State == PartState.On) { p.Node.Transform = new Transform3D(Basis.Identity, p.Centre); return; }
-        var pivot = p.Centre + new Vector3(-p.HangSide * p.Size.X * 0.45f, 0, 0);
         float end = Math.Sign(p.Centre.Z);                        // -1 front, +1 rear
-        var rot = new Basis(Vector3.Back, -p.HangSide * 0.38f) * new Basis(Vector3.Up, p.HangSide * end * 0.22f);
+        bool onTop = p.Name.StartsWith("rear wing") || p.Name == "roof rack";
+        // A bumper's or a pipe's free end droops and swings away from the car. What stands on the lid or the roof has the sheet under it: its torn end is kicked up and back instead.
+        float droop = onTop ? (p.Name == "roof rack" ? -0.10f : -0.16f) : 0.26f, swing = onTop ? 0.26f : 0.22f;
+        var pivot = p.Centre + new Vector3(-p.HangSide * p.Size.X * (onTop ? 0.5f : 0.45f), onTop ? -p.Size.Y * 0.5f : 0, 0);
+        var rot = new Basis(Vector3.Up, -p.HangSide * (onTop ? 1f : end) * swing) * new Basis(Vector3.Back, -p.HangSide * droop);
         p.Node.Transform = new Transform3D(rot, pivot + rot * (p.Centre - pivot));
     }
 
@@ -597,30 +625,74 @@ public partial class CarDamage : Node3D
     static int Dent(Surf s, Vector3 hit, Vector3 dir, float depth, float radius)
     {
         int moved = 0;
+        bool sideOn = Math.Abs(dir.X) > 0.6f && hit.Y < 0.3f;
+        float lift = s.Mat?.ResourceName switch { "Glass" => 0.08f, "Rubber_Seal" => 0.035f, _ => 0f };
         for (int i = 0; i < s.Orig.Count; i++)
         {
             Vector3 dp = s.Orig[i] - hit;
             float along = dp.Dot(dir);                              // > 0: deeper inside the car
             float lateral = (dp - dir * along).Length();
             float w = Falloff(lateral / radius) * (along > 0 ? Falloff(along / (radius * 1.3f)) : 1f);
+            float w0 = w;
+            if (sideOn) w *= 1f - 0.75f * Mathf.SmoothStep(0.22f, 0.42f, s.Orig[i].Y);      // (the pillars and the window line hold where the door caves in)
             if (w <= 0) continue;
-            // Crumple: a little pseudo-random wander, fixed per position, so the panel folds.
-            Vector3 jit = Hash3(s.Orig[i]) * 0.6f;
-            Vector3 off = s.Off[i] + (dir + jit) * depth * w;
+            // Crumple: the metal is pressed in along dir and buckles outward in folds across it. Everything here changes slowly from place to place (never
+            // faster than the mesh can follow), so neighbouring corners move together and the sheet bends; a wander of its own for each corner tore it into spikes.
+            Vector3 at = s.Orig[i];
+            Vector3 outward = at - new Vector3(0, 0.1f, at.Z * 0.6f);
+            outward -= dir * outward.Dot(dir);
+            outward = outward.LengthSquared() > 0.01f ? outward.Normalized() : Vector3.Zero;
+            float press = 1f + 0.45f * SmoothNoise(at / FoldLength + hit);
+            float fold = 1f - 2f * Math.Abs(SmoothNoise(at / FoldLength + hit * 3f + new Vector3(17.3f, 5.1f, 9.7f)));      // a ridge where the noise crosses zero: a pressed crease
+            Vector3 push = (dir * press + outward * fold * 0.36f) * depth * w;
+            // The deeper the metal already is, the less it gives: a second hit never runs into the cap like a wall.
+            float room = push.Dot(s.Off[i]) > 0 ? 1f - Math.Min(1f, s.Off[i].Length() / MaxDent) : 1f;
+            Vector3 off = s.Off[i] + push * room;
             if (off.Length() > MaxDent) off = off.Normalized() * MaxDent;
+            // A pane lies a hair outside its seal, and the seal outside the sheet, each cut into other triangles: they give a little less, or the bent sheet would show through.
+            if (lift > 0 && Math.Abs(s.Normal[i].Dot(dir)) > 0.5f) off -= dir * lift * w0 * room;
             s.Off[i] = off;
             moved++;
         }
         return moved;
     }
 
+    internal MeshInstance3D BodyNode => _body;      // (tests)
+    /// <summary>How much of the dented sheet has folded over itself (tests): moved triangles turned more than 80 degrees from where they faced, and all the moved ones.</summary>
+    internal (int Turned, int Moved) FoldedOver()
+    {
+        int turned = 0, moved = 0;
+        foreach (var s in _surfs)
+            for (int i = 0; i + 2 < s.Orig.Count; i += 3)
+            {
+                if (s.Off[i].Length() + s.Off[i + 1].Length() + s.Off[i + 2].Length() < 0.03f) continue;
+                Vector3 a = s.Orig[i], b = s.Orig[i + 1], c = s.Orig[i + 2];
+                Vector3 was = (b - a).Cross(c - a), now = (b + s.Off[i + 1] - a - s.Off[i]).Cross(c + s.Off[i + 2] - a - s.Off[i]);
+                if (was.LengthSquared() < 1e-10f || now.LengthSquared() < 1e-12f) continue;
+                moved++;
+                if (was.Normalized().Dot(now.Normalized()) < 0.17f) turned++;
+            }
+        return (turned, moved);
+    }
+
     static float Falloff(float x) => x >= 1f ? 0f : (1f - x * x) * (1f - x * x);
 
-    static Vector3 Hash3(Vector3 p)
+    const float FoldLength = 0.34f;       // m between the noise's grid points: two of the mesh's longest edges make one fold
+
+    /// <summary>Noise of -1..1 that changes smoothly over one unit, the same at the same place every time.</summary>
+    static float SmoothNoise(Vector3 p)
     {
-        uint h = (uint)Mathf.RoundToInt(p.X * 1000f) * 73856093u ^ (uint)Mathf.RoundToInt(p.Y * 1000f) * 19349663u ^ (uint)Mathf.RoundToInt(p.Z * 1000f) * 83492791u;
-        float F() { h ^= h << 13; h ^= h >> 17; h ^= h << 5; return (h & 0xffff) / 32767.5f - 1f; }
-        return new Vector3(F(), F(), F());
+        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
+        float fx = p.X - x, fy = p.Y - y, fz = p.Z - z;
+        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+        static float G(int x, int y, int z)
+        {
+            uint h = (uint)x * 73856093u ^ (uint)y * 19349663u ^ (uint)z * 83492791u;
+            h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+            return (h & 0xffff) / 32767.5f - 1f;
+        }
+        float X(int j, int k) => Mathf.Lerp(G(x, j, k), G(x + 1, j, k), fx);
+        return Mathf.Lerp(Mathf.Lerp(X(y, z), X(y + 1, z), fy), Mathf.Lerp(X(y, z + 1), X(y + 1, z + 1), fy), fz);
     }
 
     void Detach(Part p, Vector3 hit, CarSim car)

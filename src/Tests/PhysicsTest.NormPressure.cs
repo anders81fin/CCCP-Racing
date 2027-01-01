@@ -69,7 +69,7 @@ public partial class PhysicsTest
         bool Shown(float time) { player.Seek(time); return replay.Model.Visible; }
         bool seeks = player.Covers(key) && !Shown(1f) && Shown(3f) && replay.Model.GlobalPosition.DistanceTo(truck.Model.GlobalPosition) < 0.1f && door.Rotation.Y > 1f && !Shown(1f) && Shown(3.5f);
         Check(seeks, $"waiting truck {id}: the tape shows it from the moment it came, door open, after seeks back and forth");
-        replay.QueueFree();
+        RemoveChild(replay); replay.Free();
 
         // The lap failed: the car has stopped past the line, and the truck drives to it from its own place without a jump.
         int stop = (near + 90) % n; var car = new CarSim(new CarParams(), track);
@@ -84,14 +84,19 @@ public partial class PhysicsTest
         Check(boarded && truck.Gone && jump < 0.5f, $"waiting truck {id}: it drove from its place, took the driver and left (largest step {jump:F2} m)");
         truck.Reset(); Check(!truck.Waiting && !truck.Gone && !GulagTruck.BlocksAt(at, 1f), $"waiting truck {id}: a new run clears it");
         truck.Wait(); truck.Reset(); truck.Call(car); Check(truck.Active, $"waiting truck {id}: sent away unused, it can still be called later");
-        truck.QueueFree(); fx.QueueFree();
+        RemoveChild(truck); truck.Free(); RemoveChild(fx); fx.Free();      // (at once: the suite runs in one frame, and a truck left on the road stopped a later test's mixer)
     }
 
     /// <summary>The KGB ARCHIVE counts a medal for each track and fuel, the old fuel-less ones as petrol's.</summary>
     void MedalCountTest()
     {
+        var (truck, medal) = (RaceScene.LastLapAlert(RaceScene.RestartAlert, false).sub, RaceScene.LastLapAlert(RaceScene.RestartAlert, true).sub);
+        Check(truck == "ONE LAP LOST. THE TRUCK IS WAITING" && !medal.Contains("TRUCK") && truck.Length <= 34 && medal.Length <= 34 && RaceScene.LastLapAlert(null, false).sub == "THE TRUCK IS WAITING",
+            $"last lap at GO: one alert, a restart's price in it, no truck promised to a medal ('{truck}', '{medal}')");
         var tracks = new[] { "ilyich", "siberia", "atomgrad", "bonus" };
         HeroPortraitTest();
+        Check(RaceScene.EndMedal(true, NormPlan.Medal.None) == NormPlan.Medal.None && RaceScene.EndMedal(true, NormPlan.Medal.Bronze) == NormPlan.Medal.Bronze && RaceScene.EndMedal(true, NormPlan.Medal.Silver) == NormPlan.Medal.Silver && RaceScene.EndMedal(false, NormPlan.Medal.Gold) == NormPlan.Medal.None,
+            "rally end: a bronze or better of the run keeps the gulag truck away, without one it comes");
         string dir = "user://medal_count_test/"; DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(dir));
         var old = new ConfigFile(); old.SetValue("medals", "siberia", 3); old.Save(dir + "campaign.cfg");
         var c = new Campaign(dir);
@@ -116,6 +121,10 @@ public partial class PhysicsTest
         float apart = at.SelectMany((a, i) => at.Skip(i + 1).Select(b => a.DistanceTo(b))).Min();
         Check(apart > px * 1.5f, $"hero portrait: the stars stand apart ({apart:F1} pixels between centres)");
         float top = cam.UnprojectPosition(new Vector3(0, 2.06f, 0)).Y; Check(top > 2f, $"hero portrait: the cap fits too ({top:F0} pixels from the top)");
+        // golds, silvers, bronzes from left to right, row by row, whatever order they were earned in
+        bool Golden(Node3D n) => ((StandardMaterial3D)((MeshInstance3D)n).MaterialOverride).AlbedoColor.B < .22f; bool Silver(Node3D n) => ((StandardMaterial3D)((MeshInstance3D)n).MaterialOverride).AlbedoColor.B > .5f;
+        var read = pins.GetChildren().OfType<Node3D>().Select((p, i) => (At: at[i], Worth: Golden(p) ? 3 : Silver(p) ? 2 : 1)).OrderBy(p => Math.Round(p.At.Y / 4)).ThenBy(p => p.At.X).Select(p => p.Worth).ToList();
+        Check(read.SequenceEqual(medals.Select(m => (int)m).OrderByDescending(m => m)), $"hero portrait: read from left to right the medals stand in the order of their worth ({string.Concat(read)})");
         view.QueueFree();
         var student = RaceScene.PortraitWorld(Array.Empty<NormPlan.Medal>()); AddChild(student);
         Check(student.FindChild("StudentDuck", true, false) != null, "hero portrait: a driver without a medal wears the duck"); student.QueueFree();

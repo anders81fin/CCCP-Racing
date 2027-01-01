@@ -20,6 +20,15 @@ public partial class PhysicsTest
         var kozlik=new KozlikPatrol();AddChild(kozlik);kozlik.Init(track,fx,null,null,0);
         DieselSound Engine(Node root)=>root.FindChildren("*","",true,false).OfType<DieselSound>().First();
         var tankSound=Engine(tanks);var btrSound=Engine(btr);var jeepSound=Engine(kozlik);
+        foreach (var heavy in new[] { tankSound, btrSound })
+        {
+            float Gain(float metres) => DieselSound.EngineDistanceGain(heavy.Voice, metres);
+            Check(Gain(15) == 1 && Gain(42.5f) == 0.75f && Gain(80) == 0.5f,
+                $"{heavy.Voice}: full close pass, gradual reduction to half amplitude in the distance");
+        }
+        Check(DieselSound.EngineDistanceGain(jeepSound.Voice, 80) == 1 &&
+              DieselSound.EngineDistanceGain(DieselSound.EngineVoice.Utility, 80) == 1,
+              "Kozlik and utility engines keep their distance curve");
         Check(tankSound.Voice==DieselSound.EngineVoice.Tank && tankSound.UnitSize==65 && tankSound.MaxDistance==380,
             "tank engine: heavy idle voice remains spatially audible well beyond the firing position");
         Check(btrSound.Voice==DieselSound.EngineVoice.Armoured && btrSound.VolumeDb>=0 && btrSound.MaxDistance==260,

@@ -29,11 +29,16 @@ public partial class Hud
         y += 10;
         if (hero)
         {
-            float x = cx - 1.5f * MedalStep + 3;
-            for (int k = 0; k < 3; k++, x += MedalStep)
+            // double size on a dark plate: the counts are read from a handheld's screen
+            const float step = 46;
+            y += 3;
+            var plate = new Rect2(cx - 1.5f * step - 4, y - 3, 3 * step + 8, 20);
+            DrawRect(plate, new Color(0.07f, 0.01f, 0.01f)); DrawRect(plate, new Color(0.42f, 0.28f, 0.07f), false, 1);
+            for (int k = 0; k < 3; k++)
             {
-                DrawStar(new Vector2(x, y + 3), 1, k == 0 ? Gold : k == 1 ? Silver : Bronze);
-                PixelFont.Draw(this, PortraitMedals[k].ToString(), new Vector2(x + 6, y), Paper);
+                string count = PortraitMedals[k].ToString(); float w = 15 + PixelFont.Measure(count, 2), x = Mathf.Floor(cx + (k - 1) * step - w / 2);
+                DrawStar(new Vector2(x + 5, y + 7), 2, k == 0 ? Gold : k == 1 ? Silver : Bronze);
+                PixelFont.Draw(this, count, new Vector2(x + 15, y), Paper, 2);
             }
         }
         else PixelFont.DrawCentered(this, "THE DUCK STAYS UNTIL THE FIRST MEDAL", cx, y, Paper);

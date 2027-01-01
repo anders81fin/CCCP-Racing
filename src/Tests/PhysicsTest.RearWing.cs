@@ -6,9 +6,69 @@ namespace CCCPRacing.Tests;
 
 public partial class PhysicsTest
 {
+    /// <summary>A dent bends the sheet instead of tearing it into spikes, and a wing hanging by one side stays on the boot lid, never inside it.</summary>
+    void DentShapeTest()
+    {
+        var parameters = new CarParams(); var ground = new FlatGround();
+        var car = new CarSim(parameters, ground); car.Reset(new(0, 2, 0), 0);
+        var visual = CarVisual.Create(parameters, Colors.Red); AddChild(visual);
+        var d = visual.Damage; visual.Equip(true, true, false);
+        int turned = 0, moved = 0; string each = "";
+        foreach (var (name, strength, at, dir) in new[] { ("front", 15f, new Vector3(-.3f, -.05f, -2.05f), Vector3.Back), ("corner", 9f, new Vector3(.8f, -.05f, -2.05f), Vector3.Back), ("side", 11f, new Vector3(-.95f, .05f, .2f), Vector3.Right),
+            ("rear", 15f, new Vector3(.3f, -.05f, 2.05f), Vector3.Forward), ("roof", 10f, new Vector3(0, .9f, -.2f), Vector3.Down) })
+        {
+            d.Reset(); d.Hit(strength, at, dir, car, null);
+            var f = d.FoldedOver(); turned += f.Turned; moved += f.Moved; each += $" {name} {f.Turned}/{f.Moved}";
+        }
+        Check(moved > 500 && turned < moved * 0.04f, $"dents: the sheet bends and does not fold over itself ({100f * turned / moved:F1} % of the moved triangles:{each})");
+
+        float deepest = 0; string worst = ""; bool all = true;
+        for (int wing = 0; wing < 4; wing++)
+            foreach (float side in new[] { -1f, 1f })
+            {
+                d.Reset(); visual.Wing = wing;
+                var node = d.GetNodeOrNull<MeshInstance3D>("rear wing " + CarDamage.WingNames[wing].ToLowerInvariant());
+                float before = WingSunk(visual, node);
+                d.Hit(11f, new Vector3(side * .5f, -.05f, 2.05f), Vector3.Forward, car, null);
+                all &= node.Basis.GetEuler().Length() > 0.05f && !node.TopLevel;
+                float sunk = WingSunk(visual, node) - before;
+                if (sunk > deepest) { deepest = sunk; worst = $"{CarDamage.WingNames[wing]}, hit at x {side * .5f}"; }
+            }
+        Check(all, "rear wing: the middling hit leaves it hanging by one side");
+        Check(deepest < 0.06f, $"rear wing: hanging by one side it stays above the boot lid ({deepest * 100:F0} cm into it at most, {worst})");
+        visual.Free();
+    }
+
+    /// <summary>How deep the wing's lowest corner is under the body's upper surface (m).</summary>
+    static float WingSunk(CarVisual visual, MeshInstance3D wing)
+    {
+        var body = visual.Damage.BodyNode; var top = new System.Collections.Generic.List<Vector3>();
+        for (int s = 0; s < body.Mesh.GetSurfaceCount(); s++) 
+        {
+            var v = body.Mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            for (int i = 0; i + 2 < v.Length; i += 3) if (v[i].Z > .7f && v[i].Y > 0) { top.Add(v[i]); top.Add(v[i + 1]); top.Add(v[i + 2]); }      // (the tail's upper half)
+        }
+        float sunk = 0;
+        for (int s = 0; s < wing.Mesh.GetSurfaceCount(); s++)
+            foreach (var v in new System.Collections.Generic.HashSet<Vector3>(wing.Mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array()))
+            {
+                Vector3 p = wing.Transform * v; float lid = -9f;
+                for (int i = 0; i + 2 < top.Count; i += 3)
+                {
+                    if (p.X < System.Math.Min(top[i].X, System.Math.Min(top[i + 1].X, top[i + 2].X)) || p.X > System.Math.Max(top[i].X, System.Math.Max(top[i + 1].X, top[i + 2].X))
+                        || p.Z < System.Math.Min(top[i].Z, System.Math.Min(top[i + 1].Z, top[i + 2].Z)) || p.Z > System.Math.Max(top[i].Z, System.Math.Max(top[i + 1].Z, top[i + 2].Z))) continue;
+                    var hit = Geometry3D.RayIntersectsTriangle(new Vector3(p.X, 3f, p.Z), Vector3.Down, top[i], top[i + 1], top[i + 2]);
+                    if (hit.VariantType == Variant.Type.Vector3) lid = System.Math.Max(lid, hit.AsVector3().Y);
+                }
+                if (lid > -9f) sunk = System.Math.Max(sunk, lid - p.Y);
+            }
+        return sunk;
+    }
+
     /// <summary>The rear wing of the fuel: one of three heights shows (none for the diesel) and a hard rear hit tears off the worn one only.</summary>
     void RearWingTest()
     {
+        DentShapeTest();
         var parameters = new CarParams();
         var car = new CarSim(parameters, new FlatGround()); car.Reset(new(0, 2, 0), 0);
         var visual = CarVisual.Create(parameters, Colors.Red); AddChild(visual);

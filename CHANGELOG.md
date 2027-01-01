@@ -3,6 +3,17 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.955
+
+- CAR DAMAGE: the sheet metal now bends and folds like metal. It no longer tears into sharp triangles. A door caves in more than the window line above it. A rear wing or a roof rack that hangs by one side stays above the body and no longer sinks into it, and a loose bumper swings outwards
+- CAR COLOURS: in LAN games and in the SOCIALIST COMPETITION the wheel arch flares, the sills and the seam of the bonnet keep the colour of the car after a crash
+- MEDALS IN ORDER: gold, silver and bronze stars are pinned from left to right in the order of their worth, in the HERO OF THE STATE portrait, in the Hind films and at the first medal ceremony on the pier. The medal counts under the portrait are twice as big
+- A MEDAL KEEPS THE GULAG TRUCK AWAY: if you run out of laps but already have a bronze or better from the same rally, the truck does not come for you
+- THE BEAR IS DRUNK: his submachine gun misses much more often than before. If his fire wrecks your car he has had his revenge and leaves you alone for the rest of the lap
+- SOUNDS OF THE BEAR: the gun, the bullets hitting your car, the launch of the rocket and its explosion can be heard, also in the replay
+- SOUND BALANCE: a missile warning goes before the warnings of the dashboard and has its own higher tone. The radio turns down for warnings and hard hits. Distant tanks and BTRs are quieter
+- CLEARER TEXTS: TRY AGAIN? no longer covers the other texts of the end screens. A wrecked engine is told in one message with its price in laps. LAST LAP FOR THIS NORM appears after the start lights are gone
+
 ## 0.954
 
 - THE LAST NORM: in the Socialist Rally your heart beats and a thin red edge pulses on the last norm, the harder the closer you are to the norm and the fewer laps you have left. On the last lap the music goes down and the gulag truck waits at the finish with its engine running and its door open. The last 200 m are silent, only the engine and the heart are heard. Then comes joy, or more silence

@@ -52,8 +52,41 @@ public partial class CarRadio : Node
     public string StationName(int i) => _stations[i].name;
     public AudioStream StationStream(int i) => ResourceLoader.Load<AudioStream>(_stations[i].path);
     public bool On => _on;
-    /// <summary>The last norm's last lap turns the music down (dB, 0: not); the saved volume is not touched.</summary>
-    public float DuckDb { get => _radio?.DuckDb ?? 0f; set { if (_radio != null) _radio.DuckDb = value; } }
+    // The final lap and urgent sounds can overlap. Use the deeper cut only.
+    float _pressureDb, _eventDb;
+    public float DuckDb
+    {
+        get => Math.Min(_pressureDb, _eventDb);
+        set { _pressureDb = value; ApplyDuck(); }
+    }
+
+    void ApplyDuck()
+    {
+        if (_radio != null) _radio.DuckDb = DuckDb;
+    }
+
+    public void EventMix(float dt, bool driving, bool missile, DashChime dash)
+    {
+        float target = 0f;
+        if (SoundBalance.Levels[SoundBalance.Alerts] > 0)
+        {
+            if (missile) target = -9f;
+            else if (dash.AlarmSounding) target = -6f;
+            else if (dash.Sounding) target = -3f;
+        }
+        // Fast attack, slower release between bursts. Never carry a cut into the mixer.
+        _eventDb = driving && _on
+            ? Mathf.MoveToward(_eventDb, target, dt * (target < _eventDb ? 150f : 10f))
+            : 0f;
+        ApplyDuck();
+    }
+
+    public void ImpactDuck(float strength)
+    {
+        if (!_on) return;
+        _eventDb = Math.Min(_eventDb, -8f * Math.Clamp(strength, 0f, 1f));
+        ApplyDuck();
+    }
     public int Volume => _volume;
 
     /// <summary>The menu's theme song is playing on repeat (the last norm of a rally): the player has not changed the song.</summary>

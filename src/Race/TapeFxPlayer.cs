@@ -173,6 +173,8 @@ public sealed partial class TapeFxPlayer
                 case TapeFxKind.EngineSeize: case TapeFxKind.EngineExplode: case TapeFxKind.EngineCrush: Engine?.Invoke(e, age, _rng); break;
                 case TapeFxKind.RunWarning: Warning(e, age); break;
                 case TapeFxKind.BukLaunch: Buk21Battery.LaunchFx(_fx, _track, SoundParent(age), e.Pos, e.Dir); break;
+                case TapeFxKind.BearHit: if (age < .3f) _root.AddChild(new BulletHitSound { Position = e.Pos, Glass = e.Param > .5f }); break;
+                case TapeFxKind.BearBang: SoundParent(age).AddChild(RaceScene.BearBang(e.Pos, e.Param > .5f)); break;
                 case TapeFxKind.BukTrail: Buk21Battery.TrailFx(_fx, e.Pos); break;
                 case TapeFxKind.BukBurst: Buk21Battery.BurstFx(_fx, _rng, SoundParent(age), e.Pos, e.Param > .5f); break;
                 case TapeFxKind.TankBlast: TankBattle.BlastFx(_fx, _track, _rng, SoundParent(age), e.Pos, e.Dir); break;

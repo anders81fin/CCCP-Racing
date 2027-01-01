@@ -9,6 +9,7 @@ namespace CCCPRacing.Race;
 /// The pressure of the Socialist Rally's last norm (owner, 2027-01-01): the driver's heart beats faster the closer the lap is to the norm and the fewer laps are left, and a thin red edge pulses with it; on the
 /// last lap the music is turned down and the gulag truck waits at the line with its door open; for the last 200 metres only the engine, the heart and that truck are heard (and the
 /// warnings: a missile's tone is never silenced). The line lets it all go: the world and the cheer burst out, or the silence stays until the truck comes.
+/// A medal earned in the run keeps the gulag away (MedalSaves, RaceScene.Fate.cs): then no truck waits or comes, and the silence ends with the medal memo.
 /// The heart, the edge and the mix are the driver's own (like the radio and the HUD) and are not on the world tape; the waiting truck is (GulagTruck).
 /// </summary>
 public partial class RaceScene
@@ -102,7 +103,7 @@ public partial class RaceScene
     void PressureTruck(float dt)
     {
         if (_state is not (State.Racing or State.Finished)) return;
-        bool want = LastNormOn && _norms.Left == 1;
+        bool want = LastNormOn && _norms.Left == 1 && !MedalSaves;      // (a medal earned in this run keeps the gulag away: nothing to wait for)
         var car = new Vector2(_car.Pos.X, _car.Pos.Z);
         if (want && !_truck.Waiting && _truck.WaitingPlace is { } at && at.DistanceTo(car) > 150f) _truck.Wait();
         else if (!want && _truck.Waiting && !_norms.Finished && _truck.WaitingPlace is { } there && there.DistanceTo(car) > 150f) _truck.Reset();

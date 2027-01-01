@@ -19,7 +19,7 @@ public partial class RaceScene
         var campaign = file == _file ? _campaign : new Campaign(PlayerFiles.Dir(_records.Dir, file));
         var name = PlayerFiles.Read(_records.Dir, file).Name;
         var (gold, silver, bronze) = campaign.Count(System.Array.ConvertAll(Tracks, t => t.id));
-        AddChild(_portrait = PortraitWorld(MedalPins(campaign).OrderByDescending(m => m).ToList()));      // (the golds first)
+        AddChild(_portrait = PortraitWorld(MedalPins(campaign)));
         _hud.PortraitPicture = _portrait.GetTexture();
         _hud.PortraitName = name.Length > 0 ? name : Leaderboard.DefaultName;
         _hud.PortraitMedals = new[] { gold, silver, bronze };

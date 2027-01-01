@@ -256,6 +256,8 @@ public partial class PhysicsTest : Node
         { CompTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--idle-tests"))
         { IdleTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
+        if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--dent-tests"))
+        { try { CarWingShareTest(); RearWingTest(); } catch (Exception e) { GD.PrintErr(e); _failures++; } GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--bullet-tests"))
         { BulletHoleTest(); GetTree().Quit(_failures == 0 ? 0 : 1); return; }
         if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "--damage-tape-tests"))

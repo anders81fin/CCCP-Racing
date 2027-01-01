@@ -224,7 +224,7 @@ public partial class DuckCeremonyScene : Node3D
     /// <summary>Where the medal goes: the left breast of the comrade, a little in front of the jacket (he faces south, his left is the east).</summary>
     Vector3 ChestPos()
     {
-        var local = new Vector3(-.21f, 1.37f, -.162f);
+        var local = ComradeFigure.PinPlace(0);      // (the first place: the later medals go beside it)
         return _comrade.Root.GlobalTransform * local;
     }
 

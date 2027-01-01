@@ -139,6 +139,7 @@ public partial class PhysicsTest
     /// <summary>The bear shoots whenever the car is in range and in sight: also far off the Kozlik's nose (bends) and while it brakes for a bend; not through a house, and not at a car that has stopped.</summary>
     void KozlikFireTest()
     {
+        int hits = 0;
         (int rounds, bool hold) Run(float angle, float dist, Func<int, float> speed, bool wall)
         {
             var track = TrackBuilder.Build(TrackDef.Load("res://tracks/ilyich.json"));
@@ -150,6 +151,12 @@ public partial class PhysicsTest
             patrol.TestStartChaseOnRoad(at, 0f, 0f, 1f); patrol.GunAllowed = true;
             var car = new CarSim(new CarParams(), track) { Obstacles = track.Obstacles };
             int wallAt = track.Obstacles.Count; if (wall) track.Obstacles.Add(default);
+            hits = 0;
+            patrol.Shot += (from, dir, _) =>      // a ray against the car's box
+            {
+                Basis inv = car.Rot.Transposed();
+                if (new Aabb(new Vector3(-0.8f, 0f, -2f), new Vector3(1.6f, 1.3f, 4f)).IntersectsSegment(inv * (from - car.Pos), inv * (from + dir * 90f - car.Pos))) hits++;
+            };
             for (int tick = 0; tick < 60 * 4; tick++)
             {
                 Vector2 f = patrol.Forward2D, to = f.Rotated(Mathf.DegToRad(angle)), p = patrol.Position2D + to * dist;
@@ -161,6 +168,11 @@ public partial class PhysicsTest
             patrol.Reset(); RemoveChild(patrol); patrol.Free(); RemoveChild(fx); fx.Free();
             return r;
         }
+        int fired = 0, landed = 0;
+        foreach (float angle in new[] { 0f, 25f, -25f, 50f, -50f }) { fired += Run(angle, 15f, _ => 20f, false).rounds; landed += hits; }
+        Check(landed > fired * 0.15f && landed < fired * 0.6f, $"Kozlik fire: he is drunk, fewer than 60 % of his rounds land at 15 m, but some do ({landed} of {fired})");
+        Check(RaceScene.BearMayShoot(true, 2, -1) && !RaceScene.BearMayShoot(true, 2, 2) && RaceScene.BearMayShoot(true, 3, 2) && !RaceScene.BearMayShoot(false, 3, 2),
+            "Kozlik fire: once he has wrecked the car he fires no more on that lap, and may again on the next");
         foreach (float angle in new[] { 0f, 60f, -100f })
             Check(Run(angle, 15f, _ => 20f, false).rounds > 5, $"Kozlik fire: the car in sight {angle:F0} degrees off his nose is shot at");
         var bend = Run(50f, 15f, t => Math.Max(9f, 28f - t * 0.2f), false);

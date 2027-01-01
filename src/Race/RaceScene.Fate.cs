@@ -133,7 +133,6 @@ public partial class RaceScene
             _snd.Impact(14f);
             _snd.EngineLevel = 0;
             _cam.Shake(2f);
-            _hud.Show("CRUSHED!", $"{cause} - THE PYATYORKA IS A PANCAKE", 3.5f, Hud.Red, Prio.Critical);
         }
         else
         {
@@ -146,12 +145,15 @@ public partial class RaceScene
         _snd.Impact(12f);
         _snd.EngineLevel = 0;
         _cam.Shake(2.2f);
-        _hud.Show("DIRECT HIT!", $"{cause} - THE PYATYORKA IS NO MORE", 3.5f, Hud.Red, Prio.Critical);
         }
         // A tank that got the car has made its point: the revenge is over.
         if ((cause == "TANK SHELL" || crush) && _tanks is { Chasing: true }) _tanks.EndRevenge();
         if (gulag) WreckToGulag(ReasonDestroyed);
-        else EnterWreck(DestroyedLaps, "THE PEOPLE'S PYATYORKA WAS DESTROYED");
+        else
+        {
+            string cost = EnterWreck(DestroyedLaps);
+            _hud.Show(crush ? "CRUSHED!" : "DIRECT HIT!", cost != null ? $"{cause}. {cost}" : $"{cause} - THE PYATYORKA IS {(crush ? "A PANCAKE" : "NO MORE")}", 4f, Hud.Red, Prio.Critical);
+        }
     }
 
     /// <summary>
@@ -162,10 +164,16 @@ public partial class RaceScene
     public void MissionFailed(string reason)
     {
         if (_state != State.Racing || _failed || StakhanovRules) return;
-        _hud.Show("MISSION FAILED", reason, 3f, Hud.Red, Prio.Critical);
+        if (MedalSaves) _hud.Show("THE RALLY IS OVER", $"THE {Campaign.Name(_runMedal)} MEDAL IS YOURS, TOVARISH", 3f, Hud.Gold, Prio.Critical);
+        else _hud.Show("MISSION FAILED", reason, 3f, Hud.Red, Prio.Critical);
         _deathEnd = false;
         EnterFailed(reason, 1.2f);
     }
+
+    /// <summary>A bronze or better earned in this rally run: no gulag when the laps run out, so no truck either (owner, 2027-01-01). The medal memo closes the run.</summary>
+    bool MedalSaves => EndMedal(_norms.Enabled && !InLanRace && !InSchool && _lastPlayed == MenuItem.Race, _runMedal) != NormPlan.Medal.None;
+    internal static NormPlan.Medal EndMedal(bool rally, NormPlan.Medal run) => rally && run >= NormPlan.Medal.Bronze ? run : NormPlan.Medal.None;
+    const float MedalMemoDelay = 2.8f;      // s from the end of the run to the memo, when no truck comes
 
     void EnterFailed(string reason, float truckDelay)
     {
@@ -211,20 +219,22 @@ public partial class RaceScene
     /// has no lap left for it, the out-of-laps ending. While the plan already has the car (out of
     /// laps, braking) only the wreck is left: the plan's own ending goes on.
     /// </summary>
-    void EnterWreck(int laps, string text)
+    /// <returns>What it costs, for the one message the caller shows (the news and the price used to be two texts on top of each other, owner 2027-01-01); null when the plan already has the car.</returns>
+    string EnterWreck(int laps)
     {
         _pops = 0;
-        if (PlanHasCar) return;
+        if (PlanHasCar) return null;
         _wreck = true;
         _wreckLeft = WreckTime;
         _wrecks++;
         _rescue.Reset();
         _timer.Void();
         _wreckOut = _norms.Penalize(laps);
-        _hud.Alert(text, $"COST: {laps} LAP{(laps == 1 ? "" : "S")} OF THE NORM", 4f, Hud.Red);
+        _hud.ClearAlert();
         _kgb.LogWreck();
         if (OS.HasEnvironment("ENGINEDBG") || OS.HasEnvironment("PLANDBG"))
             GD.Print($"wreck {_wrecks} at {_clock:F2} s: -{laps} laps, norm {_norms.Step + 1}, left {_norms.Left}{(_wreckOut ? " OUT OF LAPS" : "")}");
+        return $"COST: {laps} LAP{(laps == 1 ? "" : "S")} OF THE NORM";
     }
 
     /// <summary>Per physics tick in a race: the wreck is out of the player's hands. True while it is.</summary>
@@ -328,6 +338,7 @@ public partial class RaceScene
         if (_deathEnd) { if (_failClock >= DeathBurnTime && !_gulag) EnterGulag(); return; }
         if (OS.HasEnvironment("ENGINEDBG") && (int)(_failClock * 2) != (int)((_failClock - dt) * 2))
             GD.Print($"failed t={_failClock:F1} v={_car.Speed:F1} thr={_car.Throttle:F2} brake={_car.Brake:F2} gear={_car.Gear} state={_state} pos=({_car.Pos.X:F0},{_car.Pos.Z:F0})");
+        if (MedalSaves) { if (_failClock >= MedalMemoDelay && !_gulag) EnterGulag(); return; }
         if (!_truckCalled && _failClock >= _truckDelay)
         {
             _truckCalled = true;
@@ -455,20 +466,21 @@ public partial class RaceScene
         _snd.Impact(6f);
         _cam.Shake(1f);
         _engineFx.Seize(_car);
-        _hud.Show("THE ENGINE HAS SEIZED!", "OIL ON THE ROAD. SABOTAGE IS SUSPECTED", 3.5f, Hud.Red, Prio.Critical);
-        if (WreckIsTheEnd) WreckToGulag(ReasonSeized);
-        else EnterWreck(SeizedLaps, "ENGINE REPLACED AT STATE EXPENSE");
+        if (WreckIsTheEnd) { WreckToGulag(ReasonSeized); return; }
+        string cost = EnterWreck(SeizedLaps);
+        _hud.Show("THE ENGINE HAS SEIZED!", cost != null ? $"SABOTAGE IS SUSPECTED. {cost}" : "OIL ON THE ROAD. SABOTAGE IS SUSPECTED", 4f, Hud.Red, Prio.Critical);
     }
 
     void EnterGulag()
     {
         _gulag = true;
+        PressureRelease();      // (the silence after a missed last norm ends here at the latest: the memo has its fanfare)
         _overlayFrame = Engine.GetProcessFrames();
         _hud.ClearMessages();
         _hud.Mode = HudMode.Gulag;
         _hud.GulagReason = _failReason;
         _hud.GulagAfter = BronzeStakhanovNote() ?? "";
-        _hud.GulagMedal = _norms.Enabled && !InLanRace && !InSchool && _lastPlayed == MenuItem.Race ? _runMedal : NormPlan.Medal.None;      // (a bronze or better earned in this run: the medal memo instead of the gulag, HudMedalEnd.cs; owner 2026-12-06)
+        _hud.GulagMedal = MedalSaves ? _runMedal : NormPlan.Medal.None;      // (a bronze or better earned in this run: the medal memo instead of the gulag, HudMedalEnd.cs; owner 2026-12-06)
         _hud.GulagNote = StoryScript.MedalNote(_trackId, _hud.GulagMedal);
         // The Nth sentence of this profile has its own line on the GULAG screen (a medal memo is no sentence)
         _hud.GulagVariant = _hud.GulagMedal == NormPlan.Medal.None && _campaign != null && _norms.Enabled && !InLanRace && _lastPlayed == MenuItem.Race ? StoryScript.GulagLine(_campaign.AddSentence()) : null;
@@ -562,7 +574,7 @@ public partial class RaceScene
     /// <summary>Esc during the failure sequence skips straight to the GULAG screen once the truck is on its way.</summary>
     void FateInput()
     {
-        if (!_gulag && _truckCalled && Input.IsActionJustPressed("pause")) EnterGulag();
+        if (!_gulag && (_truckCalled || _state == State.Failed && MedalSaves) && Input.IsActionJustPressed("pause")) EnterGulag();
     }
 
     /// <summary>During the failure sequence the camera goes with the truck once it leaves.</summary>

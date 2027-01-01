@@ -84,7 +84,7 @@ public partial class RaceScene
         try { EnterCountdown(); }
         finally { _planRestart = _raceRestart = false; }
         if (_planRestartPaid)
-            _goAlert = ("RESTART: ONE LAP LOST", $"{_norms.Left} LAP{(_norms.Left == 1 ? "" : "S")} LEFT, TOVARISH");
+            _goAlert = (RestartAlert, $"{_norms.Left} LAP{(_norms.Left == 1 ? "" : "S")} LEFT, TOVARISH");
     }
 
     /// <summary>The laps a restart request takes from the norm's window.</summary>
@@ -102,6 +102,13 @@ public partial class RaceScene
         outOfLaps = norms.Penalize(RestartLaps);
         return true;
     }
+
+    internal const string RestartAlert = "RESTART: ONE LAP LOST";
+    const string FalseStartAlert = "FALSE START - LAP VOID";
+
+    /// <summary>The start of a norm's last lap: one alert after GO, with what else was to be told there (a restart's price, the norm) on its second line.</summary>
+    internal static (string text, string sub) LastLapAlert(string other, bool medal) =>
+        ("LAST LAP FOR THIS NORM", (other != null ? other.Replace("RESTART: ", "") + ". " : "") + (medal ? "YOUR MEDAL IS SAFE" : "THE TRUCK IS WAITING"));      // (34 letters at most: clear of the lap panel with its CLIMATE and WRECKS rows)
 
     /// <summary>The run's first countdown: the liaison officer hands out the first norm (the alert after GO).</summary>
     void PlanFileAlert()
@@ -217,6 +224,7 @@ public partial class RaceScene
         bool medalWon = outcome == NormPlan.Outcome.NewNorm && NormPlan.MedalFor(_norms.Step) > _runMedal;
         if (outcome is NormPlan.Outcome.Continue or NormPlan.Outcome.OutOfLaps)
         {
+            _hud.NormMissMedal = MedalSaves;
             _hud.MissNorm(time, norm, ranked, _norms.Left, CardsOn && !CardSeen("norm_missed"));
             FirstNormMissCard(time, norm, ranked);
         }
@@ -393,7 +401,7 @@ public partial class RaceScene
         _hud.PlanLastLap = _norms.OnLastLap;
         NormCardHud();
         if (_fileAlert && _state == State.Countdown && !_showKeys) PlanFileAlert();
-        if (_goAlert is var (goText, goSub) && _state == State.Racing && _countdown <= -1f)
+        if (_goAlert is var (goText, goSub) && _state == State.Racing && _countdown <= -1f && _hud.TopText != FalseStartAlert)
         {
             _goAlert = null;
             _hud.Alert(goText, goSub, 4.5f, Hud.Red);

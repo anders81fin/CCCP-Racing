@@ -171,6 +171,7 @@ public partial class PhysicsTest
         Check(near < 5f && far > 1e6f, $"gulag solids: a vehicle 8 m behind the officer is capped to a stop ({near:F1} m/s), one in another lane is not");
         // The train and the robot (Atomgrad) are solid to the traffic, standing or moving: a vehicle behind them is capped to a stop, one in another lane is not, and a cleared scene has none.
         {
+            MoverBlockers.ClearTrain();      // (an earlier Atomgrad test of the same run may have left its train and robot; the game clears them with the scene)
             Vector2 at = spot + new Vector2(40f, 0), ahead = new(1, 0);
             float Cap(Vector2 from) => TrafficCap.Cap(track, from, ahead, 12f, 1.3f, i => true);
             float free = Cap(at - new Vector2(10f, 0));

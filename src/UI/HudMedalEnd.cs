@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CCCPRacing.Race;
 using Godot;
 
@@ -35,6 +36,13 @@ public partial class Hud
         return used;
     }
 
+    /// <summary>WATCH LAST LAP AS REPLAY on the run's end screens: top left, as on the PLAN FULFILLED screen, so that the bottom is free for TRY AGAIN? (owner, 2027-01-01). Wrapped to the width given on a narrow screen.</summary>
+    void DrawEndWatchTop(float y, float width)
+    {
+        if (EndWatchHint == null) return;
+        foreach (string row in Wrap(EndWatchHint, Math.Max(10, (int)(width / PixelFont.Advance)))) { PixelFont.Draw(this, row, new Vector2(8, y), Paper); y += 10; }
+    }
+
     void DrawMedalEnd()
     {
         var s = Screen;
@@ -57,18 +65,24 @@ public partial class Hud
         StarShape(medal, mr * 0.78f, new Color(0.45f, 0.05f, 0.03f));
         StarShape(medal - new Vector2(0, 1), mr * 0.7f, Red);
 
+        DrawEndWatchTop(10, cx - mr - 14);      // (clear of the ribbon and the medal)
+
         float y = medal.Y + mr + 10;
         string head = Race.Campaign.Name(GulagMedal) + " MEDAL";
         int big = PixelFont.Measure(head, 4) < s.X - 20 ? 4 : PixelFont.Measure(head, 3) < s.X - 20 ? 3 : 2;
         PixelFont.DrawCentered(this, head, cx, y, color, big, new Color(0.3f, 0, 0));
         y += 7 * big + 8;
+        // A low screen with a long note or the WRECKS row: the two lines under the title are drawn small, so that the case file and TRY AGAIN? always fit below them.
+        int cols = Math.Max(12, (int)((s.X - 24) / PixelFont.Advance)), noteRows = GulagDeath || string.IsNullOrEmpty(GulagNote) ? 0 : Wrap(GulagNote, cols).Count();
+        float below = (noteRows > 0 ? noteRows * 10 + 4 : 0) + (string.IsNullOrEmpty(GulagAfter) ? 0 : 11) + 8 + (EndWrecks > 0 ? 50 : 40) + 6 + 7 + 8;
+        bool low = y + 14 + 8 + 14 + 4 + below > s.Y;
         string reason = GulagReason ?? "";
-        int rs = PixelFont.Measure(reason, 2) < s.X - 40 ? 2 : 1;
+        int rs = !low && PixelFont.Measure(reason, 2) < s.X - 40 ? 2 : 1;
         PixelFont.DrawCentered(this, reason, cx, y, Paper, rs, new Color(0.3f, 0, 0));
         y += 7 * rs + 8;
         string note = GulagDeath ? "A HERO DOES NOT GO TO SIBERIA. HE IS BURIED WITH HIS MEDAL."
             : GulagMedal >= NormPlan.Medal.Silver ? "A GOOD COMRADE. THE STATE REMEMBERS THIS." : "A HONEST TRIER. THE STATE IS SATISFIED. FOR NOW.";
-        int ns = PixelFont.Measure(note, 2) < s.X - 24 ? 2 : 1;
+        int ns = !low && PixelFont.Measure(note, 2) < s.X - 24 ? 2 : 1;
         PixelFont.DrawCentered(this, note, cx, y, Gold, ns, new Color(0.3f, 0, 0));
         y += 7 * ns + 4;
         if (!GulagDeath && !string.IsNullOrEmpty(GulagNote)) y += DrawMinistryNote(GulagNote, cx, y, Paper) + 4;      // (the Ministry's note on the track)
@@ -89,14 +103,12 @@ public partial class Hud
 
         if (GulagAsk)
         {
-            float oy = Math.Min(r.End.Y + 8, s.Y - 40);
+            float oy = Math.Max(r.End.Y + 4, Math.Min(r.End.Y + 8, s.Y - 17));
             PixelFont.DrawCentered(this, "TRY AGAIN?", cx - 62, oy, Gold);
             PixelFont.DrawCentered(this, GulagYes ? "> YES <" : "YES", cx + 22, oy, GulagYes ? Gold : Grey);
             PixelFont.DrawCentered(this, !GulagYes ? "> NO <" : "NO", cx + 72, oy, !GulagYes ? Gold : Grey);
-            if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(oy + 12, s.Y - 24), Paper);
             return;
         }
-        if ((int)(_clock * 2) % 2 == 0) PixelFont.DrawCentered(this, AnyKey, cx, Math.Min(r.End.Y + 12, s.Y - 34), Gold);
-        if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(r.End.Y + 24, s.Y - 22), Paper);
+        if ((int)(_clock * 2) % 2 == 0) PixelFont.DrawCentered(this, AnyKey, cx, Math.Max(r.End.Y + 4, Math.Min(r.End.Y + 12, s.Y - 17)), Gold);
     }
 }

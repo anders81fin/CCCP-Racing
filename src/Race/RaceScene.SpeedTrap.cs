@@ -160,6 +160,7 @@ public partial class RaceScene
     void ResetGaiChase()
     {
         _chaseLap = _berserkLap = -1;
+        if (!_planRestart) _bearRevengeLap = -1;      // (a restart within the run drives the same lap again: the bear has had his revenge on it)
         _autographT = 0;
         _autographOnRails = false;
     }

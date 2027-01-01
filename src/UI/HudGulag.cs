@@ -62,7 +62,7 @@ public partial class Hud
             PixelFont.DrawCentered(this, P("TAB OR LEFT/RIGHT: ANOTHER CAR", "D-PAD: ANOTHER CAR"), Screen.X / 2, Mathf.Floor(Screen.Y * 0.55f) + 16 * ws + 6, Paper);
             return;
         }
-        if (WreckCountdown <= 0) return;
+        if (WreckCountdown <= 0 || _center is { Prio: Prio.Critical }) return;      // (after the message that tells what happened: they could land on each other)
         var s = Screen;
         string text = $"NEW PYATYORKA IN {WreckCountdown}";
         int scale = PixelFont.Measure(text, 2) < s.X - 16 ? 2 : 1;
@@ -94,6 +94,8 @@ public partial class Hud
         Wire(14);
         Wire(s.Y - 20);
 
+        DrawEndWatchTop(4, s.X - 16);      // (over the wire)
+
         float y1 = Mathf.Floor(s.Y * 0.1f) + 6;
         int big = s.X >= 400 ? 8 : 6;
         PixelFont.DrawCentered(this, "GULAG", cx, y1, Red, big, new Color(0.25f, 0, 0));
@@ -123,16 +125,14 @@ public partial class Hud
 
         if (GulagAsk)
         {
-            float oy = Math.Min(r.End.Y + 8, s.Y - 40);      // one row: the question and the two answers (the death screen is the tallest one)
+            float oy = Math.Min(r.End.Y + 8, s.Y - 31);      // one row: the question and the two answers (the death screen is the tallest one)
             PixelFont.DrawCentered(this, "TRY AGAIN?", cx - 62, oy, Gold);
             PixelFont.DrawCentered(this, GulagYes ? "> YES <" : "YES", cx + 22, oy, GulagYes ? Gold : Grey);
             PixelFont.DrawCentered(this, !GulagYes ? "> NO <" : "NO", cx + 72, oy, !GulagYes ? Gold : Grey);
-            if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(oy + 12, s.Y - 24), Paper);
             return;
         }
         if ((int)(_clock * 2) % 2 == 0)
-            PixelFont.DrawCentered(this, AnyKey, cx, Math.Min(r.End.Y + 12, s.Y - 34), Gold);
-        if (EndWatchHint != null) PixelFont.DrawCentered(this, EndWatchHint, cx, Math.Min(r.End.Y + 24, s.Y - 22), Paper);      // WATCH LAP before leaving
+            PixelFont.DrawCentered(this, AnyKey, cx, Math.Min(r.End.Y + 12, s.Y - 31), Gold);
 
         void Row(string label, string value, float y)
         {

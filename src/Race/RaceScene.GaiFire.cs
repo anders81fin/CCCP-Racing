@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CCCPRacing.Audio;
 using CCCPRacing.Car;
 using CCCPRacing.Track;
 using CCCPRacing.UI;
@@ -22,7 +23,7 @@ public partial class RaceScene
     internal const float RocketDirectLoss = RocketHitDamage;
     const float RocketHitDamage = 0.6f, RocketBlastReach = 7f, RocketBlastDamage = 0.3f;
 
-    /// <summary>Health lost per round that lands (1 = the whole car): the window pane and the engine's side cost most. Measured 2026-12-31 (the autopilot, 68 km/h, never braking): 52 hits in a 15 s chase, about a third of the car; a long chase kills it.</summary>
+    /// <summary>Health lost per round that lands (1 = the whole car): the window pane and the engine's side cost most. Measured 2026-12-31 (before he was drunk, see FireOne: about a quarter to a third of the rounds land since 2027-01-01; the autopilot, 68 km/h, never braking): 52 hits in a 15 s chase, about a third of the car; a long chase kills it.</summary>
     static float BulletDamage(CarDamage.BulletKind k) => k switch
     {
         CarDamage.BulletKind.Glass => 0.013f, CarDamage.BulletKind.Pipe => 0.008f, CarDamage.BulletKind.Lamp => 0.005f, _ => 0.007f,
@@ -30,6 +31,19 @@ public partial class RaceScene
 
     bool _berserkTest; float _berserkTestT;
     int _berserkLap = -1;      // the lap a hard hit sent the bear wild: once a lap
+
+    int _bearRevengeLap = -1;      // the lap on which his gun or rocket wrecked the car: he has had his revenge and fires no more on it, nor loses his temper (owner, 2027-01-01); the new car drives the same lap again
+
+    internal static bool BearMayShoot(bool rallyLive, int lap, int revengeLap) => rallyLive && lap != revengeLap;
+
+    /// <summary>After each hit of his: if it was the end of the car, he is satisfied. The chase itself ends with the wreck (GaiChaseTick).</summary>
+    void BearRevengeCheck()
+    {
+        if (!_health.Dead || _bearRevengeLap == _timer.LapsDone) return;
+        _bearRevengeLap = _timer.LapsDone;
+        _kozlik.GunAllowed = _kozlik.BerserkAllowed = false;
+        Log($"revenge at {_clock:F1} s: no more shooting on lap {_timer.LapsDone + 1}");
+    }
 
     void InitBearGun()
     {
@@ -48,7 +62,7 @@ public partial class RaceScene
     /// <summary>Per physics tick: the gun may be used only in the rally's live chase; </summary>
     void GaiFireTick(float dt)
     {
-        _kozlik.GunAllowed = _run == RunMode.Rally && !StakhanovRules && !ViewerMode && _state == State.Racing;      // (not by _tapePlayer: the title's background replay leaves that set, so after the menu the bear never had his gun nor his temper, 2027-01-01)
+        _kozlik.GunAllowed = BearMayShoot(_run == RunMode.Rally && !StakhanovRules && !ViewerMode && _state == State.Racing, _timer.LapsDone, _bearRevengeLap);      // (not by _tapePlayer: the title's background replay leaves that set, so after the menu the bear never had his gun nor his temper, 2027-01-01)
         _kozlik.BerserkAllowed = _kozlik.GunAllowed && _timer.LapsDone != _berserkLap;
         if (_kozlik.LauncherUp && !_bearLauncherWarned && _state == State.Racing)
         {
@@ -69,6 +83,17 @@ public partial class RaceScene
         _bearRockets.Clear();
     }
 
+    /// <summary>The launcher's report and the rocket's burst, heard over the engine (the bigger missiles' sounds, which they were, are meant for far away).</summary>
+    internal static ExplosionSound BearBang(Vector3 at, bool burst) => new() { Position = at, Cannon = true, Reach = 600f, ReferenceDistance = burst ? 40f : 30f, Loudness = burst ? 8f : 4f };
+
+    void BearBangNow(Vector3 at, bool burst)
+    {
+        AddChild(BearBang(at, burst));
+        _kozlik?.TapeFx?.Fx(new TapeEvent(0f, TapeEventType.Effect, Kind: TapeFxKind.BearBang, Effect: burst ? TapeEffect.Explosion : TapeEffect.Launch, Pos: at, Param: burst ? 1f : 0f, Life: 3f));
+        float near = Math.Clamp(1.3f - at.DistanceTo(_car.Pos) / 80f, 0f, 1f);
+        if (near > 0) AudioMix.Duck(AudioMix.Diesel, (burst ? 12f : 6f) * near, 1.2f);
+    }
+
     void OnBearRocket(Vector3 from, Vector3 dir)
     {
         if (_state != State.Racing) return;
@@ -79,6 +104,7 @@ public partial class RaceScene
         r.Node.GlobalTransform = new Transform3D(Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.98f ? Vector3.Right : Vector3.Up), from);
         _bearRockets.Add(r);
         Buk21Battery.LaunchFx(_fx, _track, this, from, dir);
+        BearBangNow(from, false);
         _kozlik.TapeFx?.Fx(new TapeEvent(0f, TapeEventType.Effect, Kind: TapeFxKind.BukLaunch, Effect: TapeEffect.Launch, Pos: from, Dir: dir, Life: 2.6f));
         _cam.Shake(0.3f);
     }
@@ -147,6 +173,7 @@ public partial class RaceScene
         _kozlik?.TapeFx?.Fx(new TapeEvent(flown, TapeEventType.Projectile, Kind: TapeFxKind.BearRocket, Projectile: TapeProjectile.Shell, Pos: r.Origin, Velocity: r.Vel0, Gravity: KozlikPatrol.RocketGravity, Life: flown));
         if (_state != State.Racing) return;
         Missile.ExplodeFx(_fx, _rocketRng, this, this, p);
+        BearBangNow(p, true);
         _kozlik?.TapeFx?.Fx(new TapeEvent(0f, TapeEventType.Effect, Kind: TapeFxKind.MissileBurst, Effect: TapeEffect.Explosion, Pos: p, Life: Missile.BurstLife));
         _scenery.Blast(p, Breakables.ShellReach);
         float d = p.DistanceTo(_car.Pos + Vector3.Up * 0.4f);
@@ -156,9 +183,11 @@ public partial class RaceScene
         if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"GAI rocket: {(direct ? "DIRECT HIT" : "burst")} {d:F1} m from the car after {r.Flown:F2} s, damage {loss * 100f:F0} %, health {_health.Health:F2}");
         if (loss <= 0f || _health.Dead) return;
         _car.Blast(p, direct ? 1f : 0.5f);
+        _snd.Impact(direct ? 12f : 5f);      // (the engine ducks under the blast)
         _carVis.Damage?.Hit(Math.Max(4f, 16f - 1.6f * d), _car.Rot.Transposed() * (p - _car.Pos), (_car.Pos - p).Normalized(), _car, _fx);
         if (_health.Health <= loss) DestroyCar(p, "THE BEARS ROCKET");
         else HealthChanged(_health.Damage(loss, "the bear's rocket", d));
+        BearRevengeCheck();
     }
 
     void OnBearShot(Vector3 from, Vector3 dir, bool last)
@@ -179,6 +208,9 @@ public partial class RaceScene
                 end = _car.Pos + _car.Rot * hit.Local;
                 _bearHits++;
                 _carVis.Damage.ApplyBullet(hit, _car, _fx);
+                bool glass = hit.Kind is CarDamage.BulletKind.Glass or CarDamage.BulletKind.Lamp;
+                AddChild(new BulletHitSound { Position = end, Glass = glass });
+                _kozlik.TapeFx?.Fx(new TapeEvent(0f, TapeEventType.Effect, Kind: TapeFxKind.BearHit, Effect: TapeEffect.ShellImpact, Pos: end, Param: glass ? 1f : 0f, Life: 0.3f));
                 _cam.Shake(0.22f);
                 Rumb(0.25f, 0.5f, 0.1f, "bullet");
                 float dist = from.DistanceTo(end);
@@ -186,6 +218,7 @@ public partial class RaceScene
                 {
                     var change = _health.Damage(BulletDamage(hit.Kind), "the bear's gun", dist);
                     HealthChanged(change);
+                    BearRevengeCheck();
                 }
                 if (OS.HasEnvironment("KOZLIKDBG")) GD.Print($"GAI gun: hit {hit.Kind} at {dist:F0} m, holes {_carVis.Damage.Holes}, health {_health.Health:F2}");
             }

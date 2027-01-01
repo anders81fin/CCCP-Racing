@@ -788,7 +788,7 @@ public partial class RaceScene : Node3D
             _timer.Void();
             int startMetre = _track.NearestCenter(new Vector2(_car.Pos.X, _car.Pos.Z), out _);
             if (startMetre < _track.Center.Length / 2) _timer.PutAt(startMetre);
-            _hud.Alert("FALSE START - LAP VOID", "COMPLETE THIS LAP TO TRY AGAIN", 4f, Hud.Red, urgent: true);
+            _hud.Alert(FalseStartAlert, "COMPLETE THIS LAP TO TRY AGAIN", 4f, Hud.Red, urgent: true);
         }
         _lapClock = 0;
         LapFuelsReset();
@@ -806,7 +806,7 @@ public partial class RaceScene : Node3D
             _car.Rot = new Basis(_car.Forward, MathF.PI) * _car.Rot;
             _car.Pos += Vector3.Up * 1.2f;
         }
-        if (_norms.OnLastLap) _hud.Show("LAST LAP FOR THIS NORM", "THE TRUCK IS WAITING", 3f, Hud.Red, Prio.Critical);
+        if (_norms.OnLastLap) _goAlert = LastLapAlert(_goAlert?.text, MedalSaves);      // (shown once the lights and the GO text are gone)
         if (InLanRace) LanStarted();
     }
 
@@ -1261,6 +1261,7 @@ public partial class RaceScene : Node3D
             _snd.Collision(_maxImpact, _params.Mass, _impactMaterial, _impactBroke);
             if (OS.HasEnvironment("DAMAGEDBG")) GD.Print($"feedback: collision {_maxImpact:F2} m/s at {(Replaying ? _replayClock : _raceClock):F3}");
             if (!ViewerMode) AudioMix.Duck(AudioMix.Diesel, 2f + 5f * response.Weight, response.Duration);      // (a viewer must not duck the shared buses)
+            if (!ViewerMode && !Replaying && _state == State.Racing) _carRadio.ImpactDuck(response.Weight);
             _cam.Collision(_maxImpact, _params.Mass, _car.Pos);
             float k = response.Weight;
             Rumb(0.3f + 0.4f * k, 0.25f + 0.75f * k, 0.1f + 0.25f * k, $"crash {_maxImpact:F1} m/s");
@@ -1465,7 +1466,12 @@ public partial class RaceScene : Node3D
         if(distance<110)
         {
             float strength=1-distance/110;
-            if (!ViewerMode) { AudioMix.Duck(AudioMix.Engine,14*strength,.9f); AudioMix.Duck(AudioMix.Diesel,10*strength,.9f); }
+            if (!ViewerMode)
+            {
+                AudioMix.Duck(AudioMix.Engine,14*strength,.9f);
+                AudioMix.Duck(AudioMix.Diesel,10*strength,.9f);
+                if (!Replaying && _state == State.Racing) _carRadio.ImpactDuck(strength);
+            }
         }
     }
 
@@ -2066,6 +2072,17 @@ public partial class RaceScene : Node3D
         bool paused = _state is State.Paused || SchoolFrozen || StartClutchWaiting || (InComp && _compGone[0]);      // (a wiped comrade's engine is silent)
         _hindsAll?.SetAudioPaused(paused || !InWorld(Actors.Jets));
         _btrAll?.SetAudioPaused(paused || !InWorld(Actors.Btr));
+        _kozlikAll?.SetAudioPaused(paused);      // (the bear's gun: a pause in the middle of a burst left it firing behind the menu)
+        // During a lock the dashboard stays visible. Resume from the current lights
+        // after it clears, so a fault that has already gone never sounds late.
+        if (_chime != null)
+        {
+            bool driving = !paused && _state == State.Racing && !Replaying && !ViewerMode;
+            bool missile = _missileWarn is { Rate: > 0 };
+            _chime.SetLive(driving && !InSchool && !_rescue.Active, missile);
+            if (_chime.Live) _chime.Lights(_hud.WarningLevels());
+            _carRadio.EventMix(dt, driving, missile, _chime);
+        }
         bool titleMixer = _state == State.Title && _hud.MixerOpen;      // SOUNDS from the main menu: the same demonstrations as in the Party Meeting, over the menu's video
         if ((_state == State.Paused || titleMixer) && MixerPreview(dt))
         {
@@ -2078,13 +2095,6 @@ public partial class RaceScene : Node3D
             _titleMixerSounds = false;
             _carRadio.SetPreview(false); DropMixerTractor();
             TitleSoundApply();      // the menu's own sound again
-        }
-        // The dashboard's lights sound when one comes on (live drive only: a replay and a viewer have the lights but not the chime).
-        if (_chime != null)
-        {
-            bool live = !paused && _state == State.Racing && !Replaying && !ViewerMode && !InSchool && !_rescue.Active;
-            _chime.SetLive(live);
-            if (live) _chime.Lights(_hud.WarningLevels());
         }
         // The fuel's voice: the rally's own, or (in a replay, the title's demonstration) the one the recorded lap was driven on; a nitro only in a live run.
         ApplyLivery();      // RaceScene.Livery.cs

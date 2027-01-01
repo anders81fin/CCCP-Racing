@@ -23,6 +23,8 @@ public partial class DashChime : Node
     AudioStreamPlayer _player;
     AudioStreamGeneratorPlayback _pb;
     readonly List<Note> _notes = new();
+    public bool Sounding => _notes.Count > 0;
+    public bool AlarmSounding => Sounding && _notes[0].Sharp;
     int[] _levels = Array.Empty<int>();
     float _repeat;
     double _clock;
@@ -50,8 +52,13 @@ public partial class DashChime : Node
     }
 
     /// <summary>The drive goes on or stops being live. Stopping silences it at once (the notes and the repeat); it picks up where it was when the drive is live again.</summary>
-    public void SetLive(bool live)
+    public void SetLive(bool live, bool missile = false)
     {
+        if (missile)
+        {
+            live = false;
+            _repeat = 0; // Recheck any persistent red alarm immediately after lock clears.
+        }
         if (Live == live) return;
         Live = live;
         if (!live) _notes.Clear();
@@ -78,7 +85,7 @@ public partial class DashChime : Node
             top = Math.Max(top, levels[i]);
         }
         if (roseRed) { Alarm(); _repeat = top >= 3 && !AnyRed(levels) ? DeadEvery : AlarmEvery; }
-        else if (rose) Chime();
+        else if (rose && top < 2 && !AlarmSounding) Chime();
         if (top < 2) { _repeat = 0; return; }
     }
 
@@ -95,6 +102,7 @@ public partial class DashChime : Node
 
     void Chime()
     {
+        if (Sounding) return;
         double t = _clock + 0.02;
         _notes.Add(new Note { Start = t, Len = 0.32, Hz = 784f, Amp = 0.55f });
         _notes.Add(new Note { Start = t + 0.17, Len = 0.5, Hz = 1046f, Amp = 0.55f });
@@ -102,8 +110,9 @@ public partial class DashChime : Node
 
     void Alarm()
     {
+        _notes.Clear();
         double t = _clock + 0.02;
-        for (int i = 0; i < 3; i++) _notes.Add(new Note { Start = t + i * 0.16, Len = 0.09, Hz = 1250f, Amp = 0.35f, Sharp = true });
+        for (int i = 0; i < 3; i++) _notes.Add(new Note { Start = t + i * 0.16, Len = 0.09, Hz = 620f, Amp = 0.35f, Sharp = true });
     }
 
     public override void _Process(double delta)

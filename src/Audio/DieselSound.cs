@@ -87,6 +87,13 @@ public partial class DieselSound : AudioStreamPlayer3D
     float _hornLen = 0.6f;
     Doppler _doppler;
 
+    // Keep the close pass, but take 6 dB off the combined drone of distant armour.
+    internal static float EngineDistanceGain(EngineVoice voice, float metres)
+    {
+        if (voice is not (EngineVoice.Tank or EngineVoice.Armoured)) return 1f;
+        return 1f - 0.5f * Mathf.SmoothStep(20f, 65f, metres);
+    }
+
     public override void _Process(double delta)
     {
         if (_pb == null) return;
@@ -95,7 +102,9 @@ public partial class DieselSound : AudioStreamPlayer3D
         // Smooth fade over the last 40 % of the reach, instead of Godot's hard cut at MaxDistance.
         var vp = GetViewport();
         Vector3 ear = vp?.GetAudioListener3D()?.GlobalPosition ?? vp?.GetCamera3D()?.GlobalPosition ?? GlobalPosition;
-        float f = Math.Clamp((Reach - GlobalPosition.DistanceTo(ear)) / (Reach * 0.4f), 0f, 1f);
+        float distance = GlobalPosition.DistanceTo(ear);
+        float engineGain = EngineDistanceGain(Voice, distance);
+        float f = Math.Clamp((Reach - distance) / (Reach * 0.4f), 0f, 1f);
         f *= f;
         float pitch = _doppler.Update(GlobalPosition, ear, (float)delta);      // passing by bends the note down
         rate *= pitch;
@@ -169,7 +178,7 @@ public partial class DieselSound : AudioStreamPlayer3D
             }
 
             _fade += (f - _fade) * fk;
-            float s = Math.Clamp((engine + rumble + cough * .8f + horn) * _fade, -1f, 1f);
+            float s = Math.Clamp((engine * engineGain + rumble + cough * .8f + horn) * _fade, -1f, 1f);
             _pb.PushFrame(new Vector2(s, s));
         }
     }

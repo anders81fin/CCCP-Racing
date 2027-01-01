@@ -11,7 +11,7 @@ namespace CCCPRacing.Audio;
 public partial class MissileWarning : Node
 {
     const float MixRate = 22050f;
-    const float ToneHz = 1250f, BeepLen = 0.05f;
+    const float ToneHz = 1650f, BeepLen = 0.05f;
 
     /// <summary>Beeps per second; 0 = silent.</summary>
     public float Rate;

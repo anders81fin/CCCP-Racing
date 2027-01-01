@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CCCPRacing.Race;
 using Godot;
 
@@ -74,18 +75,23 @@ public static class ComradeFigure
         body.AddChild(Props.Part(Props.Box(.07f, .012f, .02f), lip, new Vector3(0, 1.722f, -.197f)));
     }
 
-    /// <summary>The medals as star pins on the left breast of the jacket: five to a row, rows downwards, bronze, silver or gold; none when there are none.</summary>
+    const int PinsInRow = 4;      // (a row for each fuel's four tracks would be full at 16)
+    /// <summary>The n'th medal's place on the jacket (its front is at z -.15; his left breast is -x): from the middle of the chest outwards, so that whoever faces him reads them from left to right, rows downwards.</summary>
+    public static Vector3 PinPlace(int n) => new(-.055f - (n % PinsInRow) * .056f, 1.37f - (n / PinsInRow) * .056f, -.158f);
+
+    /// <summary>The medals as star pins on the left breast of the jacket in the order of their worth (the owner, 2027-01-01): golds, silvers, bronzes, from left to right as seen from the front; the student's duck when there are none.</summary>
     public static void SetMedals(Node3D pins, IReadOnlyList<NormPlan.Medal> medals)
     {
         foreach (var old in pins.GetChildren()) { pins.RemoveChild(old); old.QueueFree(); }
         if (medals.Count == 0) { pins.AddChild(BuildDuck()); return; }      // (no medal yet: the student's duck, until the first one on the first track)
         var bronze = new Color(.8f, .5f, .25f); var silver = new Color(.84f, .86f, .92f); var gold = new Color(1f, .82f, .2f);
         var star = StarMesh(.034f);
-        for (int i = 0; i < medals.Count && i < 20; i++)
+        var ranked = medals.OrderByDescending(m => m).Take(20).ToList();
+        for (int i = 0; i < ranked.Count; i++)
         {
-            var m = medals[i];
+            var m = ranked[i];
             pins.AddChild(Props.Part(star, m == NormPlan.Medal.Gold ? gold : m == NormPlan.Medal.Silver ? silver : bronze,
-                new Vector3(-.165f + (i % 5) * .056f, 1.37f - (i / 5) * .056f, -.158f)));      // (the jacket's front is at z -.15; his left breast is -x)
+                PinPlace(i)));
         }
     }
 
