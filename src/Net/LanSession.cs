@@ -99,14 +99,19 @@ public partial class LanSession : Node
     public const int MaxPlayers = 6;
     public const float BallotTime = 60f, DnfAfter = 60f;
     const int SnapChannel = 1, Channels = 6;      // 0 lobby, 1 snapshots, 2 inputs, 3 world, 4 meshes, 5 board sync (LanSession.Boards.cs)
-    public const int Protocol = 20; // 20: the players' medal stars (hello and lobby list: LanPlayer.Stars, shown on the bonnets); 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    public const int Protocol = 21; // 21: a comrade who dropped out of a running race can join it again within RejoinWindow (Msg.Back); 20: the players' medal stars (hello and lobby list: LanPlayer.Stars, shown on the bonnets); 19: the moving world of a LAN race for a comrade's own recording (WorldWant/Info/Chunk/Ack/Abort, after the results); 18: a joined car moves by its own physics (the input packet carries its state and break claims, CarEvents carry the host's numbered nudges and transfers); 17: the ballot offers the tracks and fuels of the comrade with the most opened (the hello carries them, the lobby the fuel mask); 16: independent Stakhanov top tens per fuel; 15: SHARE BOARDS in the lobby; 14: shared moving obstacles; 13: abstentions; 12: four fuel engines/bodies
+    /// <summary>ENet's patience with a silent peer (2027-01-01: it was 32, 2 s, 4 s, and a comrade dropped out of a race at the first Wi-Fi hiccup or a long frame of the host): a peer is given up after 20 s at the most, and not before 6 s.</summary>
+    const int PeerTimeoutLimit = 64, PeerTimeoutMin = 6000, PeerTimeoutMax = 20000;
+    /// <summary>How long a comrade who dropped out of a running race may come back to his own car (2027-01-01).</summary>
+    const double RejoinWindow = 90;
     const float PingEvery = 0.25f, PingEveryRacing = 1f, LobbyEvery = 0.5f, HelloTimeout = 5f;
 
     public enum Phase : byte { Lobby, Ballot, Race, Results, Loading, SessionFinished }
     enum Msg : byte { Hello = 1, Reject, Lobby, Ping, Pong, Ballot, Vote, Reveal, Snap, Finish, Winner, Results, Left, Broke, Input, World, WorldMesh, Rescue, Effect, Countdown, TrackRequired, LoadTrack, Loaded, LoadFailed, SessionEnd,
         BoardConsent, BoardOffer, BoardStatus, BoardWant, BoardChunk, BoardAck, BoardAbort,
         CarEvents,      // (after the board messages: handled before their range check)
-        WorldWant, WorldInfo, WorldChunk, WorldAck, WorldAbort }      // (LanSession.WorldTape.cs: also before the board range check)
+        WorldWant, WorldInfo, WorldChunk, WorldAck, WorldAbort,
+        Back }      // (a comrade is back in the running race; handled before the board range check)      // (LanSession.WorldTape.cs: also before the board range check)
 
     /// <summary>This machine's clock, seconds (monotonic).</summary>
     public static double Now => Time.GetTicksUsec() / 1e6;
@@ -164,6 +169,13 @@ public partial class LanSession : Node
     public event Action<Vector3,int> EffectIn;
     public event Action Changed, BallotOpened, RevealIn, ResultsIn;
     public event Action<long, string> PlayerLeft;
+    /// <summary>A comrade is back in the running race: (new peer id, name, slot, old peer id). On the host it fires before his world is sent.</summary>
+    public event Action<long, string, int, long> PlayerBack;
+    readonly Dictionary<string,(long oldId,double at)> _dropped = new();      // host: session token -> the peer that dropped out of the running race
+    readonly Dictionary<long,long> _rejoining = new();      // host: new peer -> old peer, until his world is loaded
+    readonly HashSet<long> _rejoinSend = new();      // host: the track is sent right after the next lobby message
+    /// <summary>Host: comrades who dropped out of the race and may still come back.</summary>
+    public int DroppedWaiting => _dropped.Count(k => Now - k.Value.at <= RejoinWindow);
     public event Action<long, float> WinnerIn;
     public event Action<long, Snapshot> SnapIn;
     // Local replay observes existing authoritative output; no second world capture or protocol change.
@@ -305,7 +317,7 @@ public partial class LanSession : Node
 
     void OnConnected()
     {
-        _peer.GetPeer(1)?.SetTimeout(32, 2000, 4000);     // a vanished host is noticed in a few seconds
+        _peer.GetPeer(1)?.SetTimeout(PeerTimeoutLimit, PeerTimeoutMin, PeerTimeoutMax);
         _myId = _mp.GetUniqueId();
         Send(1, Msg.Hello, w => { w.Write(Version + "/lan" + Protocol); w.Write(Signature); w.Write(MyName); w.Write(TrackId); w.Write(_identity); w.Write(MyUnlocks.WriteTracks()); w.Write((byte)MyUnlocks.Fuels); w.Write(MyStars); });
         Log($"connected as peer {_myId}, hello sent");
@@ -314,7 +326,7 @@ public partial class LanSession : Node
     void OnPeerConnected(long id)
     {
         if (!IsHost) return;
-        _peer.GetPeer((int)id)?.SetTimeout(32, 2000, 4000);
+        _peer.GetPeer((int)id)?.SetTimeout(PeerTimeoutLimit, PeerTimeoutMin, PeerTimeoutMax);
         _pending[id] = Now;
     }
 
@@ -327,7 +339,14 @@ public partial class LanSession : Node
         _loaded.Remove(id);
         if(State==Phase.Loading) Reveal?.Grid.Remove(id);
         if (!Players.Remove(id, out var p)) return;
+        bool wasRejoining = _rejoining.Remove(id, out long rejoinOld);
+        _rejoinSend.Remove(id);
         DisconnectScore(id);
+        if (State == Phase.Race && Reveal != null && p.SessionToken != null && (wasRejoining || !(_roundRoster.TryGetValue(id, out var rp) && rp.Finished)))
+        {
+            _dropped[p.SessionToken] = (wasRejoining ? rejoinOld : id, Now);
+            Log($"{p.Name} may come back to the race for {RejoinWindow:F0} s");
+        }
         BoardPeerGone(id); WorldPeerGone(id);
         double silent = SilentFor(id);
         // (The ENet peer is already gone when this signal arrives: asking it for rtt and loss printed "Parameter peer is null" from the engine. The last measured ping is in the line.)
@@ -412,6 +431,12 @@ public partial class LanSession : Node
                 if (id != 1) Send(id, Msg.Ping, w => w.Write(Now));
         }
         BallotDeadline(now);
+        if (_dropped.Count > 0 && _dropped.Any(k => now - k.Value.at > RejoinWindow))
+        {
+            foreach (var k in _dropped.Where(k => now - k.Value.at > RejoinWindow).Select(k => k.Key).ToList()) _dropped.Remove(k);
+            Log("the rejoin window of a dropped comrade is over");
+            CheckRaceOver();
+        }
         if(State==Phase.Loading && now-_loadStarted>90) AbortTrackLoad("TRACK LOAD TIMEOUT");
         if (State == Phase.Race && _dnfAt > 0 && now >= _dnfAt)
         {
@@ -435,7 +460,7 @@ public partial class LanSession : Node
             if (to.Id == 1) continue;
             Send(to.Id, Msg.Lobby, w =>
             {
-                w.Write((byte)State);
+                w.Write((byte)(_rejoining.ContainsKey(to.Id) ? Phase.Loading : State));
                 w.Write((byte)Laps);
                 w.Write(to.Id);
                 w.Write(to.Offset);
@@ -455,6 +480,8 @@ public partial class LanSession : Node
                 w.Write((byte)LoadedCount);
                 WriteScores(w);
             });
+            // A comrade coming back to the running race: his track load follows the lobby message that lets him in.
+            if (_rejoinSend.Remove(to.Id) && Reveal != null) Send(to.Id, Msg.LoadTrack, w => WriteReveal(w, Reveal));
         }
         Changed?.Invoke();
     }
@@ -537,6 +564,15 @@ public partial class LanSession : Node
             var events=new List<LanCarEvent>(count);
             for(int i=0;i<count;i++) events.Add(LanCarEvent.Read(r));
             CarEventsIn?.Invoke(stamp,issued,held,events);
+            return;
+        }
+        if (type == Msg.Back)
+        {
+            long nid = r.ReadInt64(), oid = r.ReadInt64(); string nm = r.ReadString(); int sl = r.ReadByte();
+            int at = Reveal?.Grid.IndexOf(oid) ?? -1; if (at >= 0) Reveal.Grid[at] = nid;
+            Players.Remove(oid);
+            PlayerBack?.Invoke(nid, nm, sl, oid);
+            Changed?.Invoke();
             return;
         }
         if (type is Msg.WorldInfo or Msg.WorldChunk or Msg.WorldAbort) { WorldClientPacket(type, r); return; }      // LanSession.WorldTape.cs
@@ -694,11 +730,23 @@ public partial class LanSession : Node
     void Hello(long id, string version, string sig, string name, string track, string token, LanUnlocks unlocks = null, string stars = "")
     {
         if (!_pending.Remove(id)) return;
+        // A comrade whose old connection the host has not yet noticed as dead (he came back first): the silent one is given up now.
+        if (State == Phase.Race && Reveal != null && Guid.TryParseExact(token, "N", out _))
+        {
+            foreach (var old in _identities.Where(k => k.Value == token && k.Key != id).Select(k => k.Key).ToList())
+                if (old != 1 && SilentFor(old) > 1.0)
+                {
+                    Log($"{token[..6]}: the old connection (peer {old}) has been silent for {SilentFor(old):F1} s: given up, the comrade is back");
+                    _peer?.DisconnectPeer((int)old);
+                    OnPeerDisconnected(old);
+                }
+        }
+        bool rejoin = State == Phase.Race && Reveal != null && token != null && _dropped.TryGetValue(token, out var dropped) && Now - dropped.at <= RejoinWindow && !_rejoining.ContainsValue(dropped.oldId);
         string why = version != Version + "/lan" + Protocol ? $"VERSION MISMATCH: HOST {Version}, YOU {version}"
             : !Guid.TryParseExact(token,"N",out _) ? "INVALID SESSION IDENTITY"
             : _identities.Values.Contains(token) ? "PLAYER ALREADY CONNECTED"
             : Players.Count >= MaxPlayers ? "GAME FULL"
-            : State != Phase.Lobby ? "RACE ALREADY RUNNING"
+            : State != Phase.Lobby && !rejoin ? "RACE ALREADY RUNNING"
             : null;
         if (why != null)
         {
@@ -713,6 +761,12 @@ public partial class LanSession : Node
         Players[id] = new LanPlayer { Id = id, Name = name, Slot = slot, SessionToken=token, Unlocks = unlocks ?? LanUnlocks.Minimum, Stars = stars ?? "" };
         RefreshOptions();
         RegisterScore(id,token,Players[id]);
+        if (rejoin)
+        {
+            _rejoining[id] = _dropped[token].oldId; _rejoinSend.Add(id); _dropped.Remove(token);
+            Log($"{name} comes back to the running race (peer {id}, was peer {_rejoining[id]}, slot {slot + 1}): the track is sent to him");
+        }
+        else
         Log($"{name} joined (peer {id}, slot {slot + 1}), {Players.Count} in the lobby");
         _dirty = true;
         _pingAcc = PingEvery;
@@ -999,7 +1053,7 @@ public partial class LanSession : Node
     /// <summary>Host: everyone is in or out: the results to all.</summary>
     void CheckRaceOver()
     {
-        if (!IsHost || State != Phase.Race || Reveal == null || Players.Values.Any(p => !p.Finished && !p.Dnf)) return;
+        if (!IsHost || State != Phase.Race || Reveal == null || Players.Values.Any(p => !p.Finished && !p.Dnf) || DroppedWaiting > 0) return;
         Results.Clear();
         foreach (var p in _roundRoster.Values.OrderBy(p => p.Finished ? 0 : 1).ThenBy(p => p.Finished ? p.FinishTime : p.Slot))
             Results.Add(new LanResult { Id = p.Id, Name = p.Name, Slot = p.Slot, Time = p.Finished ? p.FinishTime : -1, Best = p.BestLap, Pad = p.Finished && p.Pad });

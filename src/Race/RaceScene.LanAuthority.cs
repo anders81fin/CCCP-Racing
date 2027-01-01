@@ -35,7 +35,7 @@ public partial class RaceScene
         public bool Finished;
         // Protocol 18 motion authority (LanMotion.cs). Only for joined drivers' cars, never the host's own.
         public long Id;
-        public readonly LanEventOutbox Events=new();
+        public LanEventOutbox Events=new();
         public LanMotionReport Report;          // the newest report not yet taken on
         public uint StateSeq;                   // the command sequence of the report the copy last took on
         public float ReportImpact;              // the hardest own-physics hit among the commands consumed this tick
@@ -52,6 +52,9 @@ public partial class RaceScene
         public int Adopted, StaleReports, Transfers;
     }
     readonly Dictionary<long,LanDriver> _lanDrivers=new();
+    /// <summary>Host: the cars of comrades who dropped out of the race, waiting for them to come back (LanSession.PlayerBack).</summary>
+    readonly Dictionary<long,LanDriver> _lanParked=new();
+    readonly List<byte[]> _lanMeshLog=new();      // every world mesh definition sent, for a comrade who comes back
     readonly List<DriverCommand> _lanInputs=new();
     uint _lanSequence;
     Snapshot _lanCorrection;
@@ -177,7 +180,7 @@ public partial class RaceScene
 
     void LanAuthorityInit()
     {
-        _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanDrivers.Clear();_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
+        _lanSequence=0;_lanInputs.Clear();_lanCorrection=null;_lanDrivers.Clear();_lanParked.Clear();_lanMeshLog.Clear();_lanCars.Clear();_lanMechanicTarget=null;_lanRepairSerial=_lanFuelPickupSerial=0;_lanMechanicRepairing=false;_lanWorldClock=_lanSharedLightProgress=0;_lanWasDead=_lanWasDestroyed=false;_lanWreckLeft=0;
         _lanInbox.Reset();_lanClaims.Clear();_lanHeldWas=false;_lanPenaltyLeft=0;_lanPenaltyHeldWas=false;_lanContactEvents=0;_lanOwnPull=_lanHostGap=_lanTransferJump=0;_lanNonFinite=0;
         _lanWorld?.Free();_lanWorld=new LanWorld(this);
         _lanReadyCount=0;
@@ -197,7 +200,7 @@ public partial class RaceScene
                 driver.Tank.Enabled = _lanReveal.Fuel;
                 driver.Tank.Rate = _fuelRate * FuelGrades.Burn[(int)LanRace.Grade(_power)];
                 driver.Tank.Refill(_fuelStart);
-                driver.Timer.LapCompleted+=(time,_)=>LanAuthorityLap(id,driver,time);
+                driver.Timer.LapCompleted+=(time,_)=>LanAuthorityLap(driver.Id,driver,time);
                 _lanDrivers[id]=driver;
                 _lanCars.Add(car);
             }
@@ -395,6 +398,34 @@ public partial class RaceScene
         if(id==_net.MyId) { if(_lanCorrection==null || s.Time>_lanCorrection.Time) _lanCorrection=s; }
         else if(_remote.TryGetValue(id,out var remote)) remote.Buffer.Add(s);
     }
+    /// <summary>A comrade who dropped out of the race is back (LanSession.PlayerBack): the host gives him his car again, on the road and at rest; the others get his car again.</summary>
+    void OnLanBack(long id,string name,int slot,long oldId)
+    {
+        if(!InLanRace) return;
+        if(_remote.Remove(oldId,out var old)) old.Free();
+        if(_net.IsHost && _lanParked.Remove(oldId,out var d))
+        {
+            d.Id=id;d.Events=new LanEventOutbox();d.EventStamp=0;d.Pending.Clear();d.Report=null;d.StateSeq=0;d.Ack=0;d.LastInput=LanSession.Now;
+            d.Claims.Clear();d.ClaimedAt.Clear();d.Held=false;d.NewEvent=false;d.DPos=d.DVel=d.DAng=Vector3.Zero;d.ContactHit=0;
+            d.Last=new DriverCommand {Brake=1,Handbrake=1};
+            _lanDrivers[id]=d;
+            foreach(var mesh in _lanMeshLog) _net.SendMeshTo(id,mesh);
+            if(!d.Finished && !d.Health.Dead) LanPutOnRoad(d,false);
+            LanLog($"{name} is back: driver {oldId} -> {id}, lap {d.Timer.LapsDone}");
+        }
+        if(id!=_net.MyId && !_remote.ContainsKey(id))
+        {
+            var rc=new RemoteCar(id,name,slot,slot+1,_params,_track,this,_fx);
+            rc.ConfigureFuel(_lanReveal.Power);
+            if(_net.Players.TryGetValue(id,out var p)) rc.ShowStars(p.Stars);
+            if(rc.Vis.Damage!=null) rc.Vis.Damage.Enabled=_lanReveal.Damage;
+            var at=_lanDrivers.TryGetValue(id,out var drv)?drv.Car.Pos:_car.Pos;
+            rc.Buffer.Add(Snapshot.Standing(at,0,LanPoseClock,_params.IdleRpm));
+            _remote[id]=rc;
+        }
+        if(_state==State.Countdown) _lanGoAlert=$"{name} IS BACK"; else _hud.Alert($"{name} IS BACK","JOINED THE RACE AGAIN",3.5f,Hud.Red,Prio.Important);
+        LanLog($"{name} is back in the race");
+    }
     void LanRescueIn(long id)
     {
         if(!InLanRace || !_net.IsHost || !_lanDrivers.TryGetValue(id,out var d) || _state!=State.Racing || d.Health.Dead || d.Finished || LanRaceClock-d.RescueAt<3 || d.Rescues>=RescueLimit) return;
@@ -493,7 +524,7 @@ public partial class RaceScene
         if(_net.IsHost)
         {
             foreach(long id in _lanDrivers.Keys.Where(id=>!_net.Players.ContainsKey(id)).ToArray())
-            { _lanCars.Remove(_lanDrivers[id].Car); _lanDrivers.Remove(id); }
+            { _lanCars.Remove(_lanDrivers[id].Car); _lanParked[id]=_lanDrivers[id]; _lanDrivers.Remove(id); }
             if(!_lanDrivers.TryGetValue(_net.MyId,out var own)) return;
             own.Last=command;own.Ack=command.Sequence;
             foreach(var (id,d) in _lanDrivers)
@@ -595,7 +626,7 @@ public partial class RaceScene
                 _net.SendSnapshot(id,snap);
                 if(id!=_net.MyId && _remote.TryGetValue(id,out var rc)) rc.Buffer.Add(snap);
             }
-            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;long capT0=System.Diagnostics.Stopwatch.GetTimestamp();_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>_net.SendWorld(bytes,mesh),_fx.TakeSootSources(LanNearDriver));LanCaptureProbe(capT0);}
+            if((_lanWorldClock+=dt)>=.05f) {_lanWorldClock=0;long capT0=System.Diagnostics.Stopwatch.GetTimestamp();_lanWorld.Capture(_actors.Select(a=>a.Node).Concat(_lanExtraRoots),_track.Obstacles,_worldObstacles.Select(o=>o.index).Concat(_lanExtraSlots),(bytes,mesh)=>{if(mesh) _lanMeshLog.Add(bytes);_net.SendWorld(bytes,mesh);},_fx.TakeSootSources(LanNearDriver));LanCaptureProbe(capT0);}
         }
         else
         {

@@ -14,6 +14,7 @@ namespace CCCPRacing.Track;
 public static partial class TrackBuilder
 {
     const float TaigaSpacing = 4.6f;
+    const float EdgeRows = 3f;      // how many tree rows deep the solid edge is
 
     /// <summary>
     /// The log piles: lengthwise along the road at their metre, just behind the bank on their side
@@ -66,8 +67,8 @@ public static partial class TrackBuilder
             // Behind a full bank it may stand close; elsewhere a car could reach it.
             Vector2 dir = t.CenterDir(ci);
             bool left = (p - t.Center[ci]).Dot(new Vector2(dir.Y, -dir.X)) > 0;
-            float clear = t.Banks != null && t.Banks.Closed(ci, left) && t.Banks.Taper(ci, left) > 0.9f
-                ? t.Banks.Inner(ci, left) + Snowbanks.Width + 1.2f : t.HalfWidth[ci] + 22f;
+            bool banked = t.Banks != null && t.Banks.Closed(ci, left) && t.Banks.Taper(ci, left) > 0.9f;
+            float clear = banked ? t.Banks.Inner(ci, left) + Snowbanks.Width + 1.2f : t.HalfWidth[ci] + 22f;
             if (d < clear) continue;
             if (!FreeSpot(p, occupied, 3f)) continue;
             bool byBig = false;
@@ -79,6 +80,9 @@ public static partial class TrackBuilder
             int kind = Noise.Value(p.X / 26f, p.Y / 26f, def.Seed + 78) > 0.5f && rng.Randf() < 0.7f ? 2 : rng.Randf() < 0.5f ? 0 : 1;
             if (kind == 2) scale = Math.Min(scale, 1.1f);
             t.Taiga.Add((new Vector3(p.X, t.MeshHeight(p.X, p.Y), p.Y), scale, rng.RandfRange(0, MathF.Tau), kind));
+            // The forest's edge where a car can leave the road (no bank): the first rows are solid trunks (2027-01-01). The rest of the taiga stays scenery only: every obstacle is a check for every car step.
+            if (!banked && d < clear + EdgeRows * TaigaSpacing)
+                t.Obstacles.Add(new Obstacle(p, Props.TreeObstacleRadius(kind == 2 ? "pine" : "spruce", scale)));
         }
         PlaceOuterTaiga(def, t);
     }

@@ -71,7 +71,7 @@ public partial class RaceScene
         _net.WinnerIn += OnLanWinner;
         _net.ResultsIn += OnLanResults;
         _net.SessionEnded += OnLanSessionEnded;
-        _net.PlayerLeft += OnLanLeft;
+        _net.PlayerLeft += OnLanLeft; _net.PlayerBack += OnLanBack;
         _net.SnapIn += LanSnapshotIn;
         _net.InputIn += LanInputIn;
         _net.MotionIn += LanMotionIn;
@@ -849,7 +849,7 @@ public partial class RaceScene
         LanRestoreServiceMarkers();
         LanRestoreExtraWorld();
         _babushkasAll.Canisters=false;
-        _lanWorld?.Free();_lanWorld=null;_lanWorldPending.Clear();_lanDrivers.Clear();_lanInputs.Clear();_lanCorrection=null;
+        _lanWorld?.Free();_lanWorld=null;_lanWorldPending.Clear();_lanDrivers.Clear();_lanParked.Clear();_lanMeshLog.Clear();_lanInputs.Clear();_lanCorrection=null;
         _lanCars.Clear();
         foreach(var a in _actors) if(a.Node!=null) {a.Node.Visible=a.Show!=null || InWorld(a.Who); foreach(var child in a.Node.FindChildren("*","",true,false)) {if(child is AudioStreamPlayer3D p3) p3.StreamPaused=false;else if(child is AudioStreamPlayer p) p.StreamPaused=false;}}
         foreach (var rc in _remote.Values) rc.Free();

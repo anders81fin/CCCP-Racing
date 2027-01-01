@@ -3,6 +3,12 @@
 What each version changed compared to the one before. The game shows this file from the
 title menu (CHANGELOG); keep to the pixel font: letters, digits and . , : ! ? - + = / % " ( ) < > # * ´
 
+## 0.953
+
+- LAN: A COMRADE CAN COME BACK TO A RUNNING RACE. If the connection of a comrade breaks in the middle of a race, he can join the same game again within 90 seconds with the same name. He gets his own car back on the road at the place of his lap, at rest, with his lap progress and damage kept, and the DNF is cancelled. The others see "IS BACK". The race does not end while he may still come back. The LAN protocol is now 21, so every machine needs this version
+- LAN: MORE PATIENCE. A silent comrade is given up after 6 to 20 seconds instead of 2 to 4, so a Wi-Fi hiccup or a long frame of the host no longer throws him out
+- SIBERIA: the first rows of the taiga at the edge of the road are solid where there is no snowbank, so a car that slides off the road hits the trees and does not drive through them
+
 ## 0.952
 
 - THE BEAR GOES BERSERK: in the Socialist Rally, if you touch Kozlik with your car even a little, outside the GAI chase, he loses his temper and comes after you at once. He never holds his fire, never settles for an autograph and never gives up until both magazines and the rocket launcher are empty. Once a lap

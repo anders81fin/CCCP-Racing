@@ -64,11 +64,37 @@ public partial class LanSession
     }
     void AcceptLoaded(long id,int round,string track,string signature)
     {
+        if(State==Phase.Race && _rejoining.TryGetValue(id,out long oldId)) {AcceptRejoined(id,oldId,round,track,signature);return;}
         if(State!=Phase.Loading || Reveal?.Round!=round || !Players.ContainsKey(id)) return;
         if(track!=SelectedTrack || signature.Length!=16) {AbortTrackLoad("TRACK DATA MISMATCH");return;}
         _loaded[id]=(track,signature);
         Log($"loaded: round {round} {Players[id].Name} {track} {_loaded.Count}/{Players.Count}");
         TryFinishLoading();
+    }
+    /// <summary>Host: a comrade who came back to the running race has his world ready: he is let into it with the same reveal.</summary>
+    void AcceptRejoined(long id,long oldId,int round,string track,string signature)
+    {
+        if(Reveal?.Round!=round || !Players.TryGetValue(id,out var p)) return;
+        if(track!=SelectedTrack || signature.Length!=16 || (_loaded.TryGetValue(1,out var host) && host.sig!=signature))
+        {
+            Log($"{p.Name}: rejoin refused, track data mismatch");
+            Send(id,Msg.Reject,w=>w.Write("TRACK DATA MISMATCH"));_kick.Add((id,Now+.5));_rejoining.Remove(id);return;
+        }
+        _rejoining.Remove(id);
+        if(_roundRoster.Remove(oldId,out var was)) {p.BestLap=was.BestLap;p.Finished=was.Finished;p.FinishTime=was.FinishTime;}
+        p.Dnf=false;_roundRoster[id]=p;
+        int at=Reveal.Grid.IndexOf(oldId);if(at>=0) Reveal.Grid[at]=id;
+        PlayerBack?.Invoke(id,p.Name,p.Slot,oldId);      // the scene re-attaches the car and sends the world's meshes before the reveal
+        Send(id,Msg.Reveal,w=>WriteReveal(w,Reveal));
+        foreach(long other in Players.Keys) if(other!=1 && other!=id) Send(other,Msg.Back,w=>{w.Write(id);w.Write(oldId);w.Write(p.Name);w.Write((byte)p.Slot);});
+        Log($"{p.Name} is back in the race (peer {id}, was peer {oldId})");
+        _dirty=true;
+    }
+    /// <summary>Host: one world mesh definition to a single comrade (a comrade who came back to the race missed them).</summary>
+    public void SendMeshTo(long to,byte[] bytes)
+    {
+        if(!IsHost || Reveal==null || to==1 || !Players.ContainsKey(to)) return;
+        Send(to,Msg.WorldMesh,w=>{w.Write(Reveal.Seed);w.Write(bytes.Length);w.Write(bytes);},MultiplayerPeer.TransferModeEnum.Reliable,4);
     }
     void TryFinishLoading()
     {

@@ -2,7 +2,7 @@
 
 Up to six players race on Ilyich, Siberia, Atomgrad or Poligon 17. All
 participants need the same game version and LAN protocol: the join handshake
-compares the full version string plus the protocol (currently 17), so a host and
+compares the full version string plus the protocol (currently 21), so a host and
 a client of different releases are refused with VERSION MISMATCH. Every player sends what the campaign has opened (tracks and
 fuels) with the hello, and the host's choice offers the tracks and fuels of the
 player with the most opened of both (a tie goes to the lowest slot, the host
@@ -21,6 +21,12 @@ remaining connected. The host waits for matching track signatures and for all
 drivers to hold the clutch. A shared countdown starts the round. Session
 standings count victories across rounds; only the host continues or ends the
 session. Leaving the host ends the hosted session.
+
+A player whose connection drops in the middle of a race can join the same game
+again within 90 seconds (the same running game, the same identity). The host gives
+him his own car back on the road, at rest and with his lap progress and damage
+kept, and cancels his did-not-finish mark. The race does not end while he may still
+come back. A silent connection is given up after 6 to 20 seconds.
 
 ## Authority and world state
 

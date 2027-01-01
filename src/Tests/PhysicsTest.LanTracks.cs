@@ -95,7 +95,7 @@ public partial class PhysicsTest
         foreach(int proto in new[]{12,LanSession.Protocol})
             try{LanReplayFile.Validate(new LanReplayFile.Header("siberia","0123456789abcdef","0.853",proto,5,1,new[]{new LanReplayFile.Player(1,"HOST",0),new LanReplayFile.Player(2,"CLIENT",1)},201));}catch(InvalidDataException){header=false;}
         try{LanReplayFile.Validate(new LanReplayFile.Header("siberia","0123456789abcdef","0.853",LanSession.Protocol,5,1,new[]{new LanReplayFile.Player(1,"HOST",0)},0));header=false;}catch(InvalidDataException){}
-        Check(header && LanSession.Protocol==20,"LAN host decides: current and stored 12 replay headers pass; a NOT VOTED marker is never a replay fuel");
+        Check(header && LanSession.Protocol==21,"LAN host decides: current and stored 12 replay headers pass; a NOT VOTED marker is never a replay fuel");
         Check(footer,"LAN host decides: the ballot footers say the host decides or that the choice on the card stands, and fit 208 and 480 cards");
     }
 }

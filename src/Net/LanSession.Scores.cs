@@ -1,3 +1,4 @@
+using Godot;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,7 +16,7 @@ public sealed class LanScore
 
 public partial class LanSession
 {
-    readonly string _identity = Guid.NewGuid().ToString("N");
+    readonly string _identity = Guid.TryParseExact(OS.GetEnvironment("LAN_TEST_IDENTITY"), "N", out var testIdentity) ? testIdentity.ToString("N") : Guid.NewGuid().ToString("N");      // (LAN_TEST_IDENTITY: a test machine that comes back as the same comrade)
     readonly Dictionary<string,LanScore> _scores = new();
     readonly Dictionary<long,string> _identities = new();
     readonly Dictionary<long,LanPlayer> _roundRoster = new();
